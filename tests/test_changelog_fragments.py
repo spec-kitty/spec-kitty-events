@@ -1046,3 +1046,100 @@ def test_the_service_fragment_readme_is_not_a_fragment_or_a_docs_page() -> None:
     readme = _REPO_ROOT / "docs" / "changelog" / "unreleased-service" / "README.md"
     assert not readme.read_text(encoding="utf-8").startswith("---")
     assert readme not in cl._fragment_paths(_REPO_ROOT, cl.SERVICE)
+
+
+# --- review of #309: the move rule needs a new, visible copy on the other side ----------
+
+
+def test_guard_refuses_a_deletion_excused_by_a_copy_already_on_the_other_side(
+    tmp_path: Path,
+) -> None:
+    root = _service_repo(tmp_path)
+    path = root / "service" / "CHANGELOG.md"
+    path.write_text(_SERVICE_CHANGELOG + "\n### Fixed\n\n- An existing fix.\n", encoding="utf-8")
+    _commit_base(root)
+    (root / "CHANGELOG.md").write_text(
+        _BASE_CHANGELOG.replace("### Fixed\n\n- An existing fix.\n\n", ""), encoding="utf-8"
+    )
+    (error,) = cl.guard(root, "main")
+    assert error.startswith("CHANGELOG.md:")
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    ["<!--\n- An existing fix.\n-->", "```\n- An existing fix.\n```"],
+    ids=["html-comment", "code-fence"],
+)
+def test_guard_refuses_a_move_hidden_in_a_comment_or_a_fence(tmp_path: Path, hidden: str) -> None:
+    root = _service_repo(tmp_path)
+    _commit_base(root)
+    _move_fix_to_service(root, moved=hidden)
+    (error,) = cl.guard(root, "main")
+    assert error.startswith("CHANGELOG.md:")
+
+
+def test_guard_refuses_a_short_entry_found_only_inside_a_longer_line(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    _commit_base(root)
+    _move_fix_to_service(root, moved="- An existing fix. And more.")
+    (error,) = cl.guard(root, "main")
+    assert error.startswith("CHANGELOG.md:")
+
+
+def test_guard_refuses_a_move_that_also_adds_a_subsection(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    _commit_base(root)
+    _move_fix_to_service(root)
+    changelog = root / "CHANGELOG.md"
+    changelog.write_text(
+        _read(root, "CHANGELOG.md").replace(
+            "## [1.0.0]", "### Security\n\n- A smuggled entry.\n\n## [1.0.0]"
+        ),
+        encoding="utf-8",
+    )
+    (error,) = cl.guard(root, "main")
+    assert "by hand" in error
+
+
+def test_guard_refuses_a_move_that_also_reorders_kept_entries(tmp_path: Path) -> None:
+    changelog = _BASE_CHANGELOG.replace(
+        "- An existing added entry.\n", "- An existing added entry.\n- A second added entry.\n"
+    )
+    root = _service_repo(tmp_path, changelog)
+    _commit_base(root)
+    _move_fix_to_service(root)
+    (root / "CHANGELOG.md").write_text(
+        changelog.replace("### Fixed\n\n- An existing fix.\n\n", "").replace(
+            "- An existing added entry.\n- A second added entry.\n",
+            "- A second added entry.\n- An existing added entry.\n",
+        ),
+        encoding="utf-8",
+    )
+    (error,) = cl.guard(root, "main")
+    assert "by hand" in error
+
+
+def test_guard_allows_a_move_from_the_service_line_to_the_package_line(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    path = root / "service" / "CHANGELOG.md"
+    path.write_text(
+        _SERVICE_CHANGELOG.replace(
+            "## [Unreleased]\n", "## [Unreleased]\n\n### Fixed\n\n- A misfiled package fix.\n"
+        ),
+        encoding="utf-8",
+    )
+    _commit_base(root)
+    path.write_text(_SERVICE_CHANGELOG, encoding="utf-8")
+    (root / "CHANGELOG.md").write_text(
+        _BASE_CHANGELOG.replace("- Everything.\n", "- Everything.\n- A misfiled package fix.\n"),
+        encoding="utf-8",
+    )
+    assert cl.guard(root, "main") == []
+
+
+def test_guard_names_the_malformed_service_changelog(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    _commit_base(root)
+    (root / "service" / "CHANGELOG.md").write_text("# Service changelog\n", encoding="utf-8")
+    (error,) = cl.guard(root, "main")
+    assert error.startswith("service/CHANGELOG.md:") and "Unreleased" in error

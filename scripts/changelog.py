@@ -382,11 +382,33 @@ def _entries(body: str) -> list[str]:
     return ["\n".join(lines).rstrip("\n") for lines in entries]
 
 
-def _moved_out(base: list[tuple[str, str]], head: list[tuple[str, str]], other_text: str) -> bool:
+def _visible(text: str) -> str:
+    """``text``'s lines outside fenced code blocks and HTML comments, right-stripped, framed by
+    newlines so a whole line is found as ``\n<line>\n``."""
+    lines = text.splitlines()
+    kept: list[str] = []
+    in_comment = False
+    for line, outside in zip(lines, _outside_fences(lines)):
+        if not outside:
+            continue
+        if in_comment or line.lstrip().startswith("<!--"):
+            in_comment = "-->" not in line
+            continue
+        kept.append(line.rstrip())
+    return "\n" + "\n".join(kept) + "\n"
+
+
+def _moved_out(
+    base: list[tuple[str, str]],
+    head: list[tuple[str, str]],
+    other_text: str,
+    other_base_text: str = "",
+) -> bool:
     """Whether ``head``'s subsections are ``base``'s with whole entries removed, every removed
-    entry appearing verbatim in the other line's changelog: a filing correction that moves an
-    entry to the line it shipped on, never an added or reworded one (ADR 0004, amendment of
-    2026-11-29)."""
+    entry newly added, verbatim and as whole lines, to the other line's changelog (more copies
+    outside fences and comments than at the merge-base): a filing correction that moves an
+    entry to the line it shipped on, never an added, reworded or simply deleted one (ADR 0004,
+    amendment of 2026-11-29)."""
     head_names = [name for name, _ in head]
     base_names = [name for name, _ in base]
     if [name for name in base_names if name in head_names] != head_names:
@@ -404,9 +426,15 @@ def _moved_out(base: list[tuple[str, str]], head: list[tuple[str, str]], other_t
                 removed.append(entry)
         if position != len(kept):
             return False  # an entry was added or reworded
-    # Whole lines only, so a short entry cannot match inside a longer one.
-    other = "\n" + "\n".join(line.rstrip() for line in other_text.splitlines()) + "\n"
-    return bool(removed) and all(f"\n{entry}\n" in other for entry in removed)
+    if not removed:
+        return False
+    # Whole lines only, so a short entry cannot match inside a longer one; and each removed
+    # copy needs a new copy on the other side, so an entry already there cannot excuse a deletion.
+    other, other_base = _visible(other_text), _visible(other_base_text)
+    return all(
+        other.count(f"\n{entry}\n") - other_base.count(f"\n{entry}\n") >= removed.count(entry)
+        for entry in set(removed)
+    )
 
 
 def _other(line: Line) -> Line:
@@ -450,11 +478,20 @@ def _guard_line(root: Path, line: Line, merge_base: str) -> list[str]:
         consumed.append(Fragment(path=Path(fragment_path), issue=issue, section=section, body=body))
     if consumed and _subsections(render(base_text, _ordered(consumed))) == _subsections(text):
         return []
-    other = root / _other(line).changelog
-    if other.is_file() and _moved_out(
-        _subsections(base_text), _subsections(text), other.read_text(encoding="utf-8")
-    ):
-        return []
+    other_line = _other(line)
+    other = root / other_line.changelog
+    if other.is_file():
+        try:
+            other_base = _git(root, "show", f"{merge_base}:{other_line.changelog}")
+        except subprocess.CalledProcessError:
+            other_base = ""
+        if _moved_out(
+            _subsections(base_text),
+            _subsections(text),
+            other.read_text(encoding="utf-8"),
+            other_base,
+        ):
+            return []
     return [
         f"{line.changelog}: [Unreleased] was edited by hand. Add a fragment under "
         f"{line.fragment_dir}/ instead (see docs/changelog/unreleased/README.md); only "
@@ -489,7 +526,11 @@ def guard(root: Path, base_ref: str | None, lines: tuple[Line, ...] = LINES) -> 
         ]
     errors: list[str] = []
     for line in lines:
-        errors += _guard_line(root, line, merge_base)
+        try:
+            errors += _guard_line(root, line, merge_base)
+        except ChangelogError as exc:
+            # Name the changelog that is malformed, not the package one by default.
+            errors.append(f"{line.changelog}: {exc}")
     return errors
 
 
