@@ -1,6 +1,11 @@
 {
   "expected": {
-    "WP01": "for_review"
+    "WP01": {
+      "agent": null,
+      "lane": "for_review",
+      "shell_pid": null,
+      "shell_pid_created_at": null
+    }
   },
   "id": "idless-setter-claimed-to-in-progress",
   "log": [

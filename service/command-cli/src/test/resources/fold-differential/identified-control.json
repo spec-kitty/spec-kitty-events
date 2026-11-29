@@ -1,6 +1,11 @@
 {
   "expected": {
-    "WP01": "claimed"
+    "WP01": {
+      "agent": null,
+      "lane": "claimed",
+      "shell_pid": null,
+      "shell_pid_created_at": null
+    }
   },
   "id": "identified-control",
   "log": [

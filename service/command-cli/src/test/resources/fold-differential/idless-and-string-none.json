@@ -1,7 +1,17 @@
 {
   "expected": {
-    "WP01": "claimed",
-    "WP02": "claimed"
+    "WP01": {
+      "agent": null,
+      "lane": "claimed",
+      "shell_pid": null,
+      "shell_pid_created_at": null
+    },
+    "WP02": {
+      "agent": null,
+      "lane": "claimed",
+      "shell_pid": null,
+      "shell_pid_created_at": null
+    }
   },
   "id": "idless-and-string-none",
   "log": [
