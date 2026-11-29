@@ -132,10 +132,11 @@ the author's job. Each rule has a broken fixture under
 **A new JVM runner** (an area or behaviour that a Gradle project binds):
 
 1. Apply `id("events.scenarios")` in the project's build file.
-2. Add the runner to `jvm-runners.json` (project, `testSources`, `glue`, `areas`) in the same change
+2. Add the runner to `jvm-runners.json` (project, `testSources`, `glue`, `areas`; `testSources`
+   must be the project's own `src/test/java`, else `BAD_RUNNER`) in the same change
    as its first `@jvm` or `@jvm-only` tag: a JVM tag in an area no runner runs is
    `JVM_SCENARIO_NOT_RUN`, and a runner with no gating JVM scenario is `BAD_RUNNER`.
-3. Write the Java step definitions in that glue package, under the project's test sources,
+3. Write the Java step definitions in that glue package, under `<projectDir>/src/test/java`,
    with the same step text as the Python twins.
 4. Tag the scenarios, set their `PROMISES.md` rows to `python, jvm` or `jvm` and the area's
    `JVM binding:` header to `partial` or `full` to match (else `BINDING_MISMATCH`), and run the
