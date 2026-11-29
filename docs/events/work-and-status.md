@@ -111,7 +111,7 @@ deltas. The result is a `State` — `mission_slug`, `materialized_at`,
 counts — which serializes via `to_dict()` to the exact `status.json` shape
 (minus the CLI-side `retrospective` attachment).
 
-An annotation's claim-triple writes are the exception to the annotations-after-transitions order. A `release_runtime_claim` never clears claim slots that a claim transition ordered after it by `(at, event_id)` wrote, and an `agent`, `shell_pid` or `shell_pid_created_at` replant never overwrites them: that later claim owns the whole triple. An annotation ordered after the claim, or with no later claim, clears or replants as before. The annotation's other slots always fold after the transitions.
+An annotation's claim-triple writes are the exception to the annotations-after-transitions order. A `release_runtime_claim` never clears claim slots that a claim transition ordered after it by `(at, event_id)` wrote, and an `agent`, `shell_pid` or `shell_pid_created_at` replant never overwrites them: that later claim owns the whole triple, and the annotation's triple replants are skipped (a slot the claim did not write keeps the value the transitions left). An annotation ordered after the claim, or with no later claim, clears or replants as before. The annotation's other slots always fold after the transitions.
 
 **Durability.** The diary is the durable, append-only source of truth for
 work-package state; it is never rewritten, and rows for event types the reducer

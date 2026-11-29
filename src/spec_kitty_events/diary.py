@@ -1811,8 +1811,9 @@ def _note_claim_writers(
 
     A reconstruction seed's write is a best-effort restatement, not a claim, so
     it records no writer, and once it rewrites any claim slot no real claim owns
-    the triple any more: the WP's whole record is dropped, so a release keeps
-    either a real claim's whole triple or nothing (never half of one).
+    the triple any more: the WP's whole record is dropped, so an earlier
+    annotation yields to either a real claim's whole triple or nothing (never
+    half of one).
     """
     marks = writers.setdefault(event.wp_id, {})
     if _is_reconstruction_seed(event):
@@ -1837,8 +1838,9 @@ def _fold_transitions(
     rollback (arm i) contributes nothing.
 
     Also returns, per WP, the transition that wrote each claim-triple slot in
-    force, so the annotation pass can keep a release from erasing a later claim
-    (:func:`_later_claim_writes`, spec-kitty/spec-kitty#7794).
+    force, so the annotation pass can keep an earlier annotation's claim-triple
+    writes from overriding a later claim (:func:`_later_claim_writes`,
+    spec-kitty/spec-kitty#7794, #297).
     """
     wp_states: dict[str, dict[str, Any]] = {}
     provenance: dict[str, _SlotProvenance] = {}
