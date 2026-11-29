@@ -708,19 +708,22 @@ def test_a_fragment_only_change_does_not_trigger_the_docs_build() -> None:
         "paths"
     ]
     assert paths.index("!docs/changelog/unreleased/**") > paths.index("docs/**")
+    assert paths.index("!docs/changelog/unreleased-service/**") > paths.index("docs/**")
 
 
 def test_the_local_doc_kitty_gates_leave_the_fragment_folder_out() -> None:
     # Toolkit 0.6.0 carries folder exclusion natively (#181, doc-kitty ADR-0070): the build
     # excludes the fragment folder in astro config, and both local gates skip it via --exclude.
+    # Both lines' fragment folders (#196, ADR 0004 amendment of 2026-11-29).
     config = (_REPO_ROOT / "site" / "astro.config.mjs").read_text(encoding="utf-8")
-    assert "exclude: ['changelog/unreleased']" in config
+    assert "exclude: ['changelog/unreleased', 'changelog/unreleased-service']" in config
     validate = json.loads((_REPO_ROOT / "site" / "package.json").read_text(encoding="utf-8"))[
         "scripts"
     ]["validate"]
     for tool in ("dockitty-validate-frontmatter", "dockitty-check-links"):
-        segment = next(part for part in validate.split("&&") if tool in part)
-        assert "--exclude ../docs/changelog/unreleased" in segment
+        segment = next(part for part in validate.split("&&") if tool in part).split()
+        for folder in ("../docs/changelog/unreleased", "../docs/changelog/unreleased-service"):
+            assert folder in segment and segment[segment.index(folder) - 1] == "--exclude"
 
 
 def test_the_fragment_readme_is_not_a_docs_page() -> None:
@@ -749,3 +752,297 @@ def test_compatibility_is_written_last_among_the_known_sections(tmp_path: Path) 
     assert unreleased.index("### Fixed") < unreleased.index("### Security")
     assert unreleased.index("### Security") < unreleased.index("### Compatibility")
     assert unreleased.rstrip().endswith("### Compatibility\n\n- Consumers keep working.")
+
+
+# --- two release lines, two fragment folders (#196, ADR 0004 amendment of 2026-11-29) ---
+
+_SERVICE_CHANGELOG = """\
+# Service changelog
+
+## [Unreleased]
+
+## [service-v0.1.0-rc.1] - 2026-10-31
+
+Built against package `1.0.0`.
+
+### Added
+
+- The first service release.
+"""
+
+
+def _service_repo(tmp_path: Path, changelog: str = _BASE_CHANGELOG) -> Path:
+    root = _repo(tmp_path, changelog)
+    (root / "service").mkdir()
+    (root / "service" / "CHANGELOG.md").write_text(_SERVICE_CHANGELOG, encoding="utf-8")
+    (root / "docs/changelog/unreleased-service").mkdir(parents=True)
+    (root / "docs/changelog/unreleased-service" / "README.md").write_text(
+        "Service fragments.\n", encoding="utf-8"
+    )
+    return root
+
+
+def _write_service_fragment(root: Path, name: str, section: str, body: str) -> Path:
+    path = root / "docs/changelog/unreleased-service" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"---\nsection: {section}\n---\n\n{body}", encoding="utf-8")
+    return path
+
+
+def _read(root: Path, name: str) -> str:
+    return (root / name).read_text(encoding="utf-8")
+
+
+def test_check_covers_the_service_folder(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    _write_service_fragment(root, "196-bad.md", "Improved", "- x\n")
+    (error,) = cl.check(root)
+    assert error.startswith("docs/changelog/unreleased-service/196-bad.md:")
+
+
+def test_a_package_release_collects_only_the_package_fragments(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    _write_fragment(root, "175-pkg.md", "Added", "- A package change.\n")
+    service = _write_service_fragment(root, "196-svc.md", "Added", "- A service change.\n")
+    argv = ["--root", str(root), "collect", "--version", "1.1.0", "--date", "2026-11-02"]
+    assert cl.main(argv) == 0
+    text = _read(root, "CHANGELOG.md")
+    assert "- A package change." in text and "A service change" not in text
+    assert service.exists()
+    assert _read(root, "service/CHANGELOG.md") == _SERVICE_CHANGELOG
+
+
+def test_a_service_release_collects_only_the_service_fragments(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    package = _write_fragment(root, "175-pkg.md", "Added", "- A package change.\n")
+    service = _write_service_fragment(root, "196-svc.md", "Fixed", "- A service fix.\n")
+    argv = ["--root", str(root), "collect", "--service-version", "service-v0.1.0-rc.2"]
+    assert cl.main([*argv, "--date", "2026-11-02"]) == 0
+    text = _read(root, "service/CHANGELOG.md")
+    assert (
+        "## [Unreleased]\n\n## [service-v0.1.0-rc.2] - 2026-11-02\n\n### Fixed\n\n"
+        "- A service fix.\n\n## [service-v0.1.0-rc.1]"
+    ) in text
+    assert not service.exists() and package.exists()
+    assert _read(root, "CHANGELOG.md") == _BASE_CHANGELOG
+    assert cl.release_check(root, "service-v0.1.0-rc.2", cl.SERVICE) == []
+    # The pending package fragment does not block the service line, nor the reverse.
+    assert len(cl.release_check(root, "1.0.0")) == 1
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["collect", "--service-version", "0.1.0-rc.2", "--date", "2026-11-02"],
+        ["collect", "--service-version", "service-0.1.0", "--date", "2026-11-02"],
+        ["collect", "--service-version", "service-v0.1.0_rc.2", "--date", "2026-11-02"],
+        ["collect", "--service-version", "service-v0.1.0-rc.2"],
+        [
+            "collect",
+            "--version",
+            "1.1.0",
+            "--service-version",
+            "service-v0.1.0",
+            "--date",
+            "2026-11-02",
+        ],
+        ["release-check"],
+        ["release-check", "--version", "1.1.0", "--service-version", "service-v0.1.0"],
+    ],
+)
+def test_the_cli_refuses_bad_service_release_arguments(tmp_path: Path, argv: list[str]) -> None:
+    root = _service_repo(tmp_path)
+    with pytest.raises(SystemExit):
+        cl.main(["--root", str(root), *argv])
+    assert _read(root, "service/CHANGELOG.md") == _SERVICE_CHANGELOG
+
+
+def test_the_service_version_format_is_the_release_workflows(tmp_path: Path) -> None:
+    # scripts/changelog.py and service-release.yml must accept the same tags.
+    workflow = (_REPO_ROOT / ".github" / "workflows" / "service-release.yml").read_text(
+        encoding="utf-8"
+    )
+    assert f"grep -Eq '{cl._SERVICE_VERSION_RE.pattern}'" in workflow
+
+
+def test_the_release_check_refuses_a_pending_service_fragment(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    _write_service_fragment(root, "196-svc.md", "Added", "- x\n")
+    pending, missing = cl.release_check(root, "service-v0.1.0-rc.2", cl.SERVICE)
+    assert "196-svc.md" in pending and "--service-version service-v0.1.0-rc.2" in pending
+    assert "service/CHANGELOG.md" in missing
+    assert cl.release_check(root, "1.0.0") == []
+
+
+def test_preview_prints_the_service_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _service_repo(tmp_path)
+    _write_fragment(root, "175-pkg.md", "Added", "- A package change.\n")
+    _write_service_fragment(root, "196-svc.md", "Added", "- A service change.\n")
+    assert cl.main(["--root", str(root), "preview", "--line", "service"]) == 0
+    out = capsys.readouterr().out
+    assert "- A service change." in out and "package change" not in out
+    assert _read(root, "service/CHANGELOG.md") == _SERVICE_CHANGELOG
+
+
+def test_guard_refuses_a_hand_edit_of_the_service_unreleased(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    _commit_base(root)
+    path = root / "service" / "CHANGELOG.md"
+    path.write_text(
+        _SERVICE_CHANGELOG.replace(
+            "## [Unreleased]\n", "## [Unreleased]\n\n### Fixed\n\n- A hand-added fix.\n"
+        ),
+        encoding="utf-8",
+    )
+    (error,) = cl.guard(root, "main")
+    assert error.startswith("service/CHANGELOG.md:")
+    assert "docs/changelog/unreleased-service/" in error
+
+
+def test_guard_allows_a_service_collect(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    _write_service_fragment(root, "196-svc.md", "Added", "- A service change.\n")
+    _commit_base(root)
+    assert (
+        cl.main(
+            [
+                "--root",
+                str(root),
+                "collect",
+                "--service-version",
+                "service-v0.2.0",
+                "--date",
+                "2026-11-02",
+            ]
+        )
+        == 0
+    )
+    assert cl.guard(root, "main") == []
+
+
+def test_guard_judges_each_line_by_its_own_fragments(tmp_path: Path) -> None:
+    # Collecting the package fragments into the service changelog is a hand edit there.
+    root = _service_repo(tmp_path)
+    _write_fragment(root, "175-pkg.md", "Added", "- A package change.\n")
+    _commit_base(root)
+    (root / "docs/changelog/unreleased/175-pkg.md").unlink()
+    path = root / "service" / "CHANGELOG.md"
+    path.write_text(
+        _SERVICE_CHANGELOG.replace(
+            "## [Unreleased]\n", "## [Unreleased]\n\n### Added\n\n- A package change.\n"
+        ),
+        encoding="utf-8",
+    )
+    (error,) = cl.guard(root, "main")
+    assert error.startswith("service/CHANGELOG.md:")
+
+
+_MOVED = "- An existing fix."
+
+
+def _move_fix_to_service(root: Path, *, moved: str = _MOVED) -> None:
+    changelog = root / "CHANGELOG.md"
+    changelog.write_text(
+        _BASE_CHANGELOG.replace("### Fixed\n\n- An existing fix.\n\n", ""), encoding="utf-8"
+    )
+    path = root / "service" / "CHANGELOG.md"
+    path.write_text(
+        _SERVICE_CHANGELOG.replace(
+            "- The first service release.\n",
+            f"- The first service release.\n\n### Fixed\n\n{moved}\n",
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_guard_allows_whole_entries_moved_to_the_other_line(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    _commit_base(root)
+    _move_fix_to_service(root)
+    assert cl.guard(root, "main") == []
+
+
+def test_guard_allows_moving_into_a_service_changelog_this_change_creates(
+    tmp_path: Path,
+) -> None:
+    # The one-time move of #196: service/CHANGELOG.md does not exist at the merge-base.
+    root = _repo(tmp_path)
+    _commit_base(root)
+    (root / "service").mkdir()
+    _move_fix_to_service(root)
+    assert cl.guard(root, "main") == []
+
+
+@pytest.mark.parametrize(
+    "moved",
+    [
+        "- An existing fix, reworded.",  # not verbatim
+        "- An existing",  # a prefix of the entry is not the entry
+        "- Something else.",  # the removed entry went nowhere
+    ],
+)
+def test_guard_refuses_a_move_that_is_not_verbatim(tmp_path: Path, moved: str) -> None:
+    root = _service_repo(tmp_path)
+    _commit_base(root)
+    _move_fix_to_service(root, moved=moved)
+    (error,) = cl.guard(root, "main")
+    assert error.startswith("CHANGELOG.md:")
+
+
+def test_guard_refuses_a_move_that_also_adds_an_entry(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    _commit_base(root)
+    _move_fix_to_service(root)
+    changelog = root / "CHANGELOG.md"
+    changelog.write_text(
+        _read(root, "CHANGELOG.md").replace(
+            "- An existing added entry.\n", "- An existing added entry.\n- A new entry.\n"
+        ),
+        encoding="utf-8",
+    )
+    (error,) = cl.guard(root, "main")
+    assert "by hand" in error
+
+
+def test_guard_refuses_deleting_the_service_changelog(tmp_path: Path) -> None:
+    root = _service_repo(tmp_path)
+    _commit_base(root)
+    (root / "service" / "CHANGELOG.md").unlink()
+    (error,) = cl.guard(root, "main")
+    assert "service/CHANGELOG.md is missing" in error
+
+
+def test_guard_passes_a_repository_without_a_service_changelog(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit_base(root)
+    assert cl.guard(root, "main") == []
+
+
+def test_an_entry_keeps_its_nested_and_continuation_lines() -> None:
+    body = "- One.\n  - Nested.\n\n  A paragraph of one.\n- Two."
+    assert cl._entries(body) == ["- One.\n  - Nested.\n\n  A paragraph of one.", "- Two."]
+
+
+def test_the_repository_service_changelog_renders() -> None:
+    text = (_REPO_ROOT / "service" / "CHANGELOG.md").read_text(encoding="utf-8")
+    rendered = cl.render(text, cl.load_fragments(_REPO_ROOT, cl.SERVICE))
+    assert "## [Unreleased]" in rendered
+    # Every service release section names the package version it was built against (ADR 0004 D2).
+    sections = re.split(r"^## \[(service-v[^\]]+)\]", text, flags=re.M)[1:]
+    assert sections, "no released service section"
+    for tag, body in zip(sections[::2], sections[1::2]):
+        intro = body.split("\n### ", 1)[0]
+        assert re.search(r"against\s+package\s+`\d+\.\d+\.\d+`", intro), tag
+
+
+def test_the_package_changelog_carries_no_service_release_section() -> None:
+    text = (_REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert not any(v.startswith("service-v") for v in cl._versions(text))
+
+
+def test_the_service_fragment_readme_is_not_a_fragment_or_a_docs_page() -> None:
+    readme = _REPO_ROOT / "docs" / "changelog" / "unreleased-service" / "README.md"
+    assert not readme.read_text(encoding="utf-8").startswith("---")
+    assert readme not in cl._fragment_paths(_REPO_ROOT, cl.SERVICE)
