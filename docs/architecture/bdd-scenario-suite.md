@@ -70,9 +70,11 @@ tags.** Tag the Scenario Outline instead, or split the rows into their own outli
 
 ## The bindings
 
-- **pytest-bdd is the reference binding.** It binds every scenario except the `@jvm-only` ones; it
-  runs `@wip` scenarios as non-strict xfails and skips `@manual` ones with their reason. It runs on every PR, inside `make test-fast` and the CI suite, and on its own
-  with `uv run pytest --no-cov tests/scenarios`.
+- **pytest-bdd is the reference binding.** It binds every scenario except the `@jvm-only` ones. It
+  runs `@wip` scenarios as non-strict xfails and skips `@manual` ones with their reason. CI runs
+  it on every PR (see [Where it runs](#where-it-runs)). Locally it is part of `make test-fast`,
+  and it runs on its own as `acceptance` runs it:
+  `uv run pytest --no-cov -W error::pytest.PytestUnknownMarkWarning tests/scenarios`.
 - **Cucumber-JVM binds the `@jvm` and `@jvm-only` subset**, on the same feature files, read in
   place. [`jvm-runners.json`](https://github.com/spec-kitty/spec-kitty-events/blob/main/tests/scenarios/jvm-runners.json)
   names each runner: the Gradle project, its test sources, its glue package and its areas.
@@ -97,20 +99,25 @@ tags.** Tag the Scenario Outline instead, or split the rows into their own outli
 | Check | What it runs |
 |-------|--------------|
 | `acceptance` (required) | The scenario contract check (`scripts/ci/scenario_contract.py`, standard library, no JDK) and the pytest-bdd scenarios, as named steps on every PR. |
-| `service-gate` (required) | The `gradle` job's `./gradlew verifyAll`, which runs every runner's `scenarios` task with its scenario count asserted. On a PR it runs when the change touches `tests/scenarios/` or the Java, Gradle, service or contract paths. |
-| `ci.yml` `suite` (not required, label-gated) | The deterministic CI suite, which collects `tests/scenarios/` again with the rest of `tests/`. |
+| `service-gate` (required) | Always reports. It fails when a job it needs fails, among them the `gradle` job's `./gradlew verifyAll`, which runs every runner's `scenarios` task with its scenario count asserted. On a PR the `detect` job skips `gradle` unless the change touches the paths `service.yml` lists, `tests/scenarios/` among them. |
+| `ci.yml` `suite` (not required) | The deterministic CI suite, on a PR labelled `squad:passed` or `squad:exhausted`. It collects `tests/scenarios/` again with the rest of `tests/`. |
+
+A `pr:pause-ci` label pauses a PR's CI, these checks included.
 
 The contract check runs the suite through none of the bindings. It checks the layout, the tag
 rules, that every step of a gating scenario binds exactly once in each binding it claims, the
-runners in `jvm-runners.json` against the Gradle build, and that each area's `README.md` steps
-table and `PROMISES.md` agree with its scenarios. Each rule has a broken fixture under
+runners in `jvm-runners.json` against the Gradle build, that each area's `README.md` has a steps
+table whose keywords match their groups, and that its `PROMISES.md` agrees with its scenarios.
+The check does not compare the steps table with the step definitions: keeping it complete is
+the author's job. Each rule has a broken fixture under
 `tests/fixtures/scenario_contract/` that proves it can fail.
 
 ## Adding to the suite
 
 **A new area:**
 
-1. Create `tests/scenarios/<area>/` with one `<behaviour>/<behaviour>.feature` per behaviour.
+1. Create `tests/scenarios/<area>/`, with an `__init__.py` like the other areas, and one
+   `<behaviour>/<behaviour>.feature` per behaviour.
 2. Add the area's `conftest.py` (its step definitions) and a `test_*.py` that binds its
    features. Keep step helpers in `tests/support/` or the `conftest.py`. A new public symbol in
    `spec_kitty_events` needs maintainer approval first.
@@ -118,15 +125,17 @@ table and `PROMISES.md` agree with its scenarios. Each rule has a broken fixture
    declares `JVM binding: none|partial|full` and gives one row per promise.
 4. Add the area to the table in `tests/scenarios/README.md`, then run
    `uv run python scripts/ci/scenario_contract.py` and
-   `uv run pytest --no-cov tests/scenarios`.
+   `uv run pytest --no-cov -W error::pytest.PytestUnknownMarkWarning tests/scenarios`.
 
 **A new JVM runner** (an area or behaviour that a Gradle project binds):
 
 1. Apply `id("events.scenarios")` in the project's build file.
-2. Add the runner to `jvm-runners.json` (project, `testSources`, `glue`, `areas`) **before** the
-   first `@jvm` or `@jvm-only` tag in its areas.
+2. Add the runner to `jvm-runners.json` (project, `testSources`, `glue`, `areas`) in the same change
+   as its first `@jvm` or `@jvm-only` tag: a JVM tag in an area no runner runs is
+   `JVM_SCENARIO_NOT_RUN`, and a runner with no gating JVM scenario is `BAD_RUNNER`.
 3. Write the Java step definitions in that glue package, under the project's test sources,
    with the same step text as the Python twins.
-4. Tag the scenarios, set their `PROMISES.md` rows to `python, jvm` or `jvm`, and run the
+4. Tag the scenarios, set their `PROMISES.md` rows to `python, jvm` or `jvm` and the area's
+   `JVM binding:` header to `partial` or `full` to match (else `BINDING_MISMATCH`), and run the
    contract check and that project's `scenarios` task (JDK 25 and a Python 3.10+ `python3` on
    `PATH`; see [Contributing](/guides/contributing/#commands)).

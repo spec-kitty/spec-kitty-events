@@ -89,7 +89,8 @@ as `python` on Windows.
 Adding or changing a BDD scenario under `tests/scenarios/`? Read
 [The BDD scenario suite](/architecture/bdd-scenario-suite/) for the layout, the tags and the
 bindings, and run `uv run python scripts/ci/scenario_contract.py` with
-`uv run pytest --no-cov tests/scenarios`.
+`uv run pytest --no-cov -W error::pytest.PytestUnknownMarkWarning tests/scenarios`, as
+the `acceptance` check does.
 
 ## Nightly SonarCloud scan
 
