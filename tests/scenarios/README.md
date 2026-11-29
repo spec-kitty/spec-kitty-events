@@ -56,17 +56,19 @@ The vocabulary is closed: any other tag is an `UNKNOWN_TAG` error.
 | `@promise:<id>` | Required on every scenario. `<id>` matches `PR-EVENTS-<AREA>-NNN`, for example `PR-EVENTS-ENVELOPE-001`, and tags one scenario in the whole suite (an outline counts once). |
 | `@wip` | The scenario is a draft. Needs `@wip-owner:<handle>` and `@wip-since:<YYYY-MM-DD>`. It runs as a non-strict xfail and does not gate; its unbound steps are reported as `info`. |
 | `@wip-owner:<handle>` | Who owns the draft. `<handle>` matches `[A-Za-z0-9][A-Za-z0-9._-]*`. |
-| `@wip-since:<YYYY-MM-DD>` | The date the scenario was marked `@wip` (a valid date). Like `@wip` and `@wip-owner:`, never on an `Examples:` block (`WIP_ON_EXAMPLES`): tag the Scenario Outline instead. |
+| `@wip-since:<YYYY-MM-DD>` | The date the scenario was marked `@wip` (a valid date). |
 | `@manual` | A real, specified promise that this repo's CI cannot run automatically: it needs a host, an OS or a peer CI lacks, or an operator-run step. Not for unfinished work (that is `@wip`), and never combined with `@wip`. Needs `@manual-reason:<text>`. It does not gate: pytest-bdd skips it with its reason, its unbound steps are reported as `info`, and its promise still counts in `PROMISES.md` with Binding `manual`. It stays until the environment changes. Never combined with `@jvm` or `@jvm-only` (`MANUAL_WITH_JVM`): a `@manual` scenario runs in no binding. A Feature- or Rule-level `@jvm` has no opt-out, so to make one scenario under it `@manual`, move `@jvm` down to its other scenarios. |
-| `@manual-reason:<text>` | Why CI cannot run the `@manual` scenario. Only with `@manual`, and like it never on an `Examples:` block. `<text>` is non-empty and, as a Gherkin tag, has no spaces (for example `@manual-reason:needs-a-macos-host`). |
+| `@manual-reason:<text>` | Why CI cannot run the `@manual` scenario. Only with `@manual`. `<text>` is non-empty and, as a Gherkin tag, has no spaces (for example `@manual-reason:needs-a-macos-host`). |
 | `@defect:<issue>` | Links a known defect. `<issue>` is a positive integer. |
 | `@jvm` | The binding tag: the scenario is bound by Cucumber-JVM as well, and every step must match exactly one Java step definition. Without a `jvm` step folder it is a `BAD_BINDING_DECLARATION`. |
 | `@jvm-only` | The scenario is bound by Cucumber-JVM **alone**: a promise only the JVM services implement (the mirror of an area bound in Python only; operator ruling on #289). Python needs no step for it, pytest-bdd skips it, and its row's Binding is `jvm`. It never combines with `@jvm` (`JVM_ONLY_WITH_JVM`), and like `@jvm` it is a `BAD_BINDING_DECLARATION` without a `jvm` step folder. |
 
-Tags on a `Feature` or `Rule` apply to every scenario under it; tags on an `Examples:` block
-apply to that block's rows only. pytest-bdd turns an `Examples:` block's tags into raw pytest
-marks without passing them to `conftest.py`, so the tags with a runtime effect (`@wip` and its
-owner and date, `@manual` and its reason, `@jvm-only`) are refused there.
+Tags on a `Feature` or `Rule` apply to every scenario under it. No tag goes on an `Examples:`
+block (`EXAMPLES_TAG`, #290, #302): pytest-bdd 9 turns an `Examples:` block's tags into raw
+pytest marks without passing them to `conftest.py`, so none can work there. `@wip`, `@manual`
+and `@jvm-only` would lose their effect, and `@promise:` or `@defect:` raise
+`PytestUnknownMarkWarning`. The check gives such a tag to no row, so a promise on an `Examples:`
+block alone leaves the outline `MISSING_PROMISE`. Tag the Scenario Outline instead.
 
 Scenario, Feature and Rule tags never become pytest marks: `tests/scenarios/conftest.py` consumes them, so the closed
 vocabulary above, enforced by the contract check's `UNKNOWN_TAG` rule, is what stands in for
@@ -89,8 +91,15 @@ The build-logic plugin `events.scenarios` gives each runner's project a `scenari
 and runs the scenarios tagged `@jvm` or `@jvm-only` and neither `@wip` nor `@manual` against its glue. The task
 fails when a scenario fails, a step is undefined, or the number of scenarios that ran differs from
 what the tags select: `python3 scripts/ci/scenario_contract.py --jvm-count <project>`, the contract
-check's own parser, with outline rows counted one each (#286). The count is derived on every run,
-never kept by hand, so parallel PRs that add `@jvm` scenarios cannot race on it;
+check's own parser, with outline rows counted one each (#286), or the set that ran differs from the
+set the tags select (#304). The task `scenarioPickles` writes that set with
+`scenario_contract.py --jvm-pickles <project>`, each scenario as Cucumber's JUnit XML names it:
+`classname` is the Feature name, `name` the scenario name, or for an outline row
+`<outline> - #<block>.<row>: <name with the row's values>` (Rule and `Examples:` names join in with
+` - `). `scenarios` declares the file as an input and compares it with the report's `<testcase>`
+set. The contract check refuses two selected scenarios of one runner with the same pair
+(`DUPLICATE_JVM_PICKLE`). The count and the set are derived on every run, never kept by hand, so
+parallel PRs that add `@jvm` scenarios cannot race on them;
 `-Pscenarios.python=<exe>` names another interpreter. The task drops every `CUCUMBER_*` (and `cucumber.*`) environment
 variable before it starts; its `--tags`, feature paths and `--glue` are CLI arguments, which
 Cucumber's CLI applies over the environment, system properties and `cucumber.properties`, and the
@@ -120,18 +129,25 @@ each runner's `jvm` steps (Cucumber annotations, as source text) from its glue p
   folder, gives two runners overlapping areas, or keeps a runner with no gating JVM scenario
   to run, or names a project `settings.gradle.kts` does not include, `testSources` outside
   that project's directory, or a project whose build file does not apply
-  `id("events.scenarios")` (`BAD_RUNNER`); `@jvm-only` tags an `Examples:` block
-  (`JVM_ONLY_ON_EXAMPLES`);
+  `id("events.scenarios")` (`BAD_RUNNER`); also `BAD_RUNNER`: two entries for one project, a
+  `testSources` other than the project's own `src/test/java` (a folder of a nested project, such
+  as `service/event-log` under `:mission-status-api`'s `service/`, belongs to the nested project),
+  `id("events.scenarios") apply false`, and a `projectDir` set in a form the check cannot read
+  (anything but `project(":x").projectDir = file("dir")`) for a project a runner names, or where
+  the check cannot tell which project it sets (#305); two selected scenarios of one runner with
+  one JUnit XML name (`DUPLICATE_JVM_PICKLE`, #304);
+- any tag sits on an `Examples:` block (`EXAMPLES_TAG`, #302);
 - a Java step expression is one Cucumber (cucumber-expressions 17.1.0) refuses, or is not a
-  single-line string literal (`UNSUPPORTED_EXPRESSION`);
+  single-line string literal (`UNSUPPORTED_EXPRESSION`); in regex mode (`^...`, `...$`,
+  `/.../`) that includes what `java.util.regex` refuses and Python does not: a `{` that does not
+  start a quantifier `{n}`, `{n,}` or `{n,m}` (so `^I have {int} cukes$`, and `{,n}`), an
+  illegal repetition range, a character class that never closes as Java nests them, and
+  `(?P`, `(?#` and `(?(` (#306; see [Regex mode is approximate](#regex-mode-is-approximate));
 - a promise id is missing, malformed or duplicated, or a tag is outside the vocabulary;
-- a `@wip` scenario lacks its owner or start date, or `@wip`, `@wip-owner:` or `@wip-since:`
-  tags an `Examples:` block (`WIP_ON_EXAMPLES`: the row would fail instead of running as an
-  xfail);
+- a `@wip` scenario lacks its owner or start date;
 - a `@manual` scenario lacks a non-empty `@manual-reason:`, or is also `@wip`, `@jvm` or
   `@jvm-only` (`MANUAL_WITH_JVM`); a
-  `@manual-reason:` appears without `@manual`; or either tags an `Examples:` block (pytest-bdd
-  turns those into raw marks, so the rows would still run);
+  `@manual-reason:` appears without `@manual`;
 - an area has no `README.md` steps table, or a row's keyword does not match its Group;
 - an area's `PROMISES.md` does not declare `JVM binding: none|partial|full`, gives a promise a
   Binding other than `python`, `python, jvm`, `jvm`, `@wip` or `manual`, claims `jvm` while no `jvm` step source
@@ -143,3 +159,21 @@ each runner's `jvm` steps (Cucumber annotations, as source text) from its glue p
 Findings point at the offending line (for a tag, the tag's own line) and are sorted by file and
 line. Each rule has a broken fixture under `tests/fixtures/scenario_contract/` that proves it can
 fail.
+
+### Regex mode is approximate
+
+The check matches a Java step expression with Python's `re`. A regex-mode expression is compiled
+with `re.ASCII`, because Cucumber compiles it without `UNICODE_CHARACTER_CLASS` (so `\d`, `\w`,
+`\s` and `\b` are ASCII in both), after refusing what `java.util.regex` refuses (above). The check
+does not emulate `java.util.regex`, so a few cases still match differently (#306):
+
+- **Octal and back-reference escapes (regex mode).** Java reads `\101` as a back-reference and
+  needs `\0101` for the octal escape; Python reads `\101` as `A`.
+- **Line terminators (regex mode, and `{}` in a Cucumber expression).** Java's `.` stops at `\r`,
+  U+0085, U+2028 and U+2029 as well as `\n`; Python's stops at `\n` only. A Gherkin step line
+  cannot hold these today.
+- **`{word}` and the control separators (Cucumber expressions).** `{word}` is `[^\s]+`. Java's
+  `\s` is ASCII and leaves out U+001C to U+001F, which Python's Unicode `\s` counts as space, so
+  `{word}` matches `a\x1fb` in Java and not here.
+
+Keep step text and expressions clear of these cases.

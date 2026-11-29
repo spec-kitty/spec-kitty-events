@@ -8,6 +8,10 @@
 // fails, a step is undefined or pending, or the number of scenarios that ran differs from what the @jvm/@jvm-only tags
 // select (#286): `python3 scripts/ci/scenario_contract.py --jvm-count <project>`, the contract check's own parser
 // (outline rows counted one each), so no count is kept by hand for two parallel PRs to bump to the same wrong value.
+// A count can match while the scenarios differ, so the task also compares the set (#304): the `scenarioPickles` task
+// writes `scenario_contract.py --jvm-pickles <project>`, each selected scenario as the JUnit XML names it (classname the
+// Feature name, name the pickle's long name), and `scenarios` declares that file as an input and fails unless the
+// report's <testcase> set equals it.
 // `-Pscenarios.python=<exe>` names another interpreter (the script needs only the standard library). `check` depends
 // on the task, so `verifyAll` and service-gate run it. Each module adds its own system properties to the task.
 //
@@ -47,14 +51,37 @@ abstract class FeatureDirsArgument : CommandLineArgumentProvider {
     override fun asArguments(): Iterable<String> = dirs.get()
 }
 
+val python: String = providers.gradleProperty("scenarios.python").getOrElse("python3")
+val expectedPickles: Provider<RegularFile> = layout.buildDirectory.file("scenarios/expected-pickles.json")
+val areaFeatures = files(areas.map { area -> fileTree(scenarioRoot.dir(area)) { include("**/*.feature") } })
+
+val scenarioPickles = tasks.register<Exec>("scenarioPickles") {
+    group = "verification"
+    description = "Writes the scenarios the `scenarios` task must report, as its JUnit XML names them (spec-kitty-events#304)."
+    val expected = expectedPickles
+    commandLine(
+        python,
+        contractScript.asFile.absolutePath,
+        "--features", scenarioRoot.asFile.absolutePath,
+        "--jvm-runners", registryFile.asFile.absolutePath,
+        "--jvm-pickles", project.path,
+        "--output", expected.get().asFile.absolutePath,
+    )
+    inputs.files(areaFeatures).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("features")
+    inputs.file(registryFile).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("runners")
+    inputs.file(contractScript).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("contractScript")
+    outputs.file(expected).withPropertyName("expectedPickles")
+}
+
 val scenarios = tasks.register<JavaExec>("scenarios") {
     group = "verification"
     description = "Runs the @jvm and @jvm-only BDD scenarios of $areas with Cucumber-JVM (spec-kitty-events#270)."
     val report = layout.buildDirectory.file("test-results/scenarios/cucumber.xml")
     val ranAreas = areas.joinToString() // a plain value: doLast may not reach the script object
     // Plain values for doLast, which may not reach the script object (configuration cache).
+    val expectedFile = expectedPickles.get().asFile // a plain value for doLast (configuration cache)
     val countCommand = listOf(
-        providers.gradleProperty("scenarios.python").getOrElse("python3"),
+        python,
         contractScript.asFile.absolutePath,
         "--features", scenarioRoot.asFile.absolutePath,
         "--jvm-runners", registryFile.asFile.absolutePath,
@@ -77,6 +104,7 @@ val scenarios = tasks.register<JavaExec>("scenarios") {
     })
     inputs.file(registryFile).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("runners")
     inputs.file(contractScript).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("countScript")
+    inputs.files(scenarioPickles).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("expectedPickles")
     outputs.file(report).withPropertyName("report")
     doFirst {
         // CUCUMBER_FILTER_TAGS, cucumber.filter.tags and cucumber_filter_tags are all read from the environment (#286).
@@ -104,7 +132,33 @@ val scenarios = tasks.register<JavaExec>("scenarios") {
                     "$notPassed not passed; see ${report.get().asFile}",
             )
         }
-        logger.lifecycle("Cucumber-JVM: $ran of $expected scenario(s) of $ranAreas passed (count asserted)")
+        // #304: the set, not only the count. Each name pair is (classname, name); see junit_testcase_name in the script.
+        @Suppress("UNCHECKED_CAST")
+        val pickles = (groovy.json.JsonSlurper().parse(expectedFile) as Map<String, Any>)["pickles"] as List<Map<String, Any>>
+        val wanted = pickles.associate { (it["classname"] as String to it["name"] as String) to "${it["uri"]}:${it["line"]}" }
+        val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            isXIncludeAware = false
+            isExpandEntityReferences = false
+        }
+        val testcases = factory.newDocumentBuilder().parse(report.get().asFile).getElementsByTagName("testcase")
+        val reported = (0 until testcases.length).map { index ->
+            val element = testcases.item(index) as org.w3c.dom.Element
+            element.getAttribute("classname") to element.getAttribute("name")
+        }
+        val missing = wanted.keys - reported.toSet()
+        val unexpected = reported.toSet() - wanted.keys
+        if (missing.isNotEmpty() || unexpected.isNotEmpty() || reported.size != wanted.size || wanted.size != pickles.size) {
+            throw GradleException(
+                "Cucumber-JVM: the scenarios that ran differ from those the @jvm tags select (scenario_contract.py --jvm-pickles):\n" +
+                    missing.joinToString("") { "  not run: ${it.first} / ${it.second} (${wanted[it]})\n" } +
+                    unexpected.joinToString("") { "  not expected: ${it.first} / ${it.second}\n" } +
+                    "  ${reported.size} reported, ${wanted.size} expected; see ${report.get().asFile}",
+            )
+        }
+        logger.lifecycle(
+            "Cucumber-JVM: $ran of $expected scenario(s) of $ranAreas passed (count and set of ${wanted.size} names asserted)",
+        )
     }
 }
 
