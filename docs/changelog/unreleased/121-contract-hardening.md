@@ -13,9 +13,9 @@ section: Changed
     JVM runners of `tests/scenarios/jvm-runners.json` for the real tree only. The CLI no longer
     loads the real registry for a `--features` fixture tree. The acceptance no-JDK workflow
     test also forbids `java ` and `sdk` (#288).
-  - `@wip`, `@wip-owner:` and `@wip-since:` on an `Examples:` block are refused
-    (`WIP_ON_EXAMPLES`): pytest-bdd turns them into raw marks, so the row failed instead of
-    running as an xfail (#290). `@manual` with `@jvm` or `@jvm-only` is refused
+  - `@wip`, `@wip-owner:` and `@wip-since:` on an `Examples:` block are refused (`EXAMPLES_TAG`):
+    pytest-bdd turns them into raw marks, so the row failed instead of running as an xfail
+    (#290). `@manual` with `@jvm` or `@jvm-only` is refused
     (`MANUAL_WITH_JVM`) instead of silently dropping the JVM claim (#291).
   - Each `jvm-runners.json` entry is checked against the Gradle build: its project is included
     in `settings.gradle.kts`, its `testSources` lie in that project's directory, and the

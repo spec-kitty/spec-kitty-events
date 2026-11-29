@@ -2,13 +2,14 @@
 section: Changed
 ---
 
-- The BDD scenario contract check (`scripts/ci/scenario_contract.py`) gets its last hardening
-  pass for #121, closing four review minors in one pull request (#302, #304, #305, #306).
+- The BDD scenario contract check (`scripts/ci/scenario_contract.py`) refuses more and checks
+  more (#302, #304, #305, #306): any tag on an `Examples:` block, a `jvm-runners.json` entry the
+  Gradle build would not run, and a Java regex step that `java.util.regex` would refuse; and it
+  now checks the set of JVM scenarios that ran, not only their number.
   - No tag may sit on an `Examples:` block (`EXAMPLES_TAG`). pytest-bdd 9 turns such tags into
     raw pytest marks, so none works there: `@promise:` and `@defect:` raised
     `PytestUnknownMarkWarning`, and a promise on Examples alone satisfied `MISSING_PROMISE`.
-    The tag reaches no row. This one rule replaces `WIP_ON_EXAMPLES`, `MANUAL_ON_EXAMPLES` and
-    `JVM_ONLY_ON_EXAMPLES` (#302).
+    The tag reaches no row (#302).
   - Each Cucumber-JVM `scenarios` task compares the set of scenarios that ran, not only their
     number. A new `scenarioPickles` task writes `scenario_contract.py --jvm-pickles <project>`:
     each selected scenario as the JUnit XML names it (Feature name, plus the long pickle name
