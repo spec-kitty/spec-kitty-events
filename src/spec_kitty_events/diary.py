@@ -498,10 +498,10 @@ class ReviewResult:
 def _refuse_float(data: Mapping[str, Any], fields_: tuple[str, ...], row: str) -> None:
     """Refuse a JSON float in a scalar the reducer keys, orders or spells (#298 case 3).
 
-    ``str(float)`` (``1e+16``, ``1e-05``, ``10000000.0``) has no counterpart a
-    port can reproduce without porting CPython's float repr, so an ``event_id``,
-    ``wp_id`` or ``at`` that decodes as a float is unreadable rather than
-    spelled (operator ruling 2026-11-29). ``bool`` is not a ``float``.
+    ``str(float)`` (``1e+16``, ``1e-05``, ``10000000.0``) is not how the write
+    service's Java fold spells a double, and the operator ruled (2026-11-29)
+    that neither fold spells one: an ``event_id``, ``wp_id`` or ``at`` that
+    decodes as a float is unreadable. ``bool`` is not a ``float``.
     """
     for name in fields_:
         if isinstance(data.get(name), float):
@@ -509,10 +509,11 @@ def _refuse_float(data: Mapping[str, Any], fields_: tuple[str, ...], row: str) -
 
 
 def _wp_id_text(value: Any) -> str:
-    """``str(wp_id)``: the one spelling transitions and annotations key a WP by (#298 case 2).
+    """A transition's ``str(wp_id)``, the spelling an annotation's is keyed by too (#298 case 2).
 
-    A list or object was never a usable key (the reducer could not hash it), so
-    it stays refused instead of becoming readable through ``str()``.
+    A list or object was never a usable transition key (the reducer could not
+    hash it), so it stays refused instead of becoming readable through
+    ``str()``. An annotation's ``wp_id`` is still a plain ``str()`` (#320).
     """
     if isinstance(value, (list, dict)):
         raise TypeError(f"wp_id must be a scalar, got {type(value).__name__}")

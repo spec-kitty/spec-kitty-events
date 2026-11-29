@@ -44,7 +44,7 @@ def transition(
     wp_id: Any,
     from_lane: str,
     to_lane: str,
-    at: str,
+    at: Any,
     **extra: Any,
 ) -> Row:
     """One log row; ``event_id`` ``None`` is an id-less row (JSON ``null``)."""
@@ -279,6 +279,25 @@ def _scalar_cases() -> List[Case]:
             "id": "float-wp-id-unreducible",
             "notes": "#298 case 3. A transition wp_id 1e-05 (a JSON float) is refused by both folds.",
             "log": [transition(ULID_A, 1e-05, "planned", "claimed", _at(1))],
+        },
+        {
+            "id": "float-transition-at-unreducible",
+            "notes": (
+                "#298 case 3. A transition at 1.5 (a JSON float). Java already refused a non-text "
+                "transition at; the package used to read a single such row. Both folds refuse it."
+            ),
+            "log": [transition(ULID_A, "WP01", "planned", "claimed", 1.5)],
+        },
+        {
+            "id": "float-annotation-wp-id-unreducible",
+            "notes": (
+                "#298 case 3. An annotation wp_id 1.5 (a JSON float; Python str 1.5, Java the same, "
+                "but 1e16 would not be) is refused by both folds."
+            ),
+            "log": [
+                transition(ULID_A, "WP01", "planned", "claimed", _at(1)),
+                annotation(ULID_B, 1.5, _at(2), {"note": "n"}),
+            ],
         },
         {
             "id": "float-annotation-at-unreducible",

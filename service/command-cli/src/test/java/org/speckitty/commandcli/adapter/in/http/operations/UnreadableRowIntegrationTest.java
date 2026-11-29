@@ -161,7 +161,7 @@ class UnreadableRowIntegrationTest {
   void anAnnotationFieldCoreCoercesWithStrIsAcknowledgedAndTheLogStaysReadable() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       int next = 300;
-      for (String at : List.of("5", "null", "[1]", "true", "1.5")) {
+      for (String at : List.of("5", "null", "[1]", "true")) {
         String row = annotationRow(id(next++), "\"java-jenny\"", "{\"note\":\"n\"}", at);
         RawClient.Reply reply = rig.post("annotation", WriteRig.annotation("WP01", row));
         assertThat(reply.status()).as(at + ": " + reply.text()).isEqualTo(201);
@@ -169,6 +169,21 @@ class UnreadableRowIntegrationTest {
       String row = annotationRow(id(next++), "\"java-jenny\"", "{\"shell_pid\":\" 5 \",\"tracker_refs\":\"abc\",\"subtasks\":{\"T1\":\"not_applicable\"}}", "\"2026-11-07T12:00:00+00:00\"");
       assertThat(rig.post("annotation", WriteRig.annotation("WP01", row)).status()).isEqualTo(201);
       assertThat(rig.post("annotation", WriteRig.annotation("WP01", WriteRig.annotationRow(id(next), "WP01", "after"))).status()).isEqualTo(201);
+    }
+  }
+
+  /**
+   * #298 case 3 (operator ruling 2026-11-29): a float annotation {@code at} has no spelling both folds share, so the shared rule refuses
+   * it at the edge. (A non-string annotation {@code wp_id} is already refused earlier, as not a work package identifier.)
+   */
+  @Test
+  void aFloatAnnotationAtIsRefusedAtTheEdgeAndTheLogStaysWritable() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      int next = 350;
+      for (String number : List.of("1.5", "1e16", "-0.0")) {
+        String floatAt = annotationRow(id(next++), "\"java-jenny\"", "{\"note\":\"n\"}", number);
+        assertRefusedAndLogWritable(rig, "annotation", WriteRig.annotation("WP01", floatAt), null, next);
+      }
     }
   }
 
@@ -315,7 +330,7 @@ class UnreadableRowIntegrationTest {
   @Test
   void aPriorEventIdOfAnotherTypeThatTiesTheNewRowsAtIsRefusedAndOneThatTiesNothingIsRead() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      for (String prior : List.of("null", "5", "5.5", "true")) {
+      for (String prior : List.of("null", "5", "true")) {
         // the new row's sort key would make core's sort compare a string with this id: the row is the one that cannot be read back
         String log = planned(prior, TIED_AT);
         Files.writeString(rig.log(), log);
@@ -339,6 +354,21 @@ class UnreadableRowIntegrationTest {
       assertThat(reply.status()).as(reply.text()).isEqualTo(500);
       assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
       assertThat(Files.readString(rig.log())).isEqualTo(log);
+    }
+  }
+
+  /** #298 case 3: a log whose own row carries a float id is unreadable to both folds, so every write is refused, the log untouched. */
+  @Test
+  void aLogWithAFloatEventIdRefusesEveryWriteWithAServerError() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      for (String prior : List.of("5.5", "1e16", "5.0")) {
+        String log = planned(prior, "2026-11-07T09:00:00+00:00");
+        Files.writeString(rig.log(), log);
+        RawClient.Reply reply = rig.post("annotation", WriteRig.annotation("WP01", WriteRig.annotationRow(id(960), "WP01", "n")));
+        assertThat(reply.status()).as(prior + ": " + reply.text()).isEqualTo(500);
+        assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
+        assertThat(Files.readString(rig.log())).as(prior).isEqualTo(log);
+      }
     }
   }
 
