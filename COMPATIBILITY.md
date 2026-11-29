@@ -180,6 +180,11 @@ now fails the new document; that is the contract it was already held to.
 
 ## `11.4.0` — the events-side write core: status-row encoding and status-transition parity (minor)
 
+**Never tagged.** `11.4.0` was set on `main` but never tagged or published; its changes first
+ship in a release as `11.5.0`, together with the `11.5.0` entry above (#196). A consumer that
+pinned a `main` SHA at `11.4.0` under the programme's SHA pins already has them. The
+`min_version` `11.4.0` fixtures are unchanged.
+
 `11.4.0` (spec-kitty-events#160, #161 and #155, the events-side write core) is a
 **minor** release, and it is **additive**: no existing model, envelope, schema, fixture or
 reducer changes its accept or reject boundary. Every envelope that was accepted before is
