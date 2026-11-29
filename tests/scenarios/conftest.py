@@ -5,8 +5,8 @@ closed vocabulary in ``tests/scenarios/README.md``. Scenario, Feature and Rule t
 hook below and are not turned into pytest marks, so no ``PytestUnknownMarkWarning`` can arise
 from them; ``tests/test_scenario_contract.py`` runs this tree under
 ``-W error::pytest.PytestUnknownMarkWarning`` to keep it that way. An ``Examples:`` block's tags
-never reach the hook (pytest-bdd turns them into raw marks), so the contract check refuses the
-ones below there (``WIP_ON_EXAMPLES``, ``MANUAL_ON_EXAMPLES``, ``JVM_ONLY_ON_EXAMPLES``). Three
+never reach the hook (pytest-bdd turns them into raw marks), so the contract check refuses
+every one of them (``EXAMPLES_TAG``, #290, #302). Three
 tags have a runtime effect:
 
 * ``@wip``: a draft scenario runs as a non-strict ``xfail``, so it is reported but never fails

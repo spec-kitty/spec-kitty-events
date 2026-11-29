@@ -25,4 +25,17 @@ public class Steps {
 
     @Given("an alternation of {int}/{float}")
     public void parameterInAlternation(int a) {}
+
+    // #306: regexes Python compiles and java.util.regex refuses (Cucumber 17.1.0 at glue load)
+    @Given("^I have {int} cukes$")
+    public void anchoredCucumberExpression(int cukes) {}
+
+    @Given("/a{,3}/")
+    public void pythonOnlyQuantifier() {}
+
+    @Given("^(?P<name>a)$")
+    public void pythonNamedGroup() {}
+
+    @Given("^a(?#comment)$")
+    public void pythonComment() {}
 }

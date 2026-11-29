@@ -1,18 +1,17 @@
-Feature: A promise on an Examples block is checked for duplicates too
+Feature: An outline counts once for promise uniqueness, whatever its Examples blocks
 
-  Scenario Outline: Rows carry their own promises
+  @promise:PR-EVENTS-FIXTURE-001
+  Scenario Outline: Rows share the outline's promise
     Given the value "<value>"
 
-    @promise:PR-EVENTS-FIXTURE-001
     Examples:
       | value |
       | one   |
 
-    @promise:PR-EVENTS-FIXTURE-002
     Examples:
       | value |
       | two   |
 
   @promise:PR-EVENTS-FIXTURE-001
-  Scenario: Reuses the first block's promise
+  Scenario: Reuses the outline's promise
     Given a thing
