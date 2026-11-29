@@ -839,7 +839,8 @@ def _runner_tree(tmp_path: Path, runners: list[dict], areas=("a", "b")) -> tuple
     for runner in runners:
         project = str(runner.get("project", ""))
         includes.append(f'include("{project}")')
-        glue = tmp_path / str(runner.get("testSources", "")) / "glue"
+        # (a NUL cannot name a folder: the tree gets the cleaned path, the registry keeps it)
+        glue = tmp_path / str(runner.get("testSources", "")).replace("\0", "") / "glue"
         glue.mkdir(parents=True, exist_ok=True)
         (glue / "Steps.java").write_text((FIXTURES / "steps_jvm" / "Steps.java").read_text())
         build = tmp_path / project.strip(":") / "build.gradle.kts"
@@ -889,6 +890,7 @@ def test_a_runners_steps_serve_only_its_areas(tmp_path: Path) -> None:
         ([_runner(":one", ["a", "b"], glue="missing")], "does not exist"),
         ([_runner("one", ["a", "b"])], "malformed"),
         ([_runner(":one", ["../a"])], "malformed"),
+        ([{**_runner(":one", ["a", "b"]), "testSources": "one/src/test/java/\0"}], "malformed"),
     ],
 )
 def test_a_bad_runner_registry_is_refused(tmp_path: Path, runners, message: str) -> None:

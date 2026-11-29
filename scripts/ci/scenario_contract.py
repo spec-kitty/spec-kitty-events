@@ -2032,7 +2032,9 @@ def gradle_projects(settings: Path) -> tuple[dict[str, Path] | None, list[Settin
     ``project(":x").apply { projectDir = ... }``, ``findProject(":x")!!.projectDir``) is
     refused rather than guessed (#295, #305), as a reason for the project it belongs to, or for
     the whole build when the check cannot tell which: the check knows this repository's
-    settings forms, not all of Gradle's."""
+    settings forms, not all of Gradle's. Accepted limit: any ``projectDir`` token outside a
+    ``project(...)`` call it can read, even a read such as ``rootProject.projectDir``, refuses
+    the runners (fail closed)."""
     try:
         source = settings.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
@@ -2144,6 +2146,7 @@ def _runner_entry(entry: object) -> tuple[str, str, str, list[str]] | None:
         and isinstance(glue, str)
         and _GLUE_RE.fullmatch(glue)
         and isinstance(sources, str)
+        and "\0" not in sources  # no path can hold it: resolving one raises
         and isinstance(areas, list)
         and areas
         and all(isinstance(a, str) and _AREA_RE.fullmatch(a) for a in areas)
