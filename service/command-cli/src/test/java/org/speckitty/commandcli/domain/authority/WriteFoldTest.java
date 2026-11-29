@@ -381,7 +381,7 @@ class WriteFoldTest {
 
   @Test
   void aNonStringClaimIdOnTheReleasesAtOrdersBeforeIt() {
-    for (Object id : java.util.Arrays.asList(null, java.math.BigInteger.valueOf(7), 1e16)) {
+    for (Object id : java.util.Arrays.asList(null, java.math.BigInteger.valueOf(7), true)) {
       List<Map<String, Object>> rows = reclaim(Map.of("release_runtime_claim", true), "05", "01J00000000000000000000004");
       rows.get(4).put("event_id", id);
       assertThat(WriteFold.fold(rows).of("WP01").agent()).as(String.valueOf(id)).isNull();
@@ -410,7 +410,7 @@ class WriteFoldTest {
 
   @Test
   void aPriorEventIdOfAnotherTypeThatTiesTheNewRowsAtMakesTheLogUnreducibleAsCoreSortRaises() {
-    for (Object id : java.util.Arrays.asList(null, java.math.BigInteger.valueOf(5), 5.5, true, false)) {
+    for (Object id : java.util.Arrays.asList(null, java.math.BigInteger.valueOf(5), true, false)) {
       assertThatThrownBy(() -> WriteFold.fold(List.of(plannedWithId(id, TIED_AT), claimWithId(ULID, TIED_AT))))
           .as(String.valueOf(id)).isInstanceOf(UnreducibleLog.class).hasMessageContaining("cannot be ordered");
       assertThatThrownBy(() -> WriteFold.fold(List.of(claimWithId(ULID, TIED_AT), plannedWithId(id, TIED_AT))))
@@ -422,7 +422,7 @@ class WriteFoldTest {
 
   @Test
   void anEventIdOfAnotherTypeThatTiesNothingIsReadAsCoreReadsIt() {
-    for (Object id : java.util.Arrays.asList(null, java.math.BigInteger.valueOf(5), 5.5, true)) {
+    for (Object id : java.util.Arrays.asList(null, java.math.BigInteger.valueOf(5), true)) {
       FoldView folded = WriteFold.fold(List.of(plannedWithId(id, EARLIER_AT), claimWithId(ULID, TIED_AT)));
       assertThat(folded.of("WP01").lane()).as(String.valueOf(id)).isEqualTo(Lane.CLAIMED);
     }
@@ -433,9 +433,6 @@ class WriteFoldTest {
     java.math.BigInteger five = java.math.BigInteger.valueOf(5);
     assertThat(WriteFold.fold(List.of(plannedWithId(five, TIED_AT), numericClaim(java.math.BigInteger.valueOf(7), TIED_AT)))
         .of("WP01").lane()).as("5 then 7, tied").isEqualTo(Lane.CLAIMED);
-    // 5 and 5.0 are one id: the second row is a duplicate and is dropped, so the WP stays planned
-    assertThat(WriteFold.fold(List.of(plannedWithId(five, TIED_AT), numericClaim(5.0, TIED_AT))).of("WP01").lane())
-        .as("5 and 5.0").isEqualTo(Lane.PLANNED);
     assertThat(WriteFold.fold(List.of(plannedWithId(true, TIED_AT), numericClaim(java.math.BigInteger.ONE, TIED_AT))).of("WP01").lane())
         .as("True and 1").isEqualTo(Lane.PLANNED);
     assertThat(WriteFold.fold(List.of(plannedWithId(null, TIED_AT), numericClaim(null, TIED_AT))).of("WP01").lane())
@@ -446,6 +443,53 @@ class WriteFoldTest {
   void idsThatSpellAlikeWithoutBeingEqualAreUnreducibleHereWhereCoreWouldReadThem() {
     assertThatThrownBy(() -> WriteFold.fold(List.of(plannedWithId("1", EARLIER_AT), numericClaim(java.math.BigInteger.ONE, TIED_AT))))
         .isInstanceOf(UnreducibleLog.class).hasMessageContaining("spell alike");
+  }
+
+  /** #298 case 3 (operator ruling 2026-11-29): a float id has no Python spelling the fold reproduces, so both folds refuse it. */
+  @Test
+  void aFloatEventIdIsUnreducibleWhereverItSits() {
+    for (Object id : List.of(5.0, 5.5, 1.0E16, 1.0E-5, 1.0E7)) {
+      assertThatThrownBy(() -> WriteFold.fold(List.of(plannedWithId(id, EARLIER_AT), claimWithId(ULID, TIED_AT))))
+          .as(String.valueOf(id)).isInstanceOf(UnreducibleLog.class).hasMessageContaining("event_id");
+      assertThatThrownBy(() -> WriteFold.fold(List.of(plannedWithId(java.math.BigInteger.valueOf(5), TIED_AT), numericClaim(id, TIED_AT))))
+          .as(id + " beside its integer").isInstanceOf(UnreducibleLog.class).hasMessageContaining("event_id");
+    }
+  }
+
+  /** #298 case 2: a transition and an annotation with {@code wp_id: 1} are one work package {@code "1"}, as the package now keys both. */
+  @Test
+  void aNumericWpIdOnATransitionAndAnAnnotationIsOneWorkPackage() {
+    Map<String, Object> claim = AuthorityFixtures.row("planned", "claimed");
+    claim.put("wp_id", java.math.BigInteger.ONE);
+    Map<String, Object> note = annotation("WP01", delta(Map.of("agent", "bob")));
+    note.put("wp_id", java.math.BigInteger.ONE);
+    FoldView folded = WriteFold.fold(List.of(claim, note));
+    assertThat(folded.all()).containsOnlyKeys("1");
+    assertThat(folded.of("1").lane()).isEqualTo(Lane.CLAIMED);
+    assertThat(folded.of("1").agent()).isEqualTo("bob");
+  }
+
+  /** #298 case 1 (operator ruling 2026-11-29): {@code release_runtime_claim} releases on Python truthiness, as the package's {@code bool()}. */
+  @Test
+  void aReleaseRuntimeClaimReleasesOnPythonTruthiness() {
+    for (Object flag : List.of(true, java.math.BigInteger.ONE, "yes", 0.5, List.of(0), Map.of("a", 1))) {
+      assertThat(releasedAgent(flag)).as("truthy " + flag).isNull();
+    }
+    for (Object flag : java.util.Arrays.asList(false, java.math.BigInteger.ZERO, "", 0.0, List.of(), Map.of(), null)) {
+      assertThat(releasedAgent(flag)).as("falsy " + flag).isEqualTo("codex");
+    }
+  }
+
+  private static String releasedAgent(Object flag) {
+    Map<String, Object> release = new LinkedHashMap<>();
+    release.put("release_runtime_claim", flag);
+    Map<String, Object> claim = annotation("WP01", delta(Map.of("agent", "codex", "shell_pid", 7)));
+    claim.put("at", "2026-11-07T10:00:00+00:00");
+    claim.put("event_id", "01J6XW9KQT7M0YB3N4R5CQZ2E2");
+    Map<String, Object> released = annotation("WP01", release);
+    released.put("at", "2026-11-07T11:00:00+00:00");
+    released.put("event_id", "01J6XW9KQT7M0YB3N4R5CQZ2E3");
+    return WriteFold.fold(List.of(claim, released)).of("WP01").agent();
   }
 
   private static Map<String, Object> numericClaim(Object eventId, String at) {

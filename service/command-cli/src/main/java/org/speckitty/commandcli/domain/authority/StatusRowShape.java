@@ -95,6 +95,9 @@ public final class StatusRowShape {
     if (row.containsKey("event_id") && (!(row.get("event_id") instanceof String id) || !ULID.matcher(id).find())) {
       return Optional.of("event_id");
     }
+    for (String field : List.of("wp_id", "at")) {
+      if (row.get(field) instanceof Double) return Optional.of(field);
+    }
     if (row.containsKey("actor") && !actor(row.get("actor"), scope)) return Optional.of("actor");
     if (!row.containsKey("delta")) return Optional.empty();
     return row.get("delta") instanceof Map<?, ?> delta ? delta(castMap(delta)) : Optional.of("delta");
@@ -104,12 +107,14 @@ public final class StatusRowShape {
 
   /**
    * The fields the reducer hashes and orders: the ids go into a {@code seen} set and the {@code (at, event_id)} sort key, so
-   * {@code at} must be text (an integer or null cannot be ordered against the text of the other rows). The lane vocabulary is the lane
+   * {@code at} must be text (an integer or null cannot be ordered against the text of the other rows). A float id is refused too
+   * (#298 case 3, operator ruling 2026-11-29): Python spells it {@code 1e+16} where Java spells {@code 1.0E16}, and the package's
+   * reader refuses it, so neither fold spells one. The lane vocabulary is the lane
    * authority's ({@link Lane#fromWire} in {@link WriteFold}), and a non-text lane is refused by the edge before this rule.
    */
   private static Optional<String> identity(Map<String, Object> row, Scope scope) {
     for (String field : List.of("event_id", "wp_id")) {
-      if (row.get(field) instanceof List<?> || row.get(field) instanceof Map<?, ?>) return Optional.of(field);
+      if (row.get(field) instanceof List<?> || row.get(field) instanceof Map<?, ?> || row.get(field) instanceof Double) return Optional.of(field);
     }
     if (row.containsKey("at") && !(row.get("at") instanceof String)) return Optional.of("at");
     return !row.containsKey("actor") || actor(row.get("actor"), scope) ? Optional.empty() : Optional.of("actor");

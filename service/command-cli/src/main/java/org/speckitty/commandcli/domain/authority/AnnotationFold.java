@@ -58,11 +58,12 @@ final class AnnotationFold {
   }
 
   private static void applyDelta(Map<String, Object> state, Map<String, Object> delta, Map<String, Object> laterClaim) {
-    if (Boolean.TRUE.equals(delta.get("release_runtime_claim"))) {
+    boolean release = releases(delta);
+    if (release) {
       for (String slot : TransitionFold.CLAIM_RELEASE_SLOTS) state.put(slot, laterClaim.get(slot));
     }
     // A later claim that overtook the release owns the whole triple over the delta's own replants (core's ``overtaken``).
-    boolean overtaken = Boolean.TRUE.equals(delta.get("release_runtime_claim")) && !laterClaim.isEmpty();
+    boolean overtaken = release && !laterClaim.isEmpty();
     for (String slot : REPLACE_SLOTS) {
       if (overtaken && TransitionFold.CLAIM_RELEASE_SLOTS.contains(slot)) continue;
       Object value = delta.get(slot);
@@ -74,6 +75,14 @@ final class AnnotationFold {
     if (delta.get("review") != null) {
       state.put("review", releaseReview(delta.get("review")) ? null : WriteFold.immutableMap(WriteFold.castMap(delta.get("review"))));
     }
+  }
+
+  /**
+   * {@code WPInnerStateDelta.from_dict}'s {@code bool(data.get("release_runtime_claim", False))}: Python truthiness, so {@code 1} and
+   * {@code "yes"} release and {@code 0}, {@code ""} and {@code null} do not (#298 case 1, operator ruling 2026-11-29).
+   */
+  static boolean releases(Map<String, Object> delta) {
+    return StatusRowShape.truthy(delta.get("release_runtime_claim"));
   }
 
   private static void mergeSubtasks(Map<String, Object> state, Map<String, Object> delta) {

@@ -1505,6 +1505,80 @@ class TestRowPartition:
             parse_diary([row])
 
 
+class TestScalarFieldParity:
+    """Hand-written scalar edge cases the write fold must agree on (#298, operator ruling 2026-11-29)."""
+
+    def test_a_numeric_transition_wp_id_keys_as_its_text_like_an_annotation(self) -> None:
+        """A transition and an annotation with ``wp_id: 1`` are one work package, ``'1'``."""
+        state = reduce(
+            [
+                _row(_ulid(1), wp_id=1),  # type: ignore[arg-type]
+                _annotation(_ulid(2), wp_id=1, delta={"agent": "bob"}),  # type: ignore[arg-type]
+            ]
+        )
+        assert list(state.work_packages) == ["1"]
+        assert state.work_packages["1"]["lane"] == "claimed"
+        assert state.work_packages["1"]["agent"] == "bob"
+
+    def test_status_event_from_dict_spells_wp_id_as_text(self) -> None:
+        assert StatusEvent.from_dict(_row(_ulid(1), wp_id=7)).wp_id == "7"  # type: ignore[arg-type]
+
+    @pytest.mark.parametrize("wp_id", [["WP01"], {"id": "WP01"}])
+    def test_a_container_transition_wp_id_is_refused(self, wp_id: Any) -> None:
+        """The reducer could not key it before ``str()``; ``str()`` must not make it readable."""
+        with pytest.raises(DiaryError, match="Invalid lane-transition row"):
+            reduce([_row(_ulid(1), wp_id=wp_id)])
+
+    @pytest.mark.parametrize("field", ["event_id", "wp_id", "at"])
+    @pytest.mark.parametrize("value", [1e16, 1.0, 1e-05, float("nan")])
+    def test_a_float_transition_scalar_is_refused(self, field: str, value: float) -> None:
+        row = _row(_ulid(1))
+        row[field] = value
+        with pytest.raises(DiaryError, match=f"Invalid lane-transition row: .*{field}"):
+            reduce([row])
+
+    @pytest.mark.parametrize("field", ["wp_id", "at"])
+    @pytest.mark.parametrize("value", [1e16, 1.0, 1e-05])
+    def test_a_float_annotation_scalar_is_refused(self, field: str, value: float) -> None:
+        row = _annotation(_ulid(1), delta={"note": "n"})
+        row[field] = value
+        with pytest.raises(DiaryError, match=f"Invalid annotation row: .*{field}"):
+            reduce([row])
+
+    @pytest.mark.parametrize("value", [1, "yes", [0]])
+    def test_a_truthy_release_runtime_claim_releases(self, value: Any) -> None:
+        """Python truthiness is the rule; the write fold matches it (#298 case 1)."""
+        state = reduce(
+            [
+                _row(_ulid(1)),
+                _annotation(
+                    _ulid(2), at="2026-02-08T12:00:01+00:00", delta={"agent": "bob", "shell_pid": 7}
+                ),
+                _annotation(
+                    _ulid(3), at="2026-02-08T12:00:02+00:00", delta={"release_runtime_claim": value}
+                ),
+            ]
+        )
+        assert state.work_packages["WP01"].get("agent") is None
+        assert state.work_packages["WP01"].get("shell_pid") is None
+
+    @pytest.mark.parametrize("value", [0, "", [], None])
+    def test_a_falsy_release_runtime_claim_keeps_the_claim(self, value: Any) -> None:
+        state = reduce(
+            [
+                _row(_ulid(1)),
+                _annotation(
+                    _ulid(2), at="2026-02-08T12:00:01+00:00", delta={"agent": "bob", "shell_pid": 7}
+                ),
+                _annotation(
+                    _ulid(3), at="2026-02-08T12:00:02+00:00", delta={"release_runtime_claim": value}
+                ),
+            ]
+        )
+        assert state.work_packages["WP01"]["agent"] == "bob"
+        assert state.work_packages["WP01"]["shell_pid"] == 7
+
+
 # ── Typed fold parity + serialization ──────────────────────────────────────────
 
 

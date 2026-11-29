@@ -1,0 +1,33 @@
+{
+  "expected": {
+    "1": "claimed"
+  },
+  "id": "numeric-wp-id-is-one-work-package",
+  "log": [
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": "01J00000000000000000000001",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": 1
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:02+00:00",
+      "delta": {
+        "agent": "bob"
+      },
+      "event_id": "01J00000000000000000000002",
+      "kind": "annotation",
+      "wp_id": 1
+    }
+  ],
+  "notes": "#298 case 2. A transition and an annotation both carry wp_id 1 (a JSON integer). The package keys both by str(wp_id), so they are one work package '1' that is claimed and holds the annotation's agent. Before the fix the package keyed the transition by the integer and the annotation by its text, two WPs; Java merged them."
+}

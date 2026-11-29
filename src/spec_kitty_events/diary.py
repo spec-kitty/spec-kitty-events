@@ -495,6 +495,30 @@ class ReviewResult:
 # ---------------------------------------------------------------------------
 
 
+def _refuse_float(data: Mapping[str, Any], fields_: tuple[str, ...], row: str) -> None:
+    """Refuse a JSON float in a scalar the reducer keys, orders or spells (#298 case 3).
+
+    ``str(float)`` (``1e+16``, ``1e-05``, ``10000000.0``) has no counterpart a
+    port can reproduce without porting CPython's float repr, so an ``event_id``,
+    ``wp_id`` or ``at`` that decodes as a float is unreadable rather than
+    spelled (operator ruling 2026-11-29). ``bool`` is not a ``float``.
+    """
+    for name in fields_:
+        if isinstance(data.get(name), float):
+            raise ValueError(f"{row}.{name} must not be a JSON float")
+
+
+def _wp_id_text(value: Any) -> str:
+    """``str(wp_id)``: the one spelling transitions and annotations key a WP by (#298 case 2).
+
+    A list or object was never a usable key (the reducer could not hash it), so
+    it stays refused instead of becoming readable through ``str()``.
+    """
+    if isinstance(value, (list, dict)):
+        raise TypeError(f"wp_id must be a scalar, got {type(value).__name__}")
+    return str(value)
+
+
 @dataclass(frozen=True)
 class StatusEvent:
     """Immutable record of a single lane transition.
@@ -564,12 +588,15 @@ class StatusEvent:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> StatusEvent:
+        _refuse_float(data, ("event_id", "wp_id", "at"), "StatusEvent")
         evidence_data = data.get("evidence")
         review_result_data = data.get("review_result")
         return cls(
             event_id=data["event_id"],
             mission_slug=data.get("mission_slug") or data.get("feature_slug", ""),
-            wp_id=data["wp_id"],
+            # Keyed by its text, as an annotation's is, so ``wp_id: 1`` on both
+            # kinds is one work package ``'1'`` (#298 case 2).
+            wp_id=_wp_id_text(data["wp_id"]),
             from_lane=cls._coerce_lane(data["from_lane"]),
             to_lane=cls._coerce_lane(data["to_lane"]),
             at=data["at"],
@@ -880,6 +907,7 @@ class InnerStateChanged:
             raise ValueError(
                 f"InnerStateChanged requires kind == '{ANNOTATION_KIND}', got {kind!r}"
             )
+        _refuse_float(data, ("wp_id", "at"), "InnerStateChanged")
         delta_raw = data["delta"]
         return cls(
             event_id=event_id,
