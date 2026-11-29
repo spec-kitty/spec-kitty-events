@@ -20,12 +20,14 @@ section: Changed
     - a second entry names the same project;
     - `testSources` is not the project's own `src/test/java`, which also refuses a folder that
       belongs to a nested project;
-    - the plugin is declared with `id("events.scenarios") apply false`;
+    - the plugin is only declared (`apply false`, `.apply(false)`, `version "…" apply false`);
     - a `projectDir` is set in a form the check cannot read, for a project a runner names.
     The settings reader also reads Kotlin's nested block comments and a Groovy `include` that
     continues onto the next line.
   - Regex-mode Java step expressions are refused (`UNSUPPORTED_EXPRESSION`) where
     `java.util.regex` refuses them and Python does not. That covers a `{` that does not start a
     quantifier, so `^I have {int} cukes$` and `{,n}`; an illegal repetition range; an unclosed
-    nested class; and `(?P`, `(?#` and `(?(`. These expressions are compiled with `re.ASCII`, as
-    in Java. The Java/Python gaps that remain are listed in `tests/scenarios/README.md` (#306).
+    nested class; `(?P`, `(?#` and `(?(`; and Python's inline flags `a` and `L`. Both modes
+    compile with `re.ASCII`, as Java's `\d`, `\w` and `\s` are ASCII, so `{int}` and `{word}`
+    match as in Cucumber; an inline `(?u)`, which ASCII mode cannot express, is refused too.
+    The Java/Python gaps that remain are listed in `tests/scenarios/README.md` (#306).

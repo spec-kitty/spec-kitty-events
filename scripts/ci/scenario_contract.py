@@ -1316,6 +1316,9 @@ _JAVA_BRACED_ESCAPES = frozenset("pPxNb")
 #: Group openers Python reads and java.util.regex refuses ("Unknown inline modifier"):
 #: named groups and back-references as ``(?P``, comments as ``(?#``, conditionals as ``(?(``.
 _PYTHON_ONLY_GROUPS = ("(?P", "(?#", "(?(")
+#: Inline flags: Java knows ``idmsuxU``; Python's ``a`` (ASCII) and ``L`` (locale) it refuses.
+_INLINE_FLAGS_RE = re.compile(r"\(\?([A-Za-z-]*)[:)]")
+_PYTHON_ONLY_FLAGS = frozenset("aL")
 _JAVA_INT_MAX = 2**31 - 1
 
 
@@ -1351,6 +1354,8 @@ def _skip_java_escape(source: str, index: int) -> int:
     if letter == "Q":
         end = source.find("\\E", index + 2)
         return len(source) if end == -1 else end + 2
+    if letter == "c":  # \\cX, a control character: X is part of the escape
+        return index + 3
     if letter in _JAVA_BRACED_ESCAPES and source.startswith("{", index + 2):
         end = source.find("}", index + 3)
         return len(source) if end == -1 else end + 1
@@ -1375,8 +1380,9 @@ def java_regex_refusal(source: str) -> str | None:
     one: Cucumber says "You cannot use anchors"). Modelled, and checked against JDK 25: a ``{``
     outside a character class or escape that does not start a quantifier ``{n}``, ``{n,}`` or
     ``{n,m}`` (Python reads ``{int}`` as text and ``{,3}`` as ``{0,3}``), an illegal repetition
-    range, a character class that never closes as Java nests them (``[[a]``), and the
-    Python-only groups ``(?P``, ``(?#`` and ``(?(``. Other differences are approximate
+    range, a character class that never closes as Java nests them (``[[a]``), the
+    Python-only groups ``(?P``, ``(?#`` and ``(?(``, and the Python-only inline flags ``a`` and
+    ``L``. Other differences are approximate
     (``tests/scenarios/README.md``)."""
     index = 0
     while index < len(source):
@@ -1399,6 +1405,9 @@ def java_regex_refusal(source: str) -> str | None:
         group = next((g for g in _PYTHON_ONLY_GROUPS if source.startswith(g, index)), None)
         if group is not None:
             return f"{group} at index {index} is Python-only syntax java.util.regex refuses"
+        flags = _INLINE_FLAGS_RE.match(source, index)
+        if flags is not None and _PYTHON_ONLY_FLAGS & set(flags.group(1)):
+            return f"the inline flags {flags.group(0)} at index {index} are Python-only"
         index += 1
     return None
 
@@ -1432,13 +1441,20 @@ def cucumber_expression_to_regex(expression: str) -> re.Pattern[str]:
             raise UnsupportedExpressionError(
                 f"regular expression {expression!r} does not compile as a Python regex: {exc}"
             ) from exc
+        except ValueError as exc:  # an inline (?u): Java's UNICODE_CASE, not modelled
+            raise UnsupportedExpressionError(
+                f"regular expression {expression!r} sets an inline flag this check cannot "
+                f"model in ASCII mode ({exc}); drop the (?u) flag"
+            ) from exc
     try:
         nodes = _CucumberParser(expression).parse()
     except RecursionError as exc:  # hundreds of nested optionals, which Cucumber refuses anyway
         raise UnsupportedExpressionError(
             f"step expression {expression!r} nests optionals too deeply"
         ) from exc
-    return re.compile("".join(_rewrite(node, expression) for node in nodes))
+    # ASCII, as Java's \\d and \\s are: {int} matches no Arabic-Indic digit and {word} stops
+    # only at ASCII whitespace, as in Cucumber (#306).
+    return re.compile("".join(_rewrite(node, expression) for node in nodes), re.ASCII)
 
 
 def _jvm_definitions_in(path: Path) -> tuple[list[StepDefinition], list[Problem], bool]:
@@ -1966,7 +1982,10 @@ _FILE_CALL_RE = re.compile(r"file\s*\(\s*[\"']([^\"'$]+)[\"']\s*\)")
 _STRING_ARG_RE = re.compile(r"[\"']([^\"']+)[\"']")
 _SCENARIOS_PLUGIN_RE = re.compile(r"\bid\s*\(?\s*[\"']events\.scenarios[\"']\s*\)?")
 #: ``id("events.scenarios") apply false`` declares the plugin without applying it (#305).
-_APPLY_FALSE_RE = re.compile(r"\s*apply\s*\(?\s*false\b")
+#: Also ``.apply(false)`` and ``version "1" apply false``.
+_APPLY_FALSE_RE = re.compile(
+    r"(?:\s*\.?\s*version\s*\(?\s*[\"'][^\"'\n]*[\"']\s*\)?)?\s*\.?\s*apply\s*\(?\s*false\b"
+)
 _PROJECT_DIR_TOKEN_RE = re.compile(r"\bprojectDir\b")
 _PROJECT_REF_RE = re.compile(r"\b(?:findProject|project)\s*\(\s*[\"']([^\"']+)[\"']\s*\)")
 SCENARIOS_PLUGIN = "events.scenarios"
@@ -2529,7 +2548,7 @@ def _write_jvm_pickles(
             for p in jvm_pickles(features_dir, runner)
         ],
     }
-    text = json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+    text = json.dumps(document, indent=2) + "\n"  # ASCII: no charset for the reader to guess
     if output is None:
         sys.stdout.write(text)
     else:

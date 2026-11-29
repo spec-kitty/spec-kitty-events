@@ -57,7 +57,8 @@ val areaFeatures = files(areas.map { area -> fileTree(scenarioRoot.dir(area)) { 
 
 val scenarioPickles = tasks.register<Exec>("scenarioPickles") {
     group = "verification"
-    description = "Writes the scenarios the `scenarios` task must report, as its JUnit XML names them (spec-kitty-events#304)."
+    description = "Writes the scenarios the `scenarios` task must report, as its JUnit XML names them (spec-kitty-events#304); " +
+        "-Pscenarios.python=<exe> names the interpreter."
     val expected = expectedPickles
     commandLine(
         python,
@@ -98,9 +99,8 @@ val scenarios = tasks.register<JavaExec>("scenarios") {
         "--monochrome",
     )
     argumentProviders.add(objects.newInstance<FeatureDirsArgument>().apply {
-        val roots = areas.map { scenarioRoot.dir(it) }
-        features.from(roots.map { root -> fileTree(root) { include("**/*.feature") } })
-        dirs.set(roots.map { it.asFile.absolutePath })
+        features.from(areaFeatures) // the same files scenarioPickles reads
+        dirs.set(areas.map { scenarioRoot.dir(it).asFile.absolutePath })
     })
     inputs.file(registryFile).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("runners")
     inputs.file(contractScript).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("countScript")
@@ -125,14 +125,8 @@ val scenarios = tasks.register<JavaExec>("scenarios") {
         val counted = counter.inputStream.bufferedReader().readText().trim()
         val expected = counted.toIntOrNull()?.takeIf { counter.waitFor() == 0 && it > 0 }
             ?: throw GradleException("${countCommand.joinToString(" ")} did not print a positive scenario count: $counted")
-        val notPassed = count("failures") + count("errors") + count("skipped")
-        if (ran != expected || notPassed != 0) {
-            throw GradleException(
-                "Cucumber-JVM: $ran scenario(s) ran, $expected expected from the @jvm tags (scenario_contract.py --jvm-count), " +
-                    "$notPassed not passed; see ${report.get().asFile}",
-            )
-        }
-        // #304: the set, not only the count. Each name pair is (classname, name); see junit_testcase_name in the script.
+        // #304: the set first, so a missing or extra scenario is named, then the count (#286).
+        // Each name pair is (classname, name); see junit_testcase_name in the script.
         @Suppress("UNCHECKED_CAST")
         val pickles = (groovy.json.JsonSlurper().parse(expectedFile) as Map<String, Any>)["pickles"] as List<Map<String, Any>>
         val wanted = pickles.associate { (it["classname"] as String to it["name"] as String) to "${it["uri"]}:${it["line"]}" }
@@ -154,6 +148,13 @@ val scenarios = tasks.register<JavaExec>("scenarios") {
                     missing.joinToString("") { "  not run: ${it.first} / ${it.second} (${wanted[it]})\n" } +
                     unexpected.joinToString("") { "  not expected: ${it.first} / ${it.second}\n" } +
                     "  ${reported.size} reported, ${wanted.size} expected; see ${report.get().asFile}",
+            )
+        }
+        val notPassed = count("failures") + count("errors") + count("skipped")
+        if (ran != expected || notPassed != 0) {
+            throw GradleException(
+                "Cucumber-JVM: $ran scenario(s) ran, $expected expected from the @jvm tags (scenario_contract.py --jvm-count), " +
+                    "$notPassed not passed; see ${report.get().asFile}",
             )
         }
         logger.lifecycle(

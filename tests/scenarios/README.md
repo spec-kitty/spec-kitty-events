@@ -142,7 +142,7 @@ each runner's `jvm` steps (Cucumber annotations, as source text) from its glue p
   `/.../`) that includes what `java.util.regex` refuses and Python does not: a `{` that does not
   start a quantifier `{n}`, `{n,}` or `{n,m}` (so `^I have {int} cukes$`, and `{,n}`), an
   illegal repetition range, a character class that never closes as Java nests them, and
-  `(?P`, `(?#` and `(?(` (#306; see [Regex mode is approximate](#regex-mode-is-approximate));
+  `(?P`, `(?#`, `(?(` and the inline flags `a` and `L` (#306; see [Regex mode is approximate](#regex-mode-is-approximate));
 - a promise id is missing, malformed or duplicated, or a tag is outside the vocabulary;
 - a `@wip` scenario lacks its owner or start date;
 - a `@manual` scenario lacks a non-empty `@manual-reason:`, or is also `@wip`, `@jvm` or
@@ -162,18 +162,20 @@ fail.
 
 ### Regex mode is approximate
 
-The check matches a Java step expression with Python's `re`. A regex-mode expression is compiled
-with `re.ASCII`, because Cucumber compiles it without `UNICODE_CHARACTER_CLASS` (so `\d`, `\w`,
-`\s` and `\b` are ASCII in both), after refusing what `java.util.regex` refuses (above). The check
-does not emulate `java.util.regex`, so a few cases still match differently (#306):
+The check matches a Java step expression with Python's `re`, compiled with `re.ASCII` in both
+modes: Cucumber compiles without `UNICODE_CHARACTER_CLASS`, so `\d`, `\w`, `\s` and `\b` are ASCII
+in both, and `{int}` and `{word}` (built from `\d` and `\s`) match as in Java. A regular expression
+is refused first where `java.util.regex` refuses it (above), and an inline `(?u)` (Java's
+`UNICODE_CASE`, which `re.ASCII` cannot express) is refused too. The check does not emulate
+`java.util.regex`, so a few cases still match differently (#306):
 
 - **Octal and back-reference escapes (regex mode).** Java reads `\101` as a back-reference and
   needs `\0101` for the octal escape; Python reads `\101` as `A`.
 - **Line terminators (regex mode, and `{}` in a Cucumber expression).** Java's `.` stops at `\r`,
   U+0085, U+2028 and U+2029 as well as `\n`; Python's stops at `\n` only. A Gherkin step line
   cannot hold these today.
-- **`{word}` and the control separators (Cucumber expressions).** `{word}` is `[^\s]+`. Java's
-  `\s` is ASCII and leaves out U+001C to U+001F, which Python's Unicode `\s` counts as space, so
-  `{word}` matches `a\x1fb` in Java and not here.
+- **`\U00000041` (regex mode).** Python reads an 8-digit `\U` escape; Java refuses it.
+- **Comments mode (regex mode).** In `(?x)`, a `{` inside a `#` comment is refused here, although
+  Java skips the comment.
 
 Keep step text and expressions clear of these cases.

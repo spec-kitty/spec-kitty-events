@@ -413,6 +413,8 @@ JAVA_REGEX_REFUSED = [
     "^(?P=n)$",
     "^a(?#c)$",
     "^(?(1)a|b)$",
+    "(?a)^\\w$",
+    "^(?L:a)$",
     "^[[a]$",
     "^[{2}$",
 ]
@@ -433,13 +435,31 @@ JAVA_REGEX_ACCEPTED = [
     "^\\p{Lu}$",
     "^\\x{41}$",
     "^(?<n>a)$",
+    "^\\c{$",
+    "^a\\c{2}$",
 ]
 
 
 @pytest.mark.parametrize("expression", JAVA_REGEX_REFUSED)
 def test_regexes_java_refuses_are_unsupported(expression: str) -> None:
-    with pytest.raises(contract.UnsupportedExpressionError, match="java.util.regex|Python regex"):
+    source = expression[1:-1] if expression.startswith("/") else expression
+    assert contract.java_regex_refusal(source) is not None  # Java's reason, not Python's
+    with pytest.raises(contract.UnsupportedExpressionError, match="java.util.regex"):
         contract.cucumber_expression_to_regex(expression)
+
+
+def test_an_inline_unicode_flag_is_unsupported_not_a_crash() -> None:
+    """Java accepts (?u) (UNICODE_CASE); Python refuses it beside re.ASCII with a ValueError."""
+    with pytest.raises(contract.UnsupportedExpressionError, match=r"\(\?u\)"):
+        contract.cucumber_expression_to_regex("(?u)^\\w$")
+
+
+def test_cucumber_expression_parameters_are_ascii_as_in_java() -> None:
+    """#306: Cucumber builds {int} and {word} from \\d and \\s, ASCII-only in Java."""
+    assert not contract.cucumber_expression_to_regex("I have {int} cukes").fullmatch(
+        "I have \u0663 cukes"
+    )
+    assert contract.cucumber_expression_to_regex("a {word}").fullmatch("a x\x1fy")
 
 
 @pytest.mark.parametrize("expression", JAVA_REGEX_ACCEPTED)
@@ -936,6 +956,17 @@ BROKEN_BUILDS = {
     ),
     "plugin declared but not applied": (
         _write("one/build.gradle.kts", 'plugins {\n    id("events.scenarios") apply false\n}\n'),
+        'does not apply id("events.scenarios")',
+    ),
+    "plugin declared with .apply(false)": (
+        _write("one/build.gradle.kts", 'plugins {\n    id("events.scenarios").apply(false)\n}\n'),
+        'does not apply id("events.scenarios")',
+    ),
+    "plugin declared with a version, apply false": (
+        _write(
+            "one/build.gradle.kts",
+            'plugins {\n    id("events.scenarios") version "1" apply false\n}\n',
+        ),
         'does not apply id("events.scenarios")',
     ),
     "projectDir set in an apply block": (
