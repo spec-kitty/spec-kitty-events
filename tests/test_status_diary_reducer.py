@@ -2820,7 +2820,7 @@ def _replant_before_reclaim(delta: dict[str, Any], at: str | None = None) -> lis
 
 
 def _triple(wp: dict[str, Any]) -> tuple[Any, Any, Any]:
-    return (wp["agent"], wp["shell_pid"], wp["shell_pid_created_at"])
+    return (wp.get("agent"), wp.get("shell_pid"), wp.get("shell_pid_created_at"))
 
 
 class TestClaimTripleReplantOrdering:
