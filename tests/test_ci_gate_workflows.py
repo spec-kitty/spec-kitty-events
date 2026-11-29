@@ -293,6 +293,9 @@ DOCS_DETECT = (DOCS, "build", "Decide whether the change touches the docs")
             "true",
         ),
         (DOCS_DETECT, "docs/changelog/unreleased/177-x.md", "false"),
+        (DOCS_DETECT, "docs/changelog/unreleased-service/196-x.md", "false"),
+        # Only the fragment folders are left out; a look-alike folder is a page folder.
+        (DOCS_DETECT, "docs/changelog/unreleased-services/x.md", "true"),
         (DOCS_DETECT, "service/README.md", "false"),
         (DOCS_DETECT, "src/spec_kitty_events/analytics.py", "false"),
         # A rename out of a watched path is still a change there (no rename detection).
