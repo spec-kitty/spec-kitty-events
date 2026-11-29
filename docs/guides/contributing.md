@@ -2,7 +2,7 @@
 title: Contributing
 description: How a change lands in spec-kitty-events — the one-issue-one-branch-one-PR flow, the tests and conformance gate to run, and the adversarial review.
 doc_status: active
-updated: 2026-11-25T00:00:00Z
+updated: 2026-11-29T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -85,6 +85,11 @@ Python 3.10+ interpreter on `PATH` as `python3`: each Cucumber-JVM `scenarios` t
 `scripts/ci/scenario_contract.py --jvm-count` how many `@jvm` scenarios it must run (standard
 library only, #286). Pass `-Pscenarios.python=<exe>` where the interpreter has another name, such
 as `python` on Windows.
+
+Adding or changing a BDD scenario under `tests/scenarios/`? Read
+[The BDD scenario suite](/architecture/bdd-scenario-suite/) for the layout, the tags and the
+bindings, and run `uv run python scripts/ci/scenario_contract.py` with
+`uv run pytest --no-cov tests/scenarios`.
 
 ## Nightly SonarCloud scan
 

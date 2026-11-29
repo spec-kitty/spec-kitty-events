@@ -1,8 +1,8 @@
 ---
 title: Architecture
-description: How the spec-kitty-events contract is shaped — the envelope, the total order and reduction pipeline, the journal-versus-volatile split, and the read and write services.
+description: How the spec-kitty-events contract is shaped — the envelope, total order and reduction, the journal-versus-volatile split, the read and write services and the BDD suite.
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-11-29T00:00:00Z
 type: Architecture
 kind: Hub
 okf_version: "0.2"
@@ -26,6 +26,9 @@ these documents support live in the [decision records](/adr/).
   (`command-cli`): the read-write split, the event-log lock and append, and the write-service
   protocol. The code lives here; the run recipes are in [Guides](/guides/), the rendered
   contracts in the [API reference](/api/services/).
+- [The BDD scenario suite](/architecture/bdd-scenario-suite/) — the black-box Gherkin suite
+  over the committed schemas and fixtures: its layout and tags, the pytest-bdd and
+  Cucumber-JVM bindings, and where CI runs it.
 
 ## Proposed and in-flight
 
