@@ -83,7 +83,8 @@ collect it, so run it explicitly on every PR.
 The Gradle build (`make test-java`, `make test-gradle`, `./gradlew verifyAll`) needs JDK 25 and a
 Python 3.10+ interpreter on `PATH` as `python3`: each Cucumber-JVM `scenarios` task asks
 `scripts/ci/scenario_contract.py --jvm-count` how many `@jvm` scenarios it must run (standard
-library only, #286). Pass `-Pscenarios.python=<exe>` where the interpreter has another name, such
+library only, #286); the `scenarioPickles` task writes the expected set with `--jvm-pickles`,
+and `scenarios` fails on any scenario missing or unexpected (both need `python3`). Pass `-Pscenarios.python=<exe>` where the interpreter has another name, such
 as `python` on Windows.
 
 Adding or changing a BDD scenario under `tests/scenarios/`? Read

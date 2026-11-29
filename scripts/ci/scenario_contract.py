@@ -8,15 +8,15 @@ checks, without running anything:
 * the layout: every feature is ``<area>/<behaviour>/<behaviour>.feature``;
 * every feature file parses, holds at least one scenario, and every scenario has steps
   (Background steps are prepended to every scenario under them; outlines are expanded per
-  ``Examples`` row, and tags on an ``Examples`` block apply to that block's rows only);
+  ``Examples`` row, each row with its outline's tags only);
 * the tag vocabulary of ``tests/scenarios/README.md`` (a closed set: an unknown tag is an error):
   every scenario carries a well-formed ``@promise:PR-EVENTS-<AREA>-NNN``, promise ids are unique
   across the suite, a ``@wip`` scenario names its owner and start date, and a ``@manual``
   scenario carries a non-empty ``@manual-reason:<text>`` and is never also ``@wip``, ``@jvm``
   or ``@jvm-only`` (``MANUAL_WITH_JVM``, #291), a ``@manual-reason:`` never appears without
-  ``@manual``; none of ``@manual``, ``@manual-reason:``, ``@jvm-only``, ``@wip``,
-  ``@wip-owner:`` and ``@wip-since:`` tags an ``Examples`` block (pytest-bdd turns those tags
-  into raw marks, never through its tag hook; ``WIP_ON_EXAMPLES``, #290);
+  ``@manual``; and no tag at all sits on an ``Examples`` block (``EXAMPLES_TAG``, #290, #302):
+  pytest-bdd 9 turns those tags into raw pytest marks, never through its tag hook, so none of
+  them can work there, and the check gives them to no row;
 * every step of a gating scenario (neither ``@wip`` nor ``@manual``) matches exactly one step definition in each
   binding the scenario claims (``python``, plus ``jvm`` when tagged ``@jvm``; ``jvm`` alone when
   tagged ``@jvm-only``, a promise only the JVM services implement), keyword
@@ -44,8 +44,11 @@ row -- without a ``jvm`` step folder is a ``BAD_BINDING_DECLARATION``; with one,
 :func:`check_tree` read the same sources (:func:`default_bindings`, #288): ``python`` from the
 features folder and, for the real tree, ``jvm`` from each runner of
 ``tests/scenarios/jvm-runners.json``. Each runner is checked against the Gradle build too
-(#295): its project is included in ``settings.gradle.kts``, its ``testSources`` lie in the
-project's directory, and the project's build file applies ``id("events.scenarios")``.
+(#295, #305): its project is included in ``settings.gradle.kts`` and named by one entry only,
+its ``testSources`` is that project's own ``src/test/java`` (not a nested project's), and the
+project's build file applies ``id("events.scenarios")`` (not ``apply false``). Each runner's
+selected scenarios are named as Cucumber's JUnit XML names them (:func:`jvm_pickles`); two with
+one name are a ``DUPLICATE_JVM_PICKLE``, as the Gradle task compares that set (#304).
 
 Findings about a tag point at the line of that tag, not the scenario line. Findings are
 de-duplicated and sorted by file, line, code and message.
@@ -55,7 +58,10 @@ Known limits of the jvm step reader: only ``@Given``, ``@When``, ``@Then``, ``@A
 allowed); comments are blanked out first. The expression is a regular expression when it starts
 with ``^``, ends with ``$`` or is wrapped in ``/``, and otherwise a Cucumber expression with the
 built-in parameter types, read by a port of cucumber-expressions 17.1.0's tokenizer, parser and
-regex rewrite, with its refusals (#285).
+regex rewrite, with its refusals (#285). A regular expression is compiled with ``re.ASCII``, as
+Java's ``\\d``, ``\\w`` and ``\\s`` are ASCII-only, and refused where ``java.util.regex`` refuses
+it and Python does not (:func:`java_regex_refusal`, #306); the remaining semantic gaps are
+listed in ``tests/scenarios/README.md``.
 Cucumber-JVM ignores the keyword when matching, so a JVM definition matches any keyword. A
 concatenated or constant argument, a text block, a custom ``@ParameterType``, an expression
 Cucumber refuses or a regex Python cannot compile is an ``UNSUPPORTED_EXPRESSION``.
@@ -69,6 +75,8 @@ or ``parsers.re("...")``. Anything else is an
 Usage::
 
     python scripts/ci/scenario_contract.py [--features DIR] [--steps BINDING=DIR ...]
+    python scripts/ci/scenario_contract.py --jvm-count PROJECT
+    python scripts/ci/scenario_contract.py --jvm-pickles PROJECT [--output FILE]
 
 (``--steps`` replaces both defaults: give ``python`` too when giving ``jvm``. The default JVM
 runner registry is read only for the real tree, not for another ``--features`` folder.)
@@ -121,14 +129,13 @@ MANUAL_MISSING_REASON = "MANUAL_MISSING_REASON"
 BAD_MANUAL_REASON = "BAD_MANUAL_REASON"
 MANUAL_WITH_WIP = "MANUAL_WITH_WIP"
 MANUAL_REASON_WITHOUT_MANUAL = "MANUAL_REASON_WITHOUT_MANUAL"
-MANUAL_ON_EXAMPLES = "MANUAL_ON_EXAMPLES"
 MANUAL_WITH_JVM = "MANUAL_WITH_JVM"
-WIP_ON_EXAMPLES = "WIP_ON_EXAMPLES"
 JVM_ONLY_WITH_JVM = "JVM_ONLY_WITH_JVM"
-JVM_ONLY_ON_EXAMPLES = "JVM_ONLY_ON_EXAMPLES"
+EXAMPLES_TAG = "EXAMPLES_TAG"
 # JVM runners (#284)
 BAD_RUNNER = "BAD_RUNNER"
 JVM_SCENARIO_NOT_RUN = "JVM_SCENARIO_NOT_RUN"
+DUPLICATE_JVM_PICKLE = "DUPLICATE_JVM_PICKLE"
 # Steps
 UNBOUND_STEP = "UNBOUND_STEP"
 AMBIGUOUS_STEP = "AMBIGUOUS_STEP"
@@ -220,6 +227,12 @@ class Scenario:
     keyword: str
     tags: tuple[Tag, ...]
     steps: tuple[Step, ...]
+    feature: str = ""  # the Feature line's name
+    pickle: str = ""  # the name Cucumber runs it under: an outline's name with the row's values
+    row_line: int | None = None  # an outline row's line; None for a plain scenario
+    rule: str = ""  # the enclosing Rule's name, if any
+    examples: str = ""  # an outline row's Examples block name
+    example: tuple[int, int] | None = None  # an outline row's (Examples block, row), from 1
 
 
 @dataclass(frozen=True)
@@ -255,8 +268,8 @@ class _Block:
     line: int
     tags: tuple[Tag, ...] = ()
     steps: list[Step] = field(default_factory=list)
-    tables: list[list[list[str]]] = field(default_factory=list)
-    table_tags: list[tuple[Tag, ...]] = field(default_factory=list)
+    tables: list[list[tuple[int, list[str]]]] = field(default_factory=list)
+    examples_names: list[str] = field(default_factory=list)
     in_examples: bool = False
     last_keyword: str | None = None
 
@@ -268,17 +281,6 @@ def _split_cells(line: str) -> list[str]:
     return [cell.strip().replace("\\|", "|") for cell in _CELL_SPLIT_RE.split(inner)]
 
 
-#: Tags refused on an ``Examples:`` block, by name (the part before a ``:``), with the code.
-_EXAMPLES_REFUSALS = {
-    "manual": MANUAL_ON_EXAMPLES,
-    "manual-reason": MANUAL_ON_EXAMPLES,
-    JVM_ONLY: JVM_ONLY_ON_EXAMPLES,
-    "wip": WIP_ON_EXAMPLES,
-    "wip-owner": WIP_ON_EXAMPLES,
-    "wip-since": WIP_ON_EXAMPLES,
-}
-
-
 class _Reader:
     """Line-based Gherkin subset reader. One instance reads one file."""
 
@@ -288,8 +290,10 @@ class _Reader:
         self.scenarios: list[Scenario] = []
         self.feature_seen = False
         self.feature_line = 0
+        self.feature_name = ""
         self.feature_tags: tuple[Tag, ...] = ()
         self.rule_tags: tuple[Tag, ...] = ()
+        self.rule_name = ""
         self.feature_background: list[Step] = []
         self.rule_background: list[Step] = []
         self.in_rule = False
@@ -372,13 +376,14 @@ class _Reader:
             else:
                 self.error(PARSE_ERROR, number, f"malformed tag {token!r}")
 
-    def _on_feature(self, number: int, _stripped: str) -> None:
+    def _on_feature(self, number: int, stripped: str) -> None:
         if self.feature_seen:
             self.error(PARSE_ERROR, number, "a second Feature line in one file")
             self._reject_pending(number)
             return
         self.feature_seen = True
         self.feature_line = number
+        self.feature_name = stripped.split(":", 1)[1].strip()
         self.feature_tags = self._take_pending()
 
     def _require_feature(self, number: int) -> bool:
@@ -387,11 +392,12 @@ class _Reader:
             self.pending = []
         return self.feature_seen
 
-    def _on_rule(self, number: int, _stripped: str) -> None:
+    def _on_rule(self, number: int, stripped: str) -> None:
         if not self._require_feature(number):
             return
         self._close_block()
         self.rule_tags = self._take_pending()
+        self.rule_name = stripped.split(":", 1)[1].strip()
         self.rule_background = []
         self.in_rule = True
 
@@ -416,26 +422,26 @@ class _Reader:
     def _on_outline(self, number: int, stripped: str) -> None:
         self._open_scenario("outline", number, stripped)
 
-    def _on_examples(self, number: int, _stripped: str) -> None:
-        tags = self._take_pending()
-        for tag in tags:
-            # pytest-bdd turns Examples tags into raw pytest marks, never through the tag hook,
-            # so a @manual or @jvm-only row would run in Python despite the tag, and a @wip row
-            # would fail instead of running as a non-strict xfail (#290).
-            code = _EXAMPLES_REFUSALS.get(tag.name.partition(":")[0])
-            if code is not None:
-                self.error(
-                    code,
-                    tag.line,
-                    f"@{tag.name} cannot tag an Examples block: tag the Scenario Outline instead",
-                )
+    def _on_examples(self, number: int, stripped: str) -> None:
+        # pytest-bdd 9 turns an Examples block's tags into raw pytest marks, never through
+        # pytest_bdd_apply_tag, so no tag there works: @manual or @jvm-only rows would still run
+        # in Python, a @wip row would fail instead of xfail (#290), and @promise or @defect
+        # raises PytestUnknownMarkWarning (#302). Every one is refused, and none reaches the
+        # rows, so a promise on Examples alone never satisfies MISSING_PROMISE.
+        for tag in self._take_pending():
+            self.error(
+                EXAMPLES_TAG,
+                tag.line,
+                f"@{tag.name} cannot tag an Examples block: pytest-bdd turns it into a raw mark; "
+                "tag the Scenario Outline instead",
+            )
         block = self.current
         if block is None or block.kind != "outline":
             self.error(PARSE_ERROR, number, "Examples outside a Scenario Outline")
             return
         block.in_examples = True
         block.tables.append([])
-        block.table_tags.append(tags)
+        block.examples_names.append(stripped.split(":", 1)[1].strip())
 
     def _on_step(self, number: int, stripped: str) -> None:
         self._reject_pending(number)
@@ -462,7 +468,7 @@ class _Reader:
     def _on_row(self, number: int, stripped: str) -> None:
         block = self.current
         if block is not None and block.in_examples:
-            block.tables[-1].append(_split_cells(stripped))
+            block.tables[-1].append((number, _split_cells(stripped)))
             return
         if block is None or not block.steps:
             self.error(PARSE_ERROR, number, "table row without a preceding step")
@@ -505,10 +511,30 @@ class _Reader:
             self._emit_outline(block, base)
 
     def _emit(
-        self, block: _Block, keyword: str, steps: tuple[Step, ...], extra: tuple[Tag, ...] = ()
+        self,
+        block: _Block,
+        keyword: str,
+        steps: tuple[Step, ...],
+        pickle: str | None = None,
+        row_line: int | None = None,
+        examples: str = "",
+        example: tuple[int, int] | None = None,
     ) -> None:
         self.scenarios.append(
-            Scenario(self.file, block.line, block.name, keyword, block.tags + extra, steps)
+            Scenario(
+                self.file,
+                block.line,
+                block.name,
+                keyword,
+                block.tags,
+                steps,
+                self.feature_name,
+                block.name if pickle is None else pickle,
+                row_line,
+                self.rule_name,
+                examples,
+                example,
+            )
         )
 
     def _emit_outline(self, block: _Block, base: tuple[Step, ...]) -> None:
@@ -519,20 +545,25 @@ class _Reader:
             )
             self._emit(block, "Scenario Outline", base + tuple(block.steps))
             return
-        for values, tags in rows:
+        for values, row_line, examples, example in rows:
             expanded = tuple(
                 Step(s.keyword, _substitute(s.text, values), s.line) for s in block.steps
             )
-            self._emit(block, "Scenario Outline", base + expanded, tags)
+            pickle = _substitute(block.name, values)
+            self._emit(
+                block, "Scenario Outline", base + expanded, pickle, row_line, examples, example
+            )
 
-    def _outline_rows(self, block: _Block) -> list[tuple[dict[str, str], tuple[Tag, ...]]]:
-        rows: list[tuple[dict[str, str], tuple[Tag, ...]]] = []
-        for table, tags in zip(block.tables, block.table_tags):
+    def _outline_rows(
+        self, block: _Block
+    ) -> list[tuple[dict[str, str], int, str, tuple[int, int]]]:
+        rows: list[tuple[dict[str, str], int, str, tuple[int, int]]] = []
+        for index, (table, name) in enumerate(zip(block.tables, block.examples_names), start=1):
             if not table:
                 self.error(PARSE_ERROR, block.line, "Examples without a header row")
                 continue
-            header = table[0]
-            for cells in table[1:]:
+            header = table[0][1]
+            for number, (row_line, cells) in enumerate(table[1:], start=1):
                 if len(cells) != len(header):
                     self.error(
                         PARSE_ERROR,
@@ -540,7 +571,7 @@ class _Reader:
                         f"Examples row has {len(cells)} cells, header has {len(header)}",
                     )
                     continue
-                rows.append((dict(zip(header, cells)), tags))
+                rows.append((dict(zip(header, cells)), row_line, name, (index, number)))
         return rows
 
 
@@ -762,7 +793,9 @@ def validate_tags(scenario: Scenario, registered: Sequence[str] = (PYTHON,)) -> 
 def check_unique_promises(scenarios: Sequence[Scenario]) -> list[Problem]:
     """A promise id tags one scenario (an outline counts once) across the whole suite.
 
-    Every expanded row is read, so a promise on an ``Examples:`` block is checked too.
+    A promise comes from the scenario's own, Rule or Feature tags. A tag on an ``Examples:``
+    block is refused (``EXAMPLES_TAG``, #302) and reaches no row, so it neither counts here nor
+    satisfies ``MISSING_PROMISE``.
     """
     owner: dict[str, tuple[str, int]] = {}
     problems: list[Problem] = []
@@ -987,8 +1020,27 @@ def _skip_java_literal(text: str, index: int) -> int:
     return min(end + 1, len(text))
 
 
-def strip_java_comments(text: str) -> str:
-    """Blank out ``//`` and ``/* */`` comments outside literals; line numbers are kept."""
+def _block_comment_end(text: str, index: int, nested: bool) -> int:
+    """The index just past the block comment opening at ``index``; Kotlin's nest (#305)."""
+    depth = 0
+    end = index
+    while end < len(text):
+        if text.startswith("/*", end) and (nested or depth == 0):
+            depth += 1
+            end += 2
+        elif text.startswith("*/", end):
+            depth -= 1
+            end += 2
+            if depth == 0:
+                return end
+        else:
+            end += 1
+    return len(text)
+
+
+def strip_java_comments(text: str, nested: bool = False) -> str:
+    """Blank out ``//`` and ``/* */`` comments outside literals; line numbers are kept.
+    ``nested`` reads block comments as Kotlin does, where ``/* /* */ */`` is one comment."""
     out: list[str] = []
     index = 0
     while index < len(text):
@@ -1003,8 +1055,7 @@ def strip_java_comments(text: str) -> str:
             out.append(" " * (end - index))
             index = end
         elif text.startswith("/*", index):
-            end = text.find("*/", index + 2)
-            end = len(text) if end == -1 else end + 2
+            end = _block_comment_end(text, index, nested)
             out.append(re.sub(r"[^\n]", " ", text[index:end]))
             index = end
         else:
@@ -1258,6 +1309,109 @@ def _rewrite(node: _Node, expression: str) -> str:
     return "".join(_rewrite(child, expression) for child in node.nodes)  # an alternative
 
 
+_JAVA_QUANTIFIER_RE = re.compile(r"\{([0-9]+)(?:(,)([0-9]*))?\}")
+#: Escapes whose ``{...}`` argument is not a quantifier: ``\p{Lu}``, ``\x{41}``, ``\N{name}``,
+#: ``\b{g}``.
+_JAVA_BRACED_ESCAPES = frozenset("pPxNb")
+#: Group openers Python reads and java.util.regex refuses ("Unknown inline modifier"):
+#: named groups and back-references as ``(?P``, comments as ``(?#``, conditionals as ``(?(``.
+_PYTHON_ONLY_GROUPS = ("(?P", "(?#", "(?(")
+#: Inline flags: Java knows ``idmsuxU``; Python's ``a`` (ASCII) and ``L`` (locale) it refuses.
+_INLINE_FLAGS_RE = re.compile(r"\(\?([A-Za-z-]*)[:)]")
+_PYTHON_ONLY_FLAGS = frozenset("aL")
+_JAVA_INT_MAX = 2**31 - 1
+
+
+def _skip_java_class(source: str, index: int) -> int | None:
+    """The index just past the character class opening at ``index``, read as java.util.regex
+    reads it: a ``[`` inside opens a nested class, and a ``]`` first in a class (after ``[`` or
+    ``[^``) is literal. ``None`` when the class never closes, which Java refuses."""
+    depth = 0
+    while index < len(source):
+        char = source[index]
+        if char == "\\":
+            index = _skip_java_escape(source, index)
+            continue
+        if char == "[":
+            depth += 1
+            index += 1
+            if source.startswith("^", index):
+                index += 1
+            if source.startswith("]", index):
+                index += 1  # literal
+            continue
+        if char == "]":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+        index += 1
+    return None
+
+
+def _skip_java_escape(source: str, index: int) -> int:
+    """The index just past the escape at ``index`` (a ``\\Q...\\E`` quote included)."""
+    letter = source[index + 1 : index + 2]
+    if letter == "Q":
+        end = source.find("\\E", index + 2)
+        return len(source) if end == -1 else end + 2
+    if letter == "c":  # \\cX, a control character: X is part of the escape
+        return index + 3
+    if letter in _JAVA_BRACED_ESCAPES and source.startswith("{", index + 2):
+        end = source.find("}", index + 3)
+        return len(source) if end == -1 else end + 1
+    return index + 2
+
+
+def _java_quantifier_refusal(source: str, index: int) -> str | None:
+    quantifier = _JAVA_QUANTIFIER_RE.match(source, index)
+    if quantifier is None:
+        return f"'{{' at index {index} does not start a quantifier {{n}}, {{n,}} or {{n,m}}"
+    low, comma, high = quantifier.groups()
+    bounds = [int(low)] + ([int(high)] if high else [])
+    if max(bounds) > _JAVA_INT_MAX or (comma and high and int(high) < int(low)):
+        return f"the repetition range {quantifier.group(0)} at index {index} is illegal"
+    return None
+
+
+def java_regex_refusal(source: str) -> str | None:
+    """Why ``java.util.regex.Pattern`` refuses ``source`` where Python's ``re`` may not, or
+    ``None`` (#306). Cucumber-JVM compiles a regex-mode expression with ``Pattern.compile``, so
+    these are the expressions it refuses at glue load (``^I have {int} cukes$`` is the typical
+    one: Cucumber says "You cannot use anchors"). Modelled, and checked against JDK 25: a ``{``
+    outside a character class or escape that does not start a quantifier ``{n}``, ``{n,}`` or
+    ``{n,m}`` (Python reads ``{int}`` as text and ``{,3}`` as ``{0,3}``), an illegal repetition
+    range, a character class that never closes as Java nests them (``[[a]``), the
+    Python-only groups ``(?P``, ``(?#`` and ``(?(``, and the Python-only inline flags ``a`` and
+    ``L``. Other differences are approximate
+    (``tests/scenarios/README.md``)."""
+    index = 0
+    while index < len(source):
+        char = source[index]
+        if char == "\\":
+            index = _skip_java_escape(source, index)
+            continue
+        if char == "[":
+            end = _skip_java_class(source, index)
+            if end is None:
+                return f"the character class at index {index} never closes (Java nests classes)"
+            index = end
+            continue
+        if char == "{":
+            refusal = _java_quantifier_refusal(source, index)
+            if refusal is not None:
+                return refusal
+            index = _JAVA_QUANTIFIER_RE.match(source, index).end()  # type: ignore[union-attr]
+            continue
+        group = next((g for g in _PYTHON_ONLY_GROUPS if source.startswith(g, index)), None)
+        if group is not None:
+            return f"{group} at index {index} is Python-only syntax java.util.regex refuses"
+        flags = _INLINE_FLAGS_RE.match(source, index)
+        if flags is not None and _PYTHON_ONLY_FLAGS & set(flags.group(1)):
+            return f"the inline flags {flags.group(0)} at index {index} are Python-only"
+        index += 1
+    return None
+
+
 def cucumber_expression_to_regex(expression: str) -> re.Pattern[str]:
     """Translate a Cucumber-JVM step expression to a regex; use ``fullmatch`` on step text.
 
@@ -1273,11 +1427,24 @@ def cucumber_expression_to_regex(expression: str) -> re.Pattern[str]:
     elif len(expression) >= 2 and expression.startswith("/") and expression.endswith("/"):
         regex_source = expression[1:-1]
     if regex_source is not None:
+        refusal = java_regex_refusal(regex_source)
+        if refusal is not None:
+            raise UnsupportedExpressionError(
+                f"regular expression {expression!r} is refused by Cucumber-JVM "
+                f"(java.util.regex): {refusal}"
+            )
         try:
-            return re.compile(regex_source)
+            # ASCII: Cucumber compiles without UNICODE_CHARACTER_CLASS, so \d, \w, \s and \b
+            # are ASCII-only in Java (#306).
+            return re.compile(regex_source, re.ASCII)
         except re.error as exc:
             raise UnsupportedExpressionError(
                 f"regular expression {expression!r} does not compile as a Python regex: {exc}"
+            ) from exc
+        except ValueError as exc:  # an inline (?u): Java's UNICODE_CASE, not modelled
+            raise UnsupportedExpressionError(
+                f"regular expression {expression!r} sets an inline flag this check cannot "
+                f"model in ASCII mode ({exc}); drop the (?u) flag"
             ) from exc
     try:
         nodes = _CucumberParser(expression).parse()
@@ -1285,7 +1452,9 @@ def cucumber_expression_to_regex(expression: str) -> re.Pattern[str]:
         raise UnsupportedExpressionError(
             f"step expression {expression!r} nests optionals too deeply"
         ) from exc
-    return re.compile("".join(_rewrite(node, expression) for node in nodes))
+    # ASCII, as Java's \\d and \\s are: {int} matches no Arabic-Indic digit and {word} stops
+    # only at ASCII whitespace, as in Cucumber (#306).
+    return re.compile("".join(_rewrite(node, expression) for node in nodes), re.ASCII)
 
 
 def _jvm_definitions_in(path: Path) -> tuple[list[StepDefinition], list[Problem], bool]:
@@ -1803,13 +1972,22 @@ class JvmRunner:
     registry: Path | None = None  # the file the runner was read from, for findings
 
 
-_INCLUDE_RE = re.compile(r"\binclude(?![\w$])\s*(?:\(([^)]*)\)|([^\n]*))")
+#: ``include(...)`` (Kotlin, any lines) or a Groovy ``include 'a', 'b'`` that a trailing comma
+#: continues onto the next line (#305).
+_INCLUDE_RE = re.compile(r"\binclude(?![\w$])\s*(?:\(([^)]*)\)|((?:[^\n]*,[ \t]*\n)*[^\n]*))")
 _PROJECT_DIR_RE = re.compile(
     r"\bproject\s*\(\s*[\"']([^\"']+)[\"']\s*\)\s*\.\s*projectDir\s*=\s*([^\n;]*)"
 )
 _FILE_CALL_RE = re.compile(r"file\s*\(\s*[\"']([^\"'$]+)[\"']\s*\)")
 _STRING_ARG_RE = re.compile(r"[\"']([^\"']+)[\"']")
 _SCENARIOS_PLUGIN_RE = re.compile(r"\bid\s*\(?\s*[\"']events\.scenarios[\"']\s*\)?")
+#: ``id("events.scenarios") apply false`` declares the plugin without applying it (#305).
+#: Also ``.apply(false)`` and ``version "1" apply false``.
+_APPLY_FALSE_RE = re.compile(
+    r"(?:\s*\.?\s*version\s*\(?\s*[\"'][^\"'\n]*[\"']\s*\)?)?\s*\.?\s*apply\s*\(?\s*false\b"
+)
+_PROJECT_DIR_TOKEN_RE = re.compile(r"\bprojectDir\b")
+_PROJECT_REF_RE = re.compile(r"\b(?:findProject|project)\s*\(\s*[\"']([^\"']+)[\"']\s*\)")
 SCENARIOS_PLUGIN = "events.scenarios"
 
 
@@ -1817,64 +1995,139 @@ def _gradle_path(name: str) -> str:
     return name if name.startswith(":") else f":{name}"
 
 
-def gradle_projects(settings: Path) -> tuple[dict[str, Path], list[str]]:
+#: ``(project or None, reason)``: a settings finding, for one project or for the whole build.
+SettingsReason = tuple[Union[str, None], str]
+
+
+def _enclosing_project(text: str, masked: str, index: int) -> str | None:
+    """The project a ``projectDir`` token at ``index`` belongs to: a ``project("...")`` or
+    ``findProject("...")`` earlier on its line, else on the line of the innermost ``{`` still
+    open around it (``project(":x").apply { projectDir = ... }``); ``None`` when neither.
+    Braces are counted in ``masked`` (literals blanked), names read from ``text``."""
+    line_start = text.rfind("\n", 0, index) + 1
+    on_line = list(_PROJECT_REF_RE.finditer(text, line_start, index))
+    if on_line:
+        return _gradle_path(on_line[-1].group(1))
+    depth = 0
+    for position in range(line_start - 1, -1, -1):
+        char = masked[position]
+        if char == "}":
+            depth += 1
+        elif char == "{":
+            if depth == 0:
+                start = text.rfind("\n", 0, position) + 1
+                refs = list(_PROJECT_REF_RE.finditer(text, start, position))
+                return _gradle_path(refs[-1].group(1)) if refs else None
+            depth -= 1
+    return None
+
+
+def gradle_projects(settings: Path) -> tuple[dict[str, Path] | None, list[SettingsReason]]:
     """The projects ``settings`` includes, each with its directory (relative to the settings
-    folder), and the reasons it could not be read. Comments are blanked out first, so an
-    ``include`` or ``projectDir`` in a comment counts for nothing. A project directory is the
-    path with ``:`` as ``/`` unless ``project(":x").projectDir = file("dir")`` moves it; a
-    ``project(...).projectDir = <anything else>`` is refused rather than guessed (#295). Other
-    forms (``project(":x").apply { projectDir = ... }``, ``findProject``) are not read: the
-    check knows this repository's settings forms, not all of Gradle's."""
+    folder), and the reasons it could not be read; ``None`` when the file cannot be read at
+    all. Comments are blanked out first (nested, as Kotlin reads them, in a ``.kts`` file),
+    so an ``include`` or ``projectDir`` in a comment counts for nothing. A project directory is
+    the path with ``:`` as ``/`` unless ``project(":x").projectDir = file("dir")`` moves it.
+    Every other ``projectDir`` token (``project(...).projectDir = <expr>``,
+    ``project(":x").apply { projectDir = ... }``, ``findProject(":x")!!.projectDir``) is
+    refused rather than guessed (#295, #305), as a reason for the project it belongs to, or for
+    the whole build when the check cannot tell which: the check knows this repository's
+    settings forms, not all of Gradle's. Accepted limit: any ``projectDir`` token outside a
+    ``project(...)`` call it can read, even a read such as ``rootProject.projectDir``, refuses
+    the runners (fail closed)."""
     try:
-        text = strip_java_comments(settings.read_text(encoding="utf-8"))
+        source = settings.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
-        return {}, [f"cannot read the Gradle settings {settings}: {error}"]
+        return None, [(None, f"cannot read the Gradle settings {settings}: {error}")]
+    text = strip_java_comments(source, nested=settings.suffix == ".kts")
+    masked = _mask_java_literals(text)
     projects: dict[str, Path] = {}
-    for match in _INCLUDE_RE.finditer(text):
-        for name in _STRING_ARG_RE.findall(match.group(1) or match.group(2) or ""):
+    for match in _INCLUDE_RE.finditer(masked):
+        start, end = match.span(1) if match.group(1) is not None else match.span(2)
+        for name in _STRING_ARG_RE.findall(text[start:end]):
             path = _gradle_path(name)
             projects[path] = Path(*path.strip(":").split(":"))
-    reasons: list[str] = []
+    reasons: list[SettingsReason] = []
+    consumed: set[int] = set()
     for match in _PROJECT_DIR_RE.finditer(text):
         path, value = _gradle_path(match.group(1)), match.group(2).strip()
         directory = _FILE_CALL_RE.fullmatch(value)
         if directory is None:
-            reasons.append(
-                f"{settings} sets the projectDir of {path} in a form this check cannot read "
-                f'({value!r}); use project(...).projectDir = file("<dir>")'
-            )
-        elif path in projects:
+            continue  # reported below, with the other projectDir forms
+        consumed.add(match.start(0) + match.group(0).index("projectDir"))
+        if path in projects:
             projects[path] = Path(directory.group(1))
+    for token in _PROJECT_DIR_TOKEN_RE.finditer(masked):
+        if token.start() in consumed:
+            continue
+        line = text.count("\n", 0, token.start()) + 1
+        snippet = text[text.rfind("\n", 0, token.start()) + 1 : token.end()].strip()
+        reasons.append(
+            (
+                _enclosing_project(text, masked, token.start()),
+                f"{settings}:{line} uses projectDir in a form this check cannot read "
+                f'({snippet!r}); use project(...).projectDir = file("<dir>")',
+            )
+        )
     return projects, reasons
 
 
 def _applies_scenarios_plugin(project_dir: Path) -> str | None:
-    """``None`` when the project's build file applies ``id("events.scenarios")``, else why not."""
+    """``None`` when the project's build file applies ``id("events.scenarios")``, else why not.
+    ``id("events.scenarios") apply false`` declares it without applying it (#305)."""
     builds = [project_dir / name for name in ("build.gradle.kts", "build.gradle")]
     present = [build for build in builds if build.is_file()]
     if len(present) != 1:
         return f"needs exactly one build file in {project_dir}, found {len(present)}"
     try:
-        text = strip_java_comments(present[0].read_text(encoding="utf-8"))
+        source = present[0].read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
         return f"cannot read {present[0]}: {error}"
-    if _SCENARIOS_PLUGIN_RE.search(text) is None:
+    text = strip_java_comments(source, nested=present[0].suffix == ".kts")
+    applied = [
+        match
+        for match in _SCENARIOS_PLUGIN_RE.finditer(text)
+        if _APPLY_FALSE_RE.match(text, match.end()) is None
+    ]
+    if not applied:
         return f'{present[0]} does not apply id("{SCENARIOS_PLUGIN}")'
     return None
+
+
+def _owner(directory: Path, project_dirs: Mapping[str, Path]) -> str | None:
+    """The deepest included project whose directory holds ``directory`` (#305)."""
+    holders = [p for p, d in project_dirs.items() if directory.is_relative_to(d)]
+    return max(holders, key=lambda p: len(project_dirs[p].parts), default=None)
 
 
 def _check_against_build(
     project: str, sources: str, repo_root: Path, settings: Path, projects: Mapping[str, Path]
 ) -> list[str]:
-    """#295: the entry's project is in the build, its test sources sit in that project, and the
-    project applies the plugin that gives it its ``scenarios`` task."""
+    """#295, #305: the entry's project is in the build, its test sources are that project's own
+    ``src/test/java`` (the ``scenarios`` task runs the project's test source set, whatever
+    ``testSources`` says; a nested project's folder is not its parent's), and the project
+    applies the plugin that gives it its ``scenarios`` task."""
     if project not in projects:
         return [f"{project} is not included in {settings.name}"]
-    project_dir = (settings.parent / projects[project]).resolve()
+    project_dirs = {p: (settings.parent / d).resolve() for p, d in projects.items()}
+    project_dir = project_dirs[project]
+    directory = (repo_root / sources).resolve()
     reasons = []
-    if not (repo_root / sources).resolve().is_relative_to(project_dir):
+    owner = _owner(directory, project_dirs)
+    expected = project_dir / "src" / "test" / "java"
+    if not directory.is_relative_to(project_dir):
         reasons.append(
             f"{project}: testSources {sources!r} is not under its directory {project_dir}"
+        )
+    elif owner is not None and owner != project:  # owner is set: project_dir holds it
+        reasons.append(
+            f"{project}: testSources {sources!r} belongs to the nested project {owner} "
+            f"({project_dirs[owner]}), whose classes are not on {project}'s test classpath"
+        )
+    elif directory != expected:
+        reasons.append(
+            f"{project}: testSources {sources!r} is not its test source folder {expected}: "
+            "the scenarios task runs the project's src/test/java"
         )
     problem = _applies_scenarios_plugin(project_dir)
     if problem is not None:
@@ -1882,14 +2135,37 @@ def _check_against_build(
     return reasons
 
 
+def _runner_entry(entry: object) -> tuple[str, str, str, list[str]] | None:
+    if not isinstance(entry, dict):
+        return None
+    project, glue = entry.get("project"), entry.get("glue")
+    sources, areas = entry.get("testSources"), entry.get("areas")
+    if (
+        isinstance(project, str)
+        and project.startswith(":")
+        and isinstance(glue, str)
+        and _GLUE_RE.fullmatch(glue)
+        and isinstance(sources, str)
+        and "\0" not in sources  # no path can hold it: resolving one raises
+        and isinstance(areas, list)
+        and areas
+        and all(isinstance(a, str) and _AREA_RE.fullmatch(a) for a in areas)
+    ):
+        return project, glue, sources, areas
+    return None
+
+
 def load_jvm_runners(
     path: Path, repo_root: Path = REPO_ROOT, settings: Path | None = None
 ) -> tuple[list[JvmRunner], list[Problem]]:
-    """Read the runner registry. A malformed entry, a missing glue folder, or an area two
-    runners share (a scenario must run in exactly one place) is a ``BAD_RUNNER``; so is an entry
-    the Gradle build would not run (#295): its project is not included in ``settings``
-    (default ``<repo_root>/settings.gradle.kts``), its ``testSources`` lie outside the project's
-    directory, or the project's build file does not apply ``id("events.scenarios")``."""
+    """Read the runner registry. A malformed entry, a second entry for one project (#305), a
+    missing glue folder, or an area two runners share (a scenario must run in exactly one
+    place) is a ``BAD_RUNNER``; so is an entry the Gradle build would not run (#295, #305):
+    its project is not included in ``settings`` (default ``<repo_root>/settings.gradle.kts``),
+    its ``testSources`` is not the project's own ``src/test/java``, the project's build file
+    does not apply ``id("events.scenarios")``, or the settings set its ``projectDir`` in a
+    form the check cannot read. Such a form is reported only for a project a runner names, or
+    when the check cannot tell which project it sets."""
 
     def bad(message: str) -> Problem:
         return _problem(BAD_RUNNER, path, 1, message)
@@ -1903,26 +2179,28 @@ def load_jvm_runners(
     runners: list[JvmRunner] = []
     settings = settings if settings is not None else repo_root / "settings.gradle.kts"
     projects, reasons = gradle_projects(settings)
-    problems: list[Problem] = [bad(reason) for reason in reasons]
+    named = {parsed[0] for parsed in map(_runner_entry, entries) if parsed is not None}
+    problems: list[Problem] = [
+        bad(reason) for project, reason in reasons if project is None or project in named
+    ]
     owner: dict[str, str] = {}
+    seen: set[str] = set()
     for entry in entries:
-        project = entry.get("project") if isinstance(entry, dict) else None
-        glue = entry.get("glue") if isinstance(entry, dict) else None
-        sources = entry.get("testSources") if isinstance(entry, dict) else None
-        areas = entry.get("areas") if isinstance(entry, dict) else None
-        if not (
-            isinstance(project, str)
-            and project.startswith(":")
-            and isinstance(glue, str)
-            and _GLUE_RE.fullmatch(glue)
-            and isinstance(sources, str)
-            and isinstance(areas, list)
-            and areas
-            and all(isinstance(a, str) and _AREA_RE.fullmatch(a) for a in areas)
-        ):
+        parsed = _runner_entry(entry)
+        if parsed is None:
             problems.append(bad(f"malformed runner entry {entry!r}"))
             continue
-        if projects or not reasons:  # an unreadable settings file is reported once, above
+        project, glue, sources, areas = parsed
+        if project in seen:
+            problems.append(
+                bad(
+                    f"{project} has a second runner entry: the events.scenarios plugin reads "
+                    "exactly one per project; merge their areas"
+                )
+            )
+            continue
+        seen.add(project)
+        if projects is not None:  # an unreadable settings file is reported once, above
             problems += [
                 bad(reason)
                 for reason in _check_against_build(project, sources, repo_root, settings, projects)
@@ -1955,18 +2233,92 @@ def _runner_definitions(
     return defs, problems
 
 
-def jvm_scenario_count(features_dir: Path, runner: JvmRunner) -> int:
-    """The scenarios ``runner``'s Cucumber run selects: the gating scenarios of its areas that
-    claim the JVM (``@jvm`` or ``@jvm-only``, neither ``@wip`` nor ``@manual``), each outline row
-    counted once, as Cucumber runs one pickle per row. Its Gradle task fails unless exactly this
-    many ran (#286); it asks ``--jvm-count`` rather than keeping a count in the registry, which
-    two parallel PRs could bump to the same wrong value without a merge conflict."""
-    count = 0
+@dataclass(frozen=True, order=True)
+class JvmPickle:
+    """One scenario a runner's Cucumber run must report, as its JUnit XML ``testcase`` names it:
+    ``classname`` is the Feature name and ``name`` the pickle's long name (#304)."""
+
+    classname: str
+    name: str
+    uri: str  # the feature file, relative to the features folder: for findings only
+    line: int  # the scenario line, or an outline row's line
+
+
+def junit_testcase_name(scenario: Scenario) -> str:
+    """The ``testcase`` ``name`` Cucumber-JVM 7.20.1's ``junit`` plugin writes for ``scenario``:
+    junit-xml-formatter 0.5.0 names a pickle with cucumber query 12.2.0's ``NamingCollector``
+    (strategy ``LONG``, feature name ``EXCLUDE``, example name
+    ``NUMBER_AND_PICKLE_IF_PARAMETERIZED``). The non-empty Rule, Scenario and Examples names
+    are joined by `` - ``; an outline row adds ``#<block>.<row>``, followed by
+    ``: <pickle name>`` when the row's values change the outline's name."""
+    parts = [scenario.rule, scenario.name]
+    if scenario.example is not None:
+        block, row = scenario.example
+        number = f"#{block}.{row}"
+        if scenario.pickle != scenario.name:
+            number += f": {scenario.pickle}"
+        parts += [scenario.examples, number]
+    return " - ".join(part for part in parts if part)
+
+
+def _selected(scenario: Scenario) -> bool:
+    """What the runner's ``--tags`` selects: ``(@jvm or @jvm-only) and not @wip and not @manual``."""
+    return is_gating(scenario) and JVM in claimed_bindings(scenario)
+
+
+def _runner_scenarios(features_dir: Path, runner: JvmRunner) -> list[Scenario]:
+    selected: list[Scenario] = []
     for path in sorted(features_dir.rglob("*.feature")):
         if _in_areas(features_dir, path, runner.areas):
             scenarios, _ = parse_feature(path)
-            count += sum(1 for s in scenarios if is_gating(s) and JVM in claimed_bindings(s))
-    return count
+            selected += [s for s in scenarios if _selected(s)]
+    return selected
+
+
+def jvm_pickles(features_dir: Path, runner: JvmRunner) -> list[JvmPickle]:
+    """The scenarios ``runner``'s Cucumber run selects, one per outline row, named as its JUnit
+    XML report names them (:func:`junit_testcase_name`). The Gradle ``scenarios`` task fails
+    unless the report holds exactly this set (#304), and :func:`check_tree` refuses two with
+    one name (``DUPLICATE_JVM_PICKLE``), which the set could not tell apart."""
+    return sorted(
+        JvmPickle(
+            s.feature,
+            junit_testcase_name(s),
+            Path(s.file).relative_to(features_dir).as_posix(),
+            s.row_line or s.line,
+        )
+        for s in _runner_scenarios(features_dir, runner)
+    )
+
+
+def jvm_scenario_count(features_dir: Path, runner: JvmRunner) -> int:
+    """The number of scenarios ``runner``'s Cucumber run selects: the gating scenarios of its
+    areas that claim the JVM (``@jvm`` or ``@jvm-only``, neither ``@wip`` nor ``@manual``), each
+    outline row counted once, as Cucumber runs one pickle per row. Its Gradle task fails unless
+    exactly this many ran (#286); it asks ``--jvm-count`` rather than keeping a count in the
+    registry, which two parallel PRs could bump to the same wrong value without a merge
+    conflict. The set itself is :func:`jvm_pickles`."""
+    return len(_runner_scenarios(features_dir, runner))
+
+
+def _check_unique_pickles(features_dir: Path, runner: JvmRunner) -> list[Problem]:
+    first: dict[tuple[str, str], JvmPickle] = {}
+    problems: list[Problem] = []
+    for pickle in jvm_pickles(features_dir, runner):
+        key = (pickle.classname, pickle.name)
+        earlier = first.setdefault(key, pickle)
+        if earlier is not pickle:
+            problems.append(
+                _problem(
+                    DUPLICATE_JVM_PICKLE,
+                    features_dir / pickle.uri,
+                    pickle.line,
+                    f"{runner.project} would report this scenario as {pickle.name!r} of feature "
+                    f"{pickle.classname!r}, as it does {earlier.uri}:{earlier.line}: the Gradle "
+                    "scenarios task compares the set of names that ran; rename one (#304)",
+                )
+            )
+    return problems
 
 
 def _check_jvm_runs(
@@ -2069,6 +2421,7 @@ def check_tree(
         problems += index.problems + check_promise_index(area, index, by_area[area])
     problems += check_unique_promises(all_scenarios)
     for runner in jvm_runners or ():
+        problems += _check_unique_pickles(features_dir, runner)
         if runner.project not in served:
             problems.append(
                 _problem(
@@ -2127,6 +2480,21 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--jvm-pickles",
+        metavar="PROJECT",
+        help=(
+            "write, as JSON, the scenarios the named runner's Cucumber run selects, each as its "
+            "JUnit XML testcase names it (classname, name), and exit; the Gradle scenarios task "
+            "asserts the report holds exactly that set"
+        ),
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        metavar="FILE",
+        help="where --jvm-pickles writes (default: standard output)",
+    )
+    parser.add_argument(
         "--jvm-count",
         metavar="PROJECT",
         help=(
@@ -2137,28 +2505,71 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _named_runner(
+    runners: list[JvmRunner] | None, registry_problems: list[Problem], project: str
+) -> JvmRunner | None:
+    if registry_problems:
+        print(format_problems(registry_problems), file=sys.stderr)
+        return None
+    runner = next((r for r in runners or () if r.project == project), None)
+    if runner is None:
+        print(f"no runner {project!r} in the JVM runner registry", file=sys.stderr)
+    return runner
+
+
 def _print_jvm_count(
     features_dir: Path,
     runners: list[JvmRunner] | None,
     registry_problems: list[Problem],
     project: str,
 ) -> int:
-    if registry_problems:
-        print(format_problems(registry_problems), file=sys.stderr)
-        return 1
-    runner = next((r for r in runners or () if r.project == project), None)
+    runner = _named_runner(runners, registry_problems, project)
     if runner is None:
-        print(f"no runner {project!r} in the JVM runner registry", file=sys.stderr)
         return 1
     print(jvm_scenario_count(features_dir, runner))
     return 0
 
 
+def _write_jvm_pickles(
+    features_dir: Path,
+    runners: list[JvmRunner] | None,
+    registry_problems: list[Problem],
+    project: str,
+    output: Path | None,
+) -> int:
+    runner = _named_runner(runners, registry_problems, project)
+    if runner is None:
+        return 1
+    duplicates = _check_unique_pickles(features_dir, runner)
+    if duplicates:
+        print(format_problems(duplicates), file=sys.stderr)
+        return 1
+    document = {
+        "project": project,
+        "pickles": [
+            {"classname": p.classname, "name": p.name, "uri": p.uri, "line": p.line}
+            for p in jvm_pickles(features_dir, runner)
+        ],
+    }
+    text = json.dumps(document, indent=2) + "\n"  # ASCII: no charset for the reader to guess
+    if output is None:
+        sys.stdout.write(text)
+    else:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(text, encoding="utf-8")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
-    if args.jvm_count is not None:
-        # The Gradle scenarios task's count (#286): only the registry, never the step sources.
+    if args.jvm_count is not None or args.jvm_pickles is not None:
+        # The Gradle scenarios task's count (#286) and set (#304): only the registry, never the
+        # step sources.
         registry, read_problems = load_jvm_runners(args.jvm_runners or DEFAULT_JVM_RUNNERS)
+        if args.jvm_pickles is not None:
+            return _write_jvm_pickles(
+                args.features, registry, read_problems, args.jvm_pickles, args.output
+            )
         return _print_jvm_count(args.features, registry, read_problems, args.jvm_count)
     if args.steps is None and args.jvm_runners is None:
         problems = check_tree(args.features)  # the defaults: default_bindings()

@@ -72,7 +72,9 @@ EXPECTED_FEATURE_ERRORS = {
     "duplicate_promise.feature": ["DUPLICATE_PROMISE"],
     "duplicate_promise_across_scenarios.feature": ["DUPLICATE_PROMISE"],
     "feature_level_promise.feature": ["DUPLICATE_PROMISE"],
-    "duplicate_promise_examples.feature": ["DUPLICATE_PROMISE"],
+    "duplicate_promise_examples.feature": ["DUPLICATE_PROMISE"],  # the outline counts once
+    # #302: both Examples tags are refused and reach no row, so the outline has no promise
+    "examples_only_promise.feature": ["EXAMPLES_TAG"] * 2 + ["MISSING_PROMISE"],
     "unknown_tag.feature": ["UNKNOWN_TAG"],
     "unknown_prefixed_tag.feature": ["UNKNOWN_TAG"],
     "wip_missing_owner.feature": ["WIP_MISSING_OWNER"],
@@ -85,14 +87,14 @@ EXPECTED_FEATURE_ERRORS = {
     "manual_empty_reason.feature": ["BAD_MANUAL_REASON"],
     "manual_with_wip.feature": ["MANUAL_WITH_WIP"],
     "manual_reason_without_manual.feature": ["MANUAL_REASON_WITHOUT_MANUAL"],
-    "manual_on_examples.feature": ["MANUAL_ON_EXAMPLES"] * 2,  # @manual and its reason
-    "wip_on_examples.feature": ["WIP_ON_EXAMPLES"] * 3,  # @wip, its owner and its date (#290)
+    "manual_on_examples.feature": ["EXAMPLES_TAG"] * 2,  # @manual and its reason
+    "wip_on_examples.feature": ["EXAMPLES_TAG"] * 3,  # @wip, its owner and its date (#290)
     # the unregistered jvm claim, and @manual refusing any jvm claim (#291)
     "manual_with_jvm.feature": ["BAD_BINDING_DECLARATION", "MANUAL_WITH_JVM"],
     "manual_with_jvm_only.feature": ["BAD_BINDING_DECLARATION", "MANUAL_WITH_JVM"],
     "jvm_only_tag.feature": ["BAD_BINDING_DECLARATION"],
-    # the Examples tag, and the unregistered jvm claim it gives its row
-    "jvm_only_on_examples.feature": ["BAD_BINDING_DECLARATION", "JVM_ONLY_ON_EXAMPLES"],
+    # the Examples tag alone: it reaches no row, so no row claims the unregistered jvm
+    "jvm_only_on_examples.feature": ["EXAMPLES_TAG"],
     # both tags claim an unregistered jvm, and they contradict each other
     "jvm_only_with_jvm.feature": ["BAD_BINDING_DECLARATION"] * 2 + ["JVM_ONLY_WITH_JVM"],
 }
@@ -148,7 +150,7 @@ def test_wip_on_examples_is_refused_at_each_tag_line(fixture_defs) -> None:
         FIXTURE_FEATURES / "wip_on_examples.feature", fixture_defs
     )
     assert [(p.code, p.line) for p in problems if p.severity == "error"] == [
-        ("WIP_ON_EXAMPLES", 7)
+        ("EXAMPLES_TAG", 7)
     ] * 3
 
 
@@ -372,8 +374,99 @@ def test_unsupported_java_expressions_are_reported_with_their_line() -> None:
     defs, problems = contract.load_jvm_step_definitions(FIXTURES / "steps_jvm_unsupported")
     assert defs == []
     assert [(p.code, p.line) for p in problems] == [
-        ("UNSUPPORTED_EXPRESSION", n) for n in (7, 10, 13, 17, 20, 23, 26)
+        ("UNSUPPORTED_EXPRESSION", n) for n in (7, 10, 13, 17, 20, 23, 26, 30, 33, 36, 39)
     ]
+
+
+# #306: what Cucumber 17.1.0 does with each regex-mode source, checked against its jar on JDK 25:
+# refused (java.util.regex throws PatternSyntaxException, rethrown as "You cannot use anchors"
+# when a {...} is present) or accepted.
+JAVA_REGEX_REFUSED = [
+    "^{int}$",
+    "{int}$",
+    "^{word}",
+    "/{int}/",
+    "^a{,3}$",
+    "^a{ 2}$",
+    "^a{2 }$",
+    "^a{}$",
+    "^a{x}$",
+    "^a{3,2}$",
+    "^a{2147483648}$",
+    "^a{2}{,3}$",
+    "^\\\\{int}$",  # an escaped backslash, then a brace
+    "^(?P<n>a)$",
+    "^(?P=n)$",
+    "^a(?#c)$",
+    "^(?(1)a|b)$",
+    "(?a)^\\w$",
+    "^(?L:a)$",
+    "^[[a]$",
+    "^[{2}$",
+]
+JAVA_REGEX_ACCEPTED = [
+    "^a{2}$",
+    "^a{2,}$",
+    "^a{2,3}$",
+    "^a{2}{3}$",
+    "^{2}a$",
+    "^(|{2})$",
+    "^a\\{$",
+    "^\\{int}$",
+    "^[{]$",
+    "^[]{]$",
+    "^[^]{]$",
+    "^[a[{]]$",
+    "^\\Q{int}\\E$",
+    "^\\p{Lu}$",
+    "^\\x{41}$",
+    "^(?<n>a)$",
+    "^\\c{$",
+    "^a\\c{2}$",
+]
+
+
+@pytest.mark.parametrize("expression", JAVA_REGEX_REFUSED)
+def test_regexes_java_refuses_are_unsupported(expression: str) -> None:
+    source = expression[1:-1] if expression.startswith("/") else expression
+    assert contract.java_regex_refusal(source) is not None  # Java's reason, not Python's
+    with pytest.raises(contract.UnsupportedExpressionError, match="java.util.regex"):
+        contract.cucumber_expression_to_regex(expression)
+
+
+def test_an_inline_unicode_flag_is_unsupported_not_a_crash() -> None:
+    """Java accepts (?u) (UNICODE_CASE); Python refuses it beside re.ASCII with a ValueError."""
+    with pytest.raises(contract.UnsupportedExpressionError, match=r"\(\?u\)"):
+        contract.cucumber_expression_to_regex("(?u)^\\w$")
+
+
+@pytest.mark.parametrize("expression", JAVA_REGEX_ACCEPTED)
+def test_regexes_java_accepts_are_not_refused_for_java_reasons(expression: str) -> None:
+    source = expression[1:-1] if expression.startswith("/") else expression
+    assert contract.java_regex_refusal(source) is None
+
+
+@pytest.mark.parametrize(
+    "expression,refused,accepted",
+    [
+        # Cucumber builds {int} and {word} from \d and \s
+        ("I have {int} cukes", "I have \u0663 cukes", None),
+        ("a {word}", None, "a x\x1fy"),
+        # regex mode: compiled without UNICODE_CHARACTER_CLASS, so \d and \w are ASCII
+        ("^\\d$", "\u0663", None),
+        ("^\\w+$", "\u00e9", None),
+        ("^\\d \\w+$", None, "3 ab_9"),
+    ],
+)
+def test_expression_classes_are_ascii_as_in_java(
+    expression: str, refused: str | None, accepted: str | None
+) -> None:
+    """#306: both the Cucumber-expression parameters and the regex mode match as Java does."""
+    regex = contract.cucumber_expression_to_regex(expression)
+    if refused is not None:
+        assert not regex.fullmatch(refused)
+    if accepted is not None:
+        assert regex.fullmatch(accepted)
 
 
 def test_a_java_folder_without_step_annotations_is_reported(tmp_path: Path) -> None:
@@ -595,29 +688,52 @@ def test_background_steps_are_collected_into_every_scenario() -> None:
     ]
 
 
-def test_examples_tags_apply_to_their_rows_only() -> None:
+def test_examples_tags_reach_no_row_and_rows_are_named_as_cucumber_names_them() -> None:
+    """#302: an Examples tag is refused and dropped. #304: each row carries what the JUnit XML
+    names it by: Rule, outline and Examples names, ``#<block>.<row>``, then the pickle name
+    when the row's values change the outline's name."""
     text = """\
 Feature: Outline
 
+  Rule: Some rule
+
   @promise:PR-EVENTS-FIXTURE-001
-  Scenario Outline: Rows
+  Scenario Outline: Rows <value>
     Given the value "<value>"
 
     Examples:
       | value |
       | one   |
 
-    @defect:197
-    Examples:
+    @defect:197 @not-in-the-vocabulary
+    Examples: named
       | value |
       | two   |
+      | three |
+
+  @promise:PR-EVENTS-FIXTURE-002
+  Scenario Outline: Not parameterised
+    Given the value "<value>"
+
+    Examples:
+      | value |
+      | four  |
+
+  @promise:PR-EVENTS-FIXTURE-003
+  Scenario: Plain
+    Given a thing
 """
-    # @wip would do here too for the reader, but the check refuses it on Examples (#290).
     scenarios, problems = contract.parse_feature_text(text, "outline.feature")
-    assert problems == []
-    assert [[t.name for t in s.tags] for s in scenarios] == [
-        ["promise:PR-EVENTS-FIXTURE-001"],
-        ["promise:PR-EVENTS-FIXTURE-001", "defect:197"],
+    assert [(p.code, p.line) for p in problems] == [("EXAMPLES_TAG", 13)] * 2
+    assert {t.name for s in scenarios for t in s.tags} == {
+        f"promise:PR-EVENTS-FIXTURE-00{n}" for n in (1, 2, 3)
+    }
+    assert [(s.feature, contract.junit_testcase_name(s), s.row_line) for s in scenarios] == [
+        ("Outline", "Some rule - Rows <value> - #1.1: Rows one", 11),
+        ("Outline", "Some rule - Rows <value> - named - #2.1: Rows two", 16),
+        ("Outline", "Some rule - Rows <value> - named - #2.2: Rows three", 17),
+        ("Outline", "Some rule - Not parameterised - #1.1", 25),
+        ("Outline", "Some rule - Plain", None),
     ]
 
 
@@ -708,12 +824,17 @@ def _runner_tree(tmp_path: Path, runners: list[dict], areas=("a", "b")) -> tuple
             if source.is_file():
                 target = features / area / source.relative_to(FIXTURE_AREAS / "jvm_bound" / "area")
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(source.read_text().replace("AREA-001", f"AREA-00{number}"))
+                text = source.read_text().replace("AREA-001", f"AREA-00{number}")
+                # a Feature name of its own, or one runner would report both areas' scenarios
+                # under one JUnit XML name (DUPLICATE_JVM_PICKLE, #304)
+                text = text.replace("Feature: An area behaviour", f"Feature: Area {area}")
+                target.write_text(text)
     includes = []
     for runner in runners:
         project = str(runner.get("project", ""))
         includes.append(f'include("{project}")')
-        glue = tmp_path / str(runner.get("testSources", "")) / "glue"
+        # (a NUL cannot name a folder: the tree gets the cleaned path, the registry keeps it)
+        glue = tmp_path / str(runner.get("testSources", "")).replace("\0", "") / "glue"
         glue.mkdir(parents=True, exist_ok=True)
         (glue / "Steps.java").write_text((FIXTURES / "steps_jvm" / "Steps.java").read_text())
         build = tmp_path / project.strip(":") / "build.gradle.kts"
@@ -763,6 +884,7 @@ def test_a_runners_steps_serve_only_its_areas(tmp_path: Path) -> None:
         ([_runner(":one", ["a", "b"], glue="missing")], "does not exist"),
         ([_runner("one", ["a", "b"])], "malformed"),
         ([_runner(":one", ["../a"])], "malformed"),
+        ([{**_runner(":one", ["a", "b"]), "testSources": "one/src/test/java/\0"}], "malformed"),
     ],
 )
 def test_a_bad_runner_registry_is_refused(tmp_path: Path, runners, message: str) -> None:
@@ -819,6 +941,51 @@ BROKEN_BUILDS = {
         _write("one/build.gradle.kts", '// id("events.scenarios")\nplugins { `java-library` }\n'),
         'does not apply id("events.scenarios")',
     ),
+    # #305: Kotlin block comments nest, so the include and the plugin below are commented out
+    "include in a nested Kotlin comment": (
+        _write("settings.gradle.kts", '/* outer /* inner */ include(":one") */\n'),
+        "is not included",
+    ),
+    "plugin in a nested Kotlin comment": (
+        _write("one/build.gradle.kts", 'plugins {\n    /* /* */ id("events.scenarios") */\n}\n'),
+        'does not apply id("events.scenarios")',
+    ),
+    "plugin declared but not applied": (
+        _write("one/build.gradle.kts", 'plugins {\n    id("events.scenarios") apply false\n}\n'),
+        'does not apply id("events.scenarios")',
+    ),
+    "plugin declared with .apply(false)": (
+        _write("one/build.gradle.kts", 'plugins {\n    id("events.scenarios").apply(false)\n}\n'),
+        'does not apply id("events.scenarios")',
+    ),
+    "plugin declared with a version, apply false": (
+        _write(
+            "one/build.gradle.kts",
+            'plugins {\n    id("events.scenarios") version "1" apply false\n}\n',
+        ),
+        'does not apply id("events.scenarios")',
+    ),
+    "projectDir set in an apply block": (
+        _write(
+            "settings.gradle.kts",
+            'include(":one")\nproject(":one").apply {\n    projectDir = file("one")\n}\n',
+        ),
+        "uses projectDir in a form this check cannot read",
+    ),
+    "projectDir set through findProject": (
+        _write(
+            "settings.gradle.kts",
+            'include(":one")\nfindProject(":one")!!.projectDir = file("one")\n',
+        ),
+        "uses projectDir in a form this check cannot read",
+    ),
+    "projectDir set for a project the check cannot tell": (
+        _write(
+            "settings.gradle.kts",
+            'include(":one")\nrootProject.children.forEach { it.projectDir = file(it.name) }\n',
+        ),
+        "uses projectDir in a form this check cannot read",
+    ),
 }
 
 
@@ -836,6 +1003,56 @@ def test_test_sources_outside_the_project_are_refused(tmp_path: Path) -> None:
     problems = _check_runners(tmp_path, [runner])
     assert _codes(problems) == ["BAD_RUNNER"]
     assert "is not under its directory" in problems[0].message
+
+
+def test_test_sources_of_a_nested_project_are_refused(tmp_path: Path) -> None:
+    """#305: ``one/c`` is the nested project ``:one:c``'s folder, not ``:one``'s, although it
+    lies under ``one/``: ``:one``'s test classpath never holds ``:one:c``'s classes."""
+    runner = _runner(":one", ["a", "b"]) | {"testSources": "one/c/src/test/java"}
+    settings = _write("settings.gradle.kts", 'include(":one")\ninclude(":one:c")\n')
+    problems = _check_runners(tmp_path, [runner], settings)
+    assert _codes(problems) == ["BAD_RUNNER"]
+    assert "belongs to the nested project :one:c" in problems[0].message
+
+
+def test_test_sources_other_than_the_projects_src_test_java_are_refused(tmp_path: Path) -> None:
+    """#305: the scenarios task runs the project's test source set, so testSources is
+    ``<projectDir>/src/test/java``; the project folder itself is refused."""
+    runner = _runner(":one", ["a", "b"]) | {"testSources": "one"}
+    problems = _check_runners(tmp_path, [runner])
+    assert _codes(problems) == ["BAD_RUNNER"]
+    assert "is not its test source folder" in problems[0].message
+
+
+def test_a_second_entry_for_one_project_is_refused(tmp_path: Path) -> None:
+    """#305: the events.scenarios plugin reads one entry per project (singleOrNull)."""
+    problems = _check_runners(tmp_path, [_runner(":one", ["a"]), _runner(":one", ["b"])])
+    bad = [p for p in problems if p.code == "BAD_RUNNER"]
+    assert len(bad) == 1 and ":one has a second runner entry" in bad[0].message
+
+
+def test_an_unreadable_project_dir_of_a_project_no_runner_names_is_not_reported(
+    tmp_path: Path,
+) -> None:
+    """#305: the registry fails only on the projects it names."""
+    settings = _write(
+        "settings.gradle.kts",
+        'include(":one")\ninclude(":other")\nproject(":other").projectDir = rootDir\n'
+        'project(":other").apply {\n    projectDir = file("x")\n}\n',
+    )
+    assert _check_runners(tmp_path, [_runner(":one", ["a", "b"])], settings) == []
+
+
+def test_a_groovy_include_continued_onto_the_next_line_is_read(tmp_path: Path) -> None:
+    """#305: a trailing comma continues a Groovy ``include``; Groovy comments do not nest."""
+    settings = tmp_path / "settings.gradle"
+    settings.write_text(
+        "include ':one',\n        ':two'\n/* a /* b */ include ':three'\nproject(':two').projectDir"
+        " = file('lib/two')\n"
+    )
+    projects, reasons = contract.gradle_projects(settings)
+    assert reasons == []
+    assert projects == {":one": Path("one"), ":two": Path("lib/two"), ":three": Path("three")}
 
 
 @pytest.mark.parametrize(
@@ -866,24 +1083,28 @@ def test_the_real_registry_matches_the_real_build() -> None:
     }
 
 
-def test_a_runners_count_expands_outline_rows_and_follows_examples_tags(tmp_path: Path) -> None:
+def test_a_runners_count_expands_outline_rows_and_ignores_examples_tags(tmp_path: Path) -> None:
     """The Gradle scenarios task asserts Cucumber ran exactly ``--jvm-count`` scenarios (#286).
-    Cucumber runs one pickle per outline row, and a row whose Examples block is not tagged for
-    the JVM is not selected: the count must agree on both."""
+    Cucumber runs one pickle per outline row. An Examples tag is refused (#302) and selects
+    nothing here: a row is selected by its outline's tags alone."""
     features, registry = _runner_tree(tmp_path, [_runner(":one", ["a"])], areas=("a",))
     (features / "a" / "rows").mkdir()
     (features / "a" / "rows" / "rows.feature").write_text(
         "Feature: Rows\n\n"
-        "  @promise:PR-EVENTS-AREA-009\n"
+        "  @jvm @promise:PR-EVENTS-AREA-009\n"
         "  Scenario Outline: Row <n>\n"
         "    Given a thing\n    When it happens\n    Then it holds\n\n"
-        "    @jvm\n    Examples:\n      | n |\n      | 1 |\n      | 2 |\n\n"
-        "    Examples:\n      | n |\n      | 3 |\n"
+        "    Examples:\n      | n |\n      | 1 |\n      | 2 |\n\n"
+        "    @wip\n    Examples:\n      | n |\n      | 3 |\n\n"
+        "  @promise:PR-EVENTS-AREA-010\n"
+        "  Scenario Outline: Python row <n>\n"
+        "    Given a thing\n    When it happens\n    Then it holds\n\n"
+        "    @jvm\n    Examples:\n      | n |\n      | 4 |\n"
     )
     (runner,), problems = contract.load_jvm_runners(registry, repo_root=tmp_path)
     assert problems == []
-    # the fixture area's own @jvm scenario, plus the two @jvm rows; the untagged row runs in Python only
-    assert contract.jvm_scenario_count(features, runner) == 3
+    # the fixture area's own @jvm scenario, plus the three rows of the @jvm outline
+    assert contract.jvm_scenario_count(features, runner) == 4
 
 
 def test_the_cli_prints_each_runners_count(capsys: pytest.CaptureFixture[str]) -> None:
@@ -894,6 +1115,39 @@ def test_the_cli_prints_each_runners_count(capsys: pytest.CaptureFixture[str]) -
         assert int(capsys.readouterr().out.strip()) > 0
     assert contract.main(["--jvm-count", ":no-such-runner"]) == 1
     assert "no runner ':no-such-runner'" in capsys.readouterr().err
+
+
+def test_two_scenarios_one_runner_would_report_under_one_name_are_refused(tmp_path: Path) -> None:
+    """#304: the Gradle task compares the set of (Feature name, testcase name) pairs that ran, so
+    two selected scenarios with one pair are refused, here two areas with one Feature name."""
+    features, registry = _runner_tree(tmp_path, [_runner(":one", ["a", "b"])])
+    feature = features / "b" / "behaviour" / "behaviour.feature"
+    feature.write_text(feature.read_text().replace("Feature: Area b", "Feature: Area a"))
+    loaded, problems = contract.load_jvm_runners(registry, repo_root=tmp_path)
+    problems += contract.check_tree(features, {"python": FIXTURE_STEPS}, jvm_runners=loaded)
+    assert _codes(problems) == ["DUPLICATE_JVM_PICKLE"]
+    assert Path(problems[0].file) == feature
+    out = tmp_path / "pickles.json"
+    argv = ["--features", str(features), "--jvm-runners", str(registry)]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(contract, "load_jvm_runners", lambda path: (loaded, []))
+        assert contract.main([*argv, "--jvm-pickles", ":one", "--output", str(out)]) == 1
+    assert not out.exists()
+
+
+def test_the_cli_writes_each_runners_expected_set(tmp_path: Path) -> None:
+    """What each Gradle scenarioPickles task writes (#304): the selected scenarios, one per
+    outline row, unique by (classname, name), as many as --jvm-count prints."""
+    for project in (":java-binding", ":event-log", ":command-cli"):
+        out = tmp_path / f"{project.strip(':')}.json"
+        assert contract.main(["--jvm-pickles", project, "--output", str(out)]) == 0
+        document = json.loads(out.read_text(encoding="utf-8"))
+        pairs = [(p["classname"], p["name"]) for p in document["pickles"]]
+        assert document["project"] == project and pairs and len(set(pairs)) == len(pairs)
+        assert all(p["uri"].endswith(".feature") and p["line"] > 0 for p in document["pickles"])
+        runner = next(r for r in _real_runners() if r.project == project)
+        assert len(pairs) == contract.jvm_scenario_count(contract.DEFAULT_FEATURES, runner)
+    assert contract.main(["--jvm-pickles", ":no-such-runner"]) == 1
 
 
 def test_an_unreadable_runner_registry_is_refused(tmp_path: Path) -> None:
