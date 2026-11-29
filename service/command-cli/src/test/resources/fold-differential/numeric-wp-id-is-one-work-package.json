@@ -1,6 +1,11 @@
 {
   "expected": {
-    "1": "claimed"
+    "1": {
+      "agent": "bob",
+      "lane": "claimed",
+      "shell_pid": null,
+      "shell_pid_created_at": null
+    }
   },
   "id": "numeric-wp-id-is-one-work-package",
   "log": [

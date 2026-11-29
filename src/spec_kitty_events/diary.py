@@ -864,7 +864,7 @@ class InnerStateChanged:
     never traverse the FSM: it bypasses transition validation and never
     increments ``force_count``. The reducer folds its typed
     :class:`WPInnerStateDelta` into the per-WP runtime slots in a dedicated
-    post-transition pass (a ``release_runtime_claim`` alone is ordered against
+    post-transition pass (its claim-triple writes alone are ordered against
     the claims, see :func:`reduce_parsed` step 4).
     """
 
@@ -1438,17 +1438,18 @@ def _apply_annotation_delta(
     whatever the release just cleared whenever the delta also carries a
     present, non-empty value for that slot.
 
-    **A release never erases a LATER claim** (spec-kitty/spec-kitty#7794).
-    Annotations fold after every transition, so a release stamped BEFORE a
-    re-claim (``planned -> claimed``) would otherwise clear the slots that
-    re-claim's sidecar wrote. ``later_claim`` carries, per claim-triple slot,
-    the value a real (non-seed) transition ordered after this annotation wrote
-    (see :func:`_later_claim_writes`); the release restores those slots to that
-    value instead of clearing them, and clears only the rest. When any slot is
-    restored, the later claim owns the whole triple: the delta's own replants of
-    the claim triple are skipped too, so the triple never pairs this delta's
-    agent or pid with the later claim's (the mixed-claimant hazard). The
-    delta's other slots fold as usual.
+    **No claim-triple write overrides a LATER claim** (spec-kitty/spec-kitty#7794,
+    #297). Annotations fold after every transition, so a release or a replant
+    stamped BEFORE a re-claim (``planned -> claimed``) would otherwise clear or
+    overwrite the slots that re-claim's sidecar wrote. ``later_claim`` carries,
+    per claim-triple slot, the value a real (non-seed) transition ordered after
+    this annotation wrote (see :func:`_later_claim_writes`). A release restores
+    those slots to that value instead of clearing them, and clears only the
+    rest. When ``later_claim`` is non-empty, the later claim owns the whole
+    triple: the delta's own replants of the claim triple are skipped, released
+    or not, so the triple never pairs this delta's agent, pid or pid baseline
+    with the later claim's (the mixed-claimant hazard). The delta's other slots
+    fold as usual.
 
     Per-field merge rules (only present delta fields are applied; absent
     fields leave the slot untouched):
@@ -1495,7 +1496,7 @@ def _apply_annotation_delta(
         kept = later_claim or {}
         for name in _CLAIM_RELEASE_SLOTS:
             state[name] = kept.get(name)
-    overtaken = bool(delta.release_runtime_claim and later_claim)
+    overtaken = bool(later_claim)
     for name in _REPLACE_SLOTS:
         if overtaken and name in _CLAIM_RELEASE_SLOTS:
             continue
@@ -1838,8 +1839,9 @@ def _note_claim_writers(
 
     A reconstruction seed's write is a best-effort restatement, not a claim, so
     it records no writer, and once it rewrites any claim slot no real claim owns
-    the triple any more: the WP's whole record is dropped, so a release keeps
-    either a real claim's whole triple or nothing (never half of one).
+    the triple any more: the WP's whole record is dropped, so an earlier
+    annotation yields to either a real claim's whole triple or nothing (never
+    half of one).
     """
     marks = writers.setdefault(event.wp_id, {})
     if _is_reconstruction_seed(event):
@@ -1864,8 +1866,9 @@ def _fold_transitions(
     rollback (arm i) contributes nothing.
 
     Also returns, per WP, the transition that wrote each claim-triple slot in
-    force, so the annotation pass can keep a release from erasing a later claim
-    (:func:`_later_claim_writes`, spec-kitty/spec-kitty#7794).
+    force, so the annotation pass can keep an earlier annotation's claim-triple
+    writes from overriding a later claim (:func:`_later_claim_writes`,
+    spec-kitty/spec-kitty#7794, #297).
     """
     wp_states: dict[str, dict[str, Any]] = {}
     provenance: dict[str, _SlotProvenance] = {}
@@ -1888,19 +1891,16 @@ def _fold_transitions(
     return wp_states, writers
 
 
-def _later_claim_writes(
-    writers: _ClaimWriters, annotation: InnerStateChanged
-) -> dict[str, Any] | None:
-    """The claim slots a transition ordered after *annotation* wrote, for a release to keep.
+def _later_claim_writes(writers: _ClaimWriters, annotation: InnerStateChanged) -> dict[str, Any]:
+    """The claim slots a transition ordered after *annotation* wrote; its claim-triple writes yield to them.
 
-    ``None`` unless *annotation* releases the claim. Transition and annotation
+    Empty when no real transition after *annotation* wrote a claim slot, so the
+    annotation's claim-triple writes fold latest-wins. Transition and annotation
     are compared by their stored ``(at, event_id)``, the key both folds sort by;
     a transition's lifted sort ``at`` (:func:`_order_transitions`) is not used,
     because the lift corrects a skewed approval's clock, not the clock the
     claim and the annotation share.
     """
-    if not annotation.delta.release_runtime_claim:
-        return None
     marks = writers.get(annotation.wp_id, {})
     return {
         slot: value
@@ -2260,15 +2260,15 @@ def reduce_parsed(
        has written (see the module docstring)
     4. Fold **all annotations** in a dedicated post-transition pass, applying
        the per-field ``WPInnerStateDelta`` merge. A same-``at`` transition can
-       never clobber an annotation slot, except the claim triple of a release
-       below; annotations never bump ``force_count``. This pass is a single
+       never clobber an annotation slot, except the claim triple below;
+       annotations never bump ``force_count``. This pass is a single
        O(annotations) walk keyed by ``wp_id`` -- it does NOT re-scan the
-       transition list. One exception to "after every transition": a
-       ``release_runtime_claim`` never erases a claim slot that a real
+       transition list. One exception to "after every transition": no
+       annotation's claim-triple write overrides a claim slot that a real
        transition ordered after it by ``(at, event_id)`` wrote -- a release
        stamped before a re-claim keeps the re-claim's slots, and that re-claim
-       then owns the whole triple over the release delta's own replants
-       (spec-kitty/spec-kitty#7794)
+       owns the whole triple over the earlier annotation's own replants,
+       release or not (spec-kitty/spec-kitty#7794, #297)
     5. Build summary counts for the active/display lanes (lanes in
        ``NON_DISPLAY_LANES`` -- currently ``GENESIS`` and ``UNINITIALIZED`` --
        are excluded; neither ever appears as the current lane of a
@@ -2313,9 +2313,9 @@ def reduce_parsed(
     # transition, never interleaved by timestamp). A single O(annotations) walk
     # keyed by wp_id; it does NOT re-scan the transition list. An annotation for
     # a wp_id with no prior transition materialises a runtime-only WP entry.
-    # The one ordered exception: a ``release_runtime_claim`` keeps each claim
-    # slot a transition after it by ``(at, event_id)`` wrote, read from the
-    # writers the transition fold recorded (spec-kitty/spec-kitty#7794).
+    # The one ordered exception: an annotation's claim-triple writes yield to
+    # each claim slot a transition after it by ``(at, event_id)`` wrote, read
+    # from the writers the transition fold recorded (spec-kitty#7794, #297).
     #
     # Sort by ``(at, event_id)`` -- the SAME key as the transition pass (Step 2) --
     # so two annotations touching the same field resolve by timestamp, not by

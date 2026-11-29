@@ -10,8 +10,9 @@ import org.speckitty.commandcli.domain.authority.WriteFold.AnnotationRow;
 import org.speckitty.missionstatus.domain.model.CodePoints;
 
 /**
- * Annotation post-pass: sorted independently and folded after every transition, except that a {@code release_runtime_claim} never
- * erases a claim slot a transition ordered after it wrote (spec-kitty/spec-kitty#7794).
+ * Annotation post-pass: sorted independently and folded after every transition, except that no claim-triple write (a
+ * {@code release_runtime_claim} or an agent/pid replant) overrides a claim slot a transition ordered after it wrote
+ * (spec-kitty/spec-kitty#7794, #297).
  */
 final class AnnotationFold {
   private static final List<String> REPLACE_SLOTS = List.of("shell_pid", "shell_pid_created_at", "agent", "assignee",
@@ -62,8 +63,8 @@ final class AnnotationFold {
     if (release) {
       for (String slot : TransitionFold.CLAIM_RELEASE_SLOTS) state.put(slot, laterClaim.get(slot));
     }
-    // A later claim that overtook the release owns the whole triple over the delta's own replants (core's ``overtaken``).
-    boolean overtaken = release && !laterClaim.isEmpty();
+    // A later claim owns the whole triple over this delta's own replants, release or not (core's ``overtaken``, #297).
+    boolean overtaken = !laterClaim.isEmpty();
     for (String slot : REPLACE_SLOTS) {
       if (overtaken && TransitionFold.CLAIM_RELEASE_SLOTS.contains(slot)) continue;
       Object value = delta.get(slot);

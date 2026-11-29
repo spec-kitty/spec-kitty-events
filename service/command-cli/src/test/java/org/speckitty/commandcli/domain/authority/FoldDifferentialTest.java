@@ -21,16 +21,17 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The write fold against the lanes core's reducer reaches for hand-written logs ({@code fold-differential/}, generated from the package
- * reducer by {@code scripts/conformance/generate_fold_differential.py}). Rows are decoded by the log codec, so ids and numbers keep
- * their decoded types.
+ * The write fold against the lanes and claim triples core's reducer reaches for hand-written logs ({@code fold-differential/}, generated
+ * from the package reducer by {@code scripts/conformance/generate_fold_differential.py}). Rows are decoded by the log codec, so ids and
+ * numbers keep their decoded types; a claim slot is compared as JSON text, so a decoded {@code BigInteger} pid matches its wire number.
  */
 class FoldDifferentialTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String DIRECTORY = "/fold-differential";
+  private static final List<String> CLAIM_SLOTS = List.of("agent", "shell_pid", "shell_pid_created_at");
 
   @TestFactory
-  Stream<DynamicTest> everyCaseFoldsToTheLanesCoreReaches() throws Exception {
+  Stream<DynamicTest> everyCaseFoldsToTheLanesAndClaimSlotsCoreReaches() throws Exception {
     List<Path> files = caseFiles();
     assertTrue(files.size() >= 9, "the differential directory must hold its cases, found " + files.size());
     return files.stream().map(file -> DynamicTest.dynamicTest(file.getFileName().toString(), () -> check(file)));
@@ -49,7 +50,13 @@ class FoldDifferentialTest {
     FoldView folded = WriteFold.fold(lines);
     assertThat(folded.all().keySet()).as(document.get("id").asString()).containsExactlyInAnyOrderElementsOf(expected.propertyNames());
     for (String wp : expected.propertyNames()) {
-      assertThat(folded.of(wp).lane()).as(document.get("id").asString() + " " + wp).isEqualTo(Lane.fromWire(expected.get(wp).asString()));
+      String label = document.get("id").asString() + " " + wp;
+      JsonNode want = expected.get(wp);
+      WpWriteState state = folded.of(wp);
+      assertThat(state.lane()).as(label).isEqualTo(Lane.fromWire(want.get("lane").asString()));
+      for (String slot : CLAIM_SLOTS) {
+        assertThat(JSON.writeValueAsString(state.slot(slot))).as(label + " " + slot).isEqualTo(JSON.writeValueAsString(want.get(slot)));
+      }
     }
   }
 

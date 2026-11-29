@@ -1,4 +1,4 @@
-"""The fold-differential files must equal what the package reducer derives (#237)."""
+"""The fold-differential files must equal what the package reducer derives (#237, #297)."""
 
 from __future__ import annotations
 
@@ -32,6 +32,6 @@ def test_there_are_cases() -> None:
 
 
 @pytest.mark.parametrize("name", sorted(_GENERATOR.build()))
-def test_case_lane_is_the_reducers(name: str) -> None:
+def test_case_lane_and_claim_slots_are_the_reducers(name: str) -> None:
     document = json.loads((_GENERATOR.OUTPUT_DIR / name).read_text(encoding="utf-8"))
     assert document["expected"] == _GENERATOR._expected(document["log"])

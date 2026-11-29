@@ -1,0 +1,86 @@
+{
+  "expected": {
+    "WP01": {
+      "agent": "codex",
+      "lane": "claimed",
+      "shell_pid": 222,
+      "shell_pid_created_at": null
+    }
+  },
+  "id": "claim-replant-before-later-claim",
+  "log": [
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": "01J00000000000000000000001",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": {
+        "agent": "claude",
+        "shell_pid": 111
+      },
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:02+00:00",
+      "event_id": "01J00000000000000000000002",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "claimed",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "in_progress",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:03+00:00",
+      "event_id": "01J00000000000000000000003",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "in_progress",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "planned",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:04+00:00",
+      "delta": {
+        "agent": "stale"
+      },
+      "event_id": "01J00000000000000000000004",
+      "kind": "annotation",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-b",
+      "at": "2026-01-01T00:00:05+00:00",
+      "event_id": "01J00000000000000000000005",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": {
+        "agent": "codex",
+        "shell_pid": 222
+      },
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": "WP01"
+    }
+  ],
+  "notes": "#297: an {agent: stale} replant at t4 before a re-claim (codex, 222) at t5. The later claim owns the whole triple, so the earlier replant never pairs a stale agent with the claim's pid (codex, 222)."
+}

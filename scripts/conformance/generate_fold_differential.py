@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Generate the write-fold differential cases from the package reducer.
 
-``spec_kitty_events.diary.reduce`` is the reducer core's ``status/reducer.py`` imports, so the lane
-it derives for a hand-written log is core's lane. Each case is written to
+``spec_kitty_events.diary.reduce`` is the reducer core's ``status/reducer.py`` imports, so the state
+it derives for a hand-written log is core's state. Each case is written to
 ``service/command-cli/src/test/resources/fold-differential/<id>.json`` as
-``{"id", "notes", "log", "expected"}``; ``expected`` maps each work package to its reduced lane, or
-is ``{"unreducible": "<exception type>"}`` where the reducer refuses the log. The Java write fold
-(``FoldDifferentialTest``) must reach the same lane or refuse the same logs.
+``{"id", "notes", "log", "expected"}``; ``expected`` maps each work package to its reduced lane and
+claim triple (``agent``, ``shell_pid``, ``shell_pid_created_at``; ``null`` when unset, #297), or is
+``{"unreducible": "<exception type>"}`` where the reducer refuses the log. The Java write fold
+(``FoldDifferentialTest``) must reach the same lane and claim slots or refuse the same logs.
 
 Usage:
     python scripts/conformance/generate_fold_differential.py          # rewrite the files
@@ -21,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
-from spec_kitty_events.diary import ANNOTATION_KIND, DiaryError, reduce
+from spec_kitty_events.diary import DiaryError, reduce
 
 OUTPUT_DIR = (
     Path(__file__).resolve().parents[2] / "service/command-cli/src/test/resources/fold-differential"
@@ -33,6 +34,9 @@ Case = Dict[str, Any]
 ULID_A = "01J00000000000000000000001"
 ULID_B = "01J00000000000000000000002"
 ULID_C = "01J00000000000000000000003"
+
+#: The claim-triple slots each expected work package carries besides its lane (#297).
+CLAIM_SLOTS = ("agent", "shell_pid", "shell_pid_created_at")
 
 
 def transition(
@@ -62,16 +66,163 @@ def transition(
     return row
 
 
-def annotation(event_id: str, wp_id: Any, at: Any, **delta: Any) -> Row:
-    """One annotation row carrying ``delta``."""
+def annotation(event_id: str, wp_id: Any, at: Any, delta: Dict[str, Any]) -> Row:
+    """One annotation row (``kind: annotation``) carrying a ``WPInnerStateDelta``."""
     return {
+        "kind": "annotation",
         "event_id": event_id,
-        "kind": ANNOTATION_KIND,
         "wp_id": wp_id,
         "at": at,
         "actor": "implementer-a",
         "delta": delta,
     }
+
+
+def _at(second: int) -> str:
+    return f"2026-01-01T00:00:{second:02d}+00:00"
+
+
+def _id(n: int) -> str:
+    return f"01J000000000000000000000{n:02d}"
+
+
+def _reclaim(
+    wp_id: str, middle: Row, claim: Optional[Dict[str, Any]] = None, base: int = 0
+) -> List[Row]:
+    """claim(claude, 111) t1 -> in_progress t2 -> planned t3 -> claim(codex, 222) t5, plus *middle*.
+
+    Transition ids are ``_id(base + n)``; the reducer orders *middle* by its own ``(at, event_id)``.
+    """
+    return [
+        transition(
+            _id(base + 1),
+            wp_id,
+            "planned",
+            "claimed",
+            _at(1),
+            policy_metadata={"agent": "claude", "shell_pid": 111},
+        ),
+        transition(_id(base + 2), wp_id, "claimed", "in_progress", _at(2)),
+        transition(_id(base + 3), wp_id, "in_progress", "planned", _at(3)),
+        middle,
+        transition(
+            _id(base + 5),
+            wp_id,
+            "planned",
+            "claimed",
+            _at(5),
+            actor="implementer-b",
+            policy_metadata=claim or {"agent": "codex", "shell_pid": 222},
+        ),
+    ]
+
+
+def _claim_cases() -> List[Case]:
+    """Claim-triple annotation writes ordered against the claims by ``(at, event_id)`` (#7794, #297)."""
+    return [
+        {
+            "id": "claim-replant-before-later-claim",
+            "notes": (
+                "#297: an {agent: stale} replant at t4 before a re-claim (codex, 222) at t5. The later "
+                "claim owns the whole triple, so the earlier replant never pairs a stale agent with the "
+                "claim's pid (codex, 222)."
+            ),
+            "log": _reclaim("WP01", annotation(_id(4), "WP01", _at(4), {"agent": "stale"})),
+        },
+        {
+            "id": "claim-pid-replant-before-later-claim",
+            "notes": (
+                "#297: a shell_pid/shell_pid_created_at replant before a re-claim that writes no "
+                "baseline. The whole replant yields, so its baseline never sits beside the later pid "
+                "(codex, 222, null); the delta's assignee still folds (not compared here)."
+            ),
+            "log": _reclaim(
+                "WP01",
+                annotation(
+                    _id(4),
+                    "WP01",
+                    _at(4),
+                    {"shell_pid": 999, "shell_pid_created_at": "1.5", "assignee": "pat"},
+                ),
+            ),
+        },
+        {
+            "id": "claim-replant-after-later-claim",
+            "notes": "Control: the replant at t6, after the re-claim, folds latest-wins (stale, 222).",
+            "log": _reclaim("WP01", annotation(_id(6), "WP01", _at(6), {"agent": "stale"})),
+        },
+        {
+            "id": "claim-replant-equal-at-ordered-by-event-id",
+            "notes": (
+                "Replant and re-claim share an at; the event_id decides. WP01's replant id sorts "
+                "before the claim's (codex), WP02's after it (stale)."
+            ),
+            "log": [
+                *_reclaim("WP01", annotation(_id(4), "WP01", _at(5), {"agent": "stale"})),
+                *_reclaim("WP02", annotation(_id(99), "WP02", _at(5), {"agent": "stale"}), base=10),
+            ],
+        },
+        {
+            "id": "claim-replant-no-later-claim",
+            "notes": (
+                "Control: a replant with no claim after it folds over the earlier claim latest-wins "
+                "(planned, stale, 111)."
+            ),
+            "log": _reclaim("WP01", annotation(_id(4), "WP01", _at(4), {"agent": "stale"}))[:4],
+        },
+        {
+            "id": "claim-release-before-later-claim",
+            "notes": (
+                "spec-kitty#7794: a release_runtime_claim at t4 before a re-claim that writes only an "
+                "agent keeps that agent and still clears the earlier claim's pid (codex, null)."
+            ),
+            "log": _reclaim(
+                "WP01",
+                annotation(_id(4), "WP01", _at(4), {"release_runtime_claim": True}),
+                claim={"agent": "codex"},
+            ),
+        },
+        {
+            "id": "claim-release-with-replant-before-later-claim",
+            "notes": (
+                "spec-kitty#7794: a release carrying its own agent/pid replant before a re-claim. The "
+                "later claim owns the triple over the delta's replants (codex, 222, 9.5)."
+            ),
+            "log": _reclaim(
+                "WP01",
+                annotation(
+                    _id(4),
+                    "WP01",
+                    _at(4),
+                    {"release_runtime_claim": True, "agent": "gemini", "shell_pid": 333},
+                ),
+                claim={"agent": "codex", "shell_pid": 222, "shell_pid_created_at": "9.5"},
+            ),
+        },
+        {
+            "id": "claim-release-after-claim",
+            "notes": "Control: a release ordered after the claim clears the whole triple (claimed, null x3).",
+            "log": [
+                transition(
+                    _id(1),
+                    "WP01",
+                    "planned",
+                    "claimed",
+                    _at(1),
+                    policy_metadata={
+                        "agent": "claude",
+                        "shell_pid": 111,
+                        "shell_pid_created_at": "1.5",
+                    },
+                ),
+                annotation(_id(2), "WP01", _at(2), {"release_runtime_claim": True}),
+            ],
+        },
+    ]
+
+
+def _cases() -> List[Case]:
+    return [*_lane_cases(), *_claim_cases(), *_scalar_cases()]
 
 
 #: The reader refusals a case may record as ``unreducible`` besides an unorderable sort (#298
@@ -81,7 +232,6 @@ _RECORDED_REFUSALS = ("must not be a JSON float",)
 
 def _scalar_cases() -> List[Case]:
     """#298: hand-written scalar edge cases (operator ruling 2026-11-29)."""
-    claim = "2026-01-01T00:00:01+00:00"
     return [
         {
             "id": "numeric-wp-id-is-one-work-package",
@@ -92,44 +242,29 @@ def _scalar_cases() -> List[Case]:
                 "transition by the integer and the annotation by its text, two WPs; Java merged them."
             ),
             "log": [
-                transition(ULID_A, 1, "planned", "claimed", claim),
-                annotation(ULID_B, 1, "2026-01-01T00:00:02+00:00", agent="bob"),
+                transition(ULID_A, 1, "planned", "claimed", _at(1)),
+                annotation(ULID_B, 1, _at(2), {"agent": "bob"}),
             ],
         },
         {
             "id": "truthy-release-runtime-claim-releases",
             "notes": (
                 "#298 case 1. release_runtime_claim releases on Python truthiness: 1 (WP01) and "
-                "'yes' (WP02) release the annotation-planted claim, 0 (WP03) does not. Before the fix "
-                "Java released only on JSON true."
+                "'yes' (WP02) clear the annotation-planted agent and shell_pid, 0 (WP03) keeps them. "
+                "Before the fix Java released only on JSON true."
             ),
             "log": [
                 *(
-                    transition(ULID_A[:-1] + str(n), wp, "planned", "claimed", claim)
-                    for n, wp in ((4, "WP01"), (5, "WP02"), (6, "WP03"))
+                    transition(_id(40 + n), wp, "planned", "claimed", _at(1))
+                    for n, wp in enumerate(("WP01", "WP02", "WP03"))
                 ),
                 *(
-                    annotation(
-                        ULID_A[:-2] + f"1{n}",
-                        wp,
-                        "2026-01-01T00:00:02+00:00",
-                        agent="bob",
-                        shell_pid=7,
-                    )
-                    for n, wp in ((1, "WP01"), (2, "WP02"), (3, "WP03"))
+                    annotation(_id(50 + n), wp, _at(2), {"agent": "bob", "shell_pid": 7})
+                    for n, wp in enumerate(("WP01", "WP02", "WP03"))
                 ),
-                annotation(
-                    ULID_A[:-2] + "21", "WP01", "2026-01-01T00:00:03+00:00", release_runtime_claim=1
-                ),
-                annotation(
-                    ULID_A[:-2] + "22",
-                    "WP02",
-                    "2026-01-01T00:00:03+00:00",
-                    release_runtime_claim="yes",
-                ),
-                annotation(
-                    ULID_A[:-2] + "23", "WP03", "2026-01-01T00:00:03+00:00", release_runtime_claim=0
-                ),
+                annotation(_id(60), "WP01", _at(3), {"release_runtime_claim": 1}),
+                annotation(_id(61), "WP02", _at(3), {"release_runtime_claim": "yes"}),
+                annotation(_id(62), "WP03", _at(3), {"release_runtime_claim": 0}),
             ],
         },
         {
@@ -138,12 +273,12 @@ def _scalar_cases() -> List[Case]:
                 "#298 case 3. A transition event_id 1e16 (a JSON float): Python spells it 1e+16, the "
                 "pre-fix Java 1.0E16. By ruling neither fold spells a float; both refuse the log."
             ),
-            "log": [transition(1e16, "WP01", "planned", "claimed", claim)],
+            "log": [transition(1e16, "WP01", "planned", "claimed", _at(1))],
         },
         {
             "id": "float-wp-id-unreducible",
             "notes": "#298 case 3. A transition wp_id 1e-05 (a JSON float) is refused by both folds.",
-            "log": [transition(ULID_A, 1e-05, "planned", "claimed", claim)],
+            "log": [transition(ULID_A, 1e-05, "planned", "claimed", _at(1))],
         },
         {
             "id": "float-annotation-at-unreducible",
@@ -152,14 +287,14 @@ def _scalar_cases() -> List[Case]:
                 "pre-fix Java 1.0E7) is refused by both folds."
             ),
             "log": [
-                transition(ULID_A, "WP01", "planned", "claimed", claim),
-                annotation(ULID_B, "WP01", 1e7, note="n"),
+                transition(ULID_A, "WP01", "planned", "claimed", _at(1)),
+                annotation(ULID_B, "WP01", 1e7, {"note": "n"}),
             ],
         },
     ]
 
 
-def _cases() -> List[Case]:
+def _lane_cases() -> List[Case]:
     stale_forward = [
         transition(None, "WP01", "planned", "claimed", "2026-01-01T00:00:01+00:00"),
         transition(ULID_A, "WP01", "for_review", "in_review", "2026-01-01T00:00:02+00:00"),
@@ -274,7 +409,6 @@ def _cases() -> List[Case]:
                 transition(ULID_A, "WP02", "planned", "claimed", "2026-01-01T00:00:01+00:00"),
             ],
         },
-        *_scalar_cases(),
     ]
 
 
@@ -287,7 +421,10 @@ def _expected(log: Sequence[Row]) -> Dict[str, Any]:
         if not any(reason in str(error) for reason in _RECORDED_REFUSALS):
             raise
         return {"unreducible": type(error).__name__}
-    return {wp: data["lane"] for wp, data in sorted(state.work_packages.items())}
+    return {
+        wp: {"lane": data["lane"], **{slot: data.get(slot) for slot in CLAIM_SLOTS}}
+        for wp, data in sorted(state.work_packages.items())
+    }
 
 
 def build() -> Dict[str, str]:

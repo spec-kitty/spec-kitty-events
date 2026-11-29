@@ -1,6 +1,11 @@
 {
   "expected": {
-    "WP01": "in_review"
+    "WP01": {
+      "agent": null,
+      "lane": "in_review",
+      "shell_pid": null,
+      "shell_pid_created_at": null
+    }
   },
   "id": "idless-setter-stale-forward-applies",
   "log": [

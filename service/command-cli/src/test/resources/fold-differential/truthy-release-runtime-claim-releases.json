@@ -1,15 +1,30 @@
 {
   "expected": {
-    "WP01": "claimed",
-    "WP02": "claimed",
-    "WP03": "claimed"
+    "WP01": {
+      "agent": null,
+      "lane": "claimed",
+      "shell_pid": null,
+      "shell_pid_created_at": null
+    },
+    "WP02": {
+      "agent": null,
+      "lane": "claimed",
+      "shell_pid": null,
+      "shell_pid_created_at": null
+    },
+    "WP03": {
+      "agent": "bob",
+      "lane": "claimed",
+      "shell_pid": 7,
+      "shell_pid_created_at": null
+    }
   },
   "id": "truthy-release-runtime-claim-releases",
   "log": [
     {
       "actor": "implementer-a",
       "at": "2026-01-01T00:00:01+00:00",
-      "event_id": "01J00000000000000000000004",
+      "event_id": "01J00000000000000000000040",
       "evidence": null,
       "execution_mode": "worktree",
       "force": false,
@@ -23,7 +38,7 @@
     {
       "actor": "implementer-a",
       "at": "2026-01-01T00:00:01+00:00",
-      "event_id": "01J00000000000000000000005",
+      "event_id": "01J00000000000000000000041",
       "evidence": null,
       "execution_mode": "worktree",
       "force": false,
@@ -37,7 +52,7 @@
     {
       "actor": "implementer-a",
       "at": "2026-01-01T00:00:01+00:00",
-      "event_id": "01J00000000000000000000006",
+      "event_id": "01J00000000000000000000042",
       "evidence": null,
       "execution_mode": "worktree",
       "force": false,
@@ -55,7 +70,7 @@
         "agent": "bob",
         "shell_pid": 7
       },
-      "event_id": "01J00000000000000000000011",
+      "event_id": "01J00000000000000000000050",
       "kind": "annotation",
       "wp_id": "WP01"
     },
@@ -66,7 +81,7 @@
         "agent": "bob",
         "shell_pid": 7
       },
-      "event_id": "01J00000000000000000000012",
+      "event_id": "01J00000000000000000000051",
       "kind": "annotation",
       "wp_id": "WP02"
     },
@@ -77,7 +92,7 @@
         "agent": "bob",
         "shell_pid": 7
       },
-      "event_id": "01J00000000000000000000013",
+      "event_id": "01J00000000000000000000052",
       "kind": "annotation",
       "wp_id": "WP03"
     },
@@ -87,7 +102,7 @@
       "delta": {
         "release_runtime_claim": 1
       },
-      "event_id": "01J00000000000000000000021",
+      "event_id": "01J00000000000000000000060",
       "kind": "annotation",
       "wp_id": "WP01"
     },
@@ -97,7 +112,7 @@
       "delta": {
         "release_runtime_claim": "yes"
       },
-      "event_id": "01J00000000000000000000022",
+      "event_id": "01J00000000000000000000061",
       "kind": "annotation",
       "wp_id": "WP02"
     },
@@ -107,10 +122,10 @@
       "delta": {
         "release_runtime_claim": 0
       },
-      "event_id": "01J00000000000000000000023",
+      "event_id": "01J00000000000000000000062",
       "kind": "annotation",
       "wp_id": "WP03"
     }
   ],
-  "notes": "#298 case 1. release_runtime_claim releases on Python truthiness: 1 (WP01) and 'yes' (WP02) release the annotation-planted claim, 0 (WP03) does not. Before the fix Java released only on JSON true."
+  "notes": "#298 case 1. release_runtime_claim releases on Python truthiness: 1 (WP01) and 'yes' (WP02) clear the annotation-planted agent and shell_pid, 0 (WP03) keeps them. Before the fix Java released only on JSON true."
 }

@@ -1,6 +1,11 @@
 {
   "expected": {
-    "WP01": "in_progress"
+    "WP01": {
+      "agent": null,
+      "lane": "in_progress",
+      "shell_pid": null,
+      "shell_pid_created_at": null
+    }
   },
   "id": "identified-cascade-control",
   "log": [
