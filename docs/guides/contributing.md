@@ -147,7 +147,6 @@ folder of the release line the change ships on
 A change that ships on both lines adds one fragment to each folder.
 
 
-
 ```markdown
 ---
 section: Added

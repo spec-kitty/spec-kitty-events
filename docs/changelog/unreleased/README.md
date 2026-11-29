@@ -42,18 +42,23 @@ section: Added
 - `section` is one of `Breaking`, `Migration`, `Added`, `Changed`, `Deprecated`,
   `Removed`, `Fixed`, `Security`, `Compatibility`. One fragment, one section; a change
   with entries in two sections adds two fragments (`175-x.md`, `175-x-fix.md`).
-- The body is one or more `- ` bullets, written as they will read in `CHANGELOG.md`.
-  No headings. Link files relative to the repository root (`docs/adr/…`), never with
-  `../`: the entry is read from `CHANGELOG.md`.
+- The body is one or more `- ` bullets, written as they will read in the changelog.
+  No headings. Name repository files in backticks (`docs/adr/…`). A Markdown link must work
+  from where the entry is read: `CHANGELOG.md` sits at the repository root, but
+  `service/CHANGELOG.md` does not, so a service fragment links with a full
+  `https://github.com/spec-kitty/spec-kitty-events/blob/main/…` URL, never a relative path.
 - Do **not** add entries to `## [Unreleased]` in `CHANGELOG.md` or `service/CHANGELOG.md`:
   `make lint` fails a pull request that changes either one's `###` subsections by hand
   (`scripts/changelog.py guard`, compared with the branch's merge-base, so a branch that is
   merely behind `main` passes) and checks every fragment of both folders
   (`scripts/changelog.py check`). The opening paragraph of `[Unreleased]` is free text: a pull
   request that bumps the version may correct it.
-- An entry already collected under the wrong line's `[Unreleased]` may be moved, whole and
-  unchanged, into the other line's changelog; `guard` allows the removal only when the entry
-  appears there verbatim.
+- A misfiled fragment is corrected by moving the file to the other folder before it is
+  collected. An entry already collected under the wrong line's `[Unreleased]` may be moved,
+  whole and unchanged, into a released section of the other line's changelog (the one-time
+  move of #196 did this); `guard` allows the removal only when this change adds the entry
+  there verbatim, outside a code fence or comment. Moving it into the other `[Unreleased]`
+  is a hand edit there and fails.
 
 ## Releasing
 

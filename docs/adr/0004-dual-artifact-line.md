@@ -214,8 +214,11 @@ Both folders use the same fragment format (`docs/changelog/unreleased/README.md`
 - `check` validates both folders.
 - `guard` checks both changelogs' `[Unreleased]` against the merge-base, under ADR 0005's rule.
   It accepts one more change: whole `[Unreleased]` entries moved out of one changelog, each
-  present verbatim in the other line's changelog. This is a filing correction. No entry is
-  added or reworded, and a removal with nowhere to go still fails.
+  newly added verbatim to the other line's changelog (outside code fences and comments). This is
+  a filing correction. No entry is added or reworded, and a removal with nowhere to go still
+  fails, as does one excused by a copy that was already there. The other changelog's own guard
+  still refuses the entry under its `[Unreleased]`, so a collected entry moves into a released
+  section; a fragment that is not yet collected is simply moved to the other folder.
 - `release-check --version` (run by `publish-pypi.yml`) and `release-check --service-version`
   (run by hand before a `service-v*` tag) each refuse pending fragments of their own line only.
 
