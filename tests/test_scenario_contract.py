@@ -154,20 +154,6 @@ def test_wip_on_examples_is_refused_at_each_tag_line(fixture_defs) -> None:
     ] * 3
 
 
-def test_every_examples_tag_is_refused_and_reaches_no_row(fixture_defs) -> None:
-    """#302: one rule for every tag on an Examples block, vocabulary or not, at the tag's line;
-    the rows keep only the outline's tags."""
-    text = (
-        "Feature: F\n\n  @promise:PR-EVENTS-FIXTURE-001\n  Scenario Outline: Rows <value>\n"
-        '    Given the value "<value>"\n\n    @jvm @wip @not-in-the-vocabulary\n'
-        "    Examples:\n      | value |\n      | one   |\n"
-    )
-    scenarios, problems = contract.parse_feature_text(text, "f.feature")
-    assert [(p.code, p.line) for p in problems] == [("EXAMPLES_TAG", 7)] * 3
-    assert [t.name for t in scenarios[0].tags] == ["promise:PR-EVENTS-FIXTURE-001"]
-    assert (scenarios[0].pickle, scenarios[0].row_line) == ("Rows one", 10)
-
-
 # Findings about a tag point at the tag's line, not at the scenario line below it.
 TAG_LINES = {
     "bad_promise.feature": 3,
@@ -454,25 +440,33 @@ def test_an_inline_unicode_flag_is_unsupported_not_a_crash() -> None:
         contract.cucumber_expression_to_regex("(?u)^\\w$")
 
 
-def test_cucumber_expression_parameters_are_ascii_as_in_java() -> None:
-    """#306: Cucumber builds {int} and {word} from \\d and \\s, ASCII-only in Java."""
-    assert not contract.cucumber_expression_to_regex("I have {int} cukes").fullmatch(
-        "I have \u0663 cukes"
-    )
-    assert contract.cucumber_expression_to_regex("a {word}").fullmatch("a x\x1fy")
-
-
 @pytest.mark.parametrize("expression", JAVA_REGEX_ACCEPTED)
 def test_regexes_java_accepts_are_not_refused_for_java_reasons(expression: str) -> None:
     source = expression[1:-1] if expression.startswith("/") else expression
     assert contract.java_regex_refusal(source) is None
 
 
-def test_regex_mode_classes_are_ascii_as_in_java() -> None:
-    """#306: Cucumber compiles without UNICODE_CHARACTER_CLASS, so \\d and \\w are ASCII."""
-    assert not contract.cucumber_expression_to_regex("^\\d$").fullmatch("\u0663")
-    assert not contract.cucumber_expression_to_regex("^\\w+$").fullmatch("\u00e9")
-    assert contract.cucumber_expression_to_regex("^\\d \\w+$").fullmatch("3 ab_9")
+@pytest.mark.parametrize(
+    "expression,refused,accepted",
+    [
+        # Cucumber builds {int} and {word} from \d and \s
+        ("I have {int} cukes", "I have \u0663 cukes", None),
+        ("a {word}", None, "a x\x1fy"),
+        # regex mode: compiled without UNICODE_CHARACTER_CLASS, so \d and \w are ASCII
+        ("^\\d$", "\u0663", None),
+        ("^\\w+$", "\u00e9", None),
+        ("^\\d \\w+$", None, "3 ab_9"),
+    ],
+)
+def test_expression_classes_are_ascii_as_in_java(
+    expression: str, refused: str | None, accepted: str | None
+) -> None:
+    """#306: both the Cucumber-expression parameters and the regex mode match as Java does."""
+    regex = contract.cucumber_expression_to_regex(expression)
+    if refused is not None:
+        assert not regex.fullmatch(refused)
+    if accepted is not None:
+        assert regex.fullmatch(accepted)
 
 
 def test_a_java_folder_without_step_annotations_is_reported(tmp_path: Path) -> None:
@@ -711,7 +705,7 @@ Feature: Outline
       | value |
       | one   |
 
-    @defect:197
+    @defect:197 @not-in-the-vocabulary
     Examples: named
       | value |
       | two   |
@@ -730,7 +724,7 @@ Feature: Outline
     Given a thing
 """
     scenarios, problems = contract.parse_feature_text(text, "outline.feature")
-    assert [(p.code, p.line) for p in problems] == [("EXAMPLES_TAG", 13)]
+    assert [(p.code, p.line) for p in problems] == [("EXAMPLES_TAG", 13)] * 2
     assert {t.name for s in scenarios for t in s.tags} == {
         f"promise:PR-EVENTS-FIXTURE-00{n}" for n in (1, 2, 3)
     }
