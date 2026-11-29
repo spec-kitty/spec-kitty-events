@@ -9,6 +9,21 @@ the local gates exclude it natively (toolkit 0.6.0's `exclude`, in `site/astro.c
 and in `--exclude` on `npm run validate`; #181), a change here alone does not trigger the
 docs build, and no index lists it.
 
+## Which folder
+
+The repository ships two release lines, each with its own changelog
+([ADR 0004](../../adr/0004-dual-artifact-line.md), amendment of 2026-11-29; #196):
+
+| Line | Folder | Folds into |
+|---|---|---|
+| Package: PyPI `v*`, the Java binding (`src/`, schemas, fixtures, `java/`) | `docs/changelog/unreleased/` (this one) | `CHANGELOG.md` |
+| Service: `service-v*` (`service/`, `contracts/`, the service release and its protection) | [`docs/changelog/unreleased-service/`](../unreleased-service/README.md) | `service/CHANGELOG.md` |
+
+File an entry under the line whose artifact the change ships in. A repository-only change
+(CI, docs, tooling) goes under the service line when it is about the services or their
+release, and here otherwise. A change that ships in both lines adds one fragment to each
+folder, each describing its own side; the two may share a name.
+
 ## Writing one
 
 Name it `<issue>-<slug>.md`: the issue number the branch is cut for, then a
@@ -30,30 +45,40 @@ section: Added
 - The body is one or more `- ` bullets, written as they will read in `CHANGELOG.md`.
   No headings. Link files relative to the repository root (`docs/adr/…`), never with
   `../`: the entry is read from `CHANGELOG.md`.
-- Do **not** add entries to `## [Unreleased]` in `CHANGELOG.md`: `make lint` fails a pull
-  request that changes its `###` subsections by hand (`scripts/changelog.py guard`,
-  compared with the branch's merge-base, so a branch that is merely behind `main` passes)
-  and checks every fragment (`scripts/changelog.py check`). The opening paragraph of
-  `[Unreleased]` is free text: a pull request that bumps the version may correct it.
+- Do **not** add entries to `## [Unreleased]` in `CHANGELOG.md` or `service/CHANGELOG.md`:
+  `make lint` fails a pull request that changes either one's `###` subsections by hand
+  (`scripts/changelog.py guard`, compared with the branch's merge-base, so a branch that is
+  merely behind `main` passes) and checks every fragment of both folders
+  (`scripts/changelog.py check`). The opening paragraph of `[Unreleased]` is free text: a pull
+  request that bumps the version may correct it.
+- An entry already collected under the wrong line's `[Unreleased]` may be moved, whole and
+  unchanged, into the other line's changelog; `guard` allows the removal only when the entry
+  appears there verbatim.
 
 ## Releasing
 
-The release pull request folds the fragments into `CHANGELOG.md` and deletes them:
+The release pull request folds one line's fragments into that line's changelog and deletes
+them; the other line's fragments stay where they are:
 
 ```bash
-uv run python scripts/changelog.py preview                     # what [Unreleased] will say
-uv run python scripts/changelog.py collect --version 11.4.0 --date 2026-11-02   # PyPI v*
-uv run python scripts/changelog.py collect                     # service-v*: stays under [Unreleased]
+uv run python scripts/changelog.py preview                         # package [Unreleased]
+uv run python scripts/changelog.py collect --version 11.5.0 --date 2026-12-01            # PyPI v*
+uv run python scripts/changelog.py preview --line service          # service [Unreleased]
+uv run python scripts/changelog.py collect --service-version service-v0.1.0-rc.3 --date 2026-12-01
 ```
 
 `collect` appends each fragment to its `###` subsection of `[Unreleased]` (creating the
 subsection in the order above if it is missing), ordered by issue number. With `--version`
-it renames that section `## [X.Y.Z] - DATE` under a fresh, empty `[Unreleased]`; it refuses
+(or `--service-version`) it renames that section `## [X.Y.Z] - DATE` (or
+`## [service-vX.Y.Z] - DATE`) under a fresh, empty `[Unreleased]`; it refuses
 to cut an empty section unless you pass `--allow-empty`. Write or adjust the section's
-opening paragraph in the same pull request.
+opening paragraph in the same pull request; a service section names the package version it was
+built and tested against (ADR 0004, decision 2) and links its dated notes page.
 
 Tag the release pull request's **merge commit**, not a later `main`: `publish-pypi.yml` runs
 `scripts/changelog.py release-check --version X.Y.Z` before it builds, which refuses a
 pending fragment (one that merged after the release pull request belongs to the next
 release) and a version without its section. A `workflow_dispatch` run checks pyproject's
-version the same way.
+version the same way. For a service release, run
+`scripts/changelog.py release-check --service-version service-vX.Y.Z` on the commit before you
+tag it.

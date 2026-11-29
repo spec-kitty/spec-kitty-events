@@ -45,10 +45,14 @@ The binding process is the programme constitution —
 - Run every test you write or change plus your blast radius, and record the commands and
   counts in the PR (§6). Do **not** run a whole-repo suite before opening the PR — that is
   the CI agent's job (`make test-full`).
-- Record the change as a `docs/changelog/unreleased/<issue>-<slug>.md` fragment; never add entries to
-  `[Unreleased]` in `CHANGELOG.md` by hand — only the release PR's `scripts/changelog.py
-  collect` writes its subsections
-  ([ADR 0005](./docs/adr/0005-parallel-landing.md), `docs/changelog/unreleased/README.md`).
+- Record the change as a fragment in the folder of the line it ships on:
+  `docs/changelog/unreleased/<issue>-<slug>.md` for the package (`v*`: `src/`, schemas, fixtures,
+  `java/`), `docs/changelog/unreleased-service/<issue>-<slug>.md` for the services (`service-v*`:
+  `service/`, `contracts/`, the service release); a change on both lines adds one to each. Never add
+  entries to `[Unreleased]` in `CHANGELOG.md` or `service/CHANGELOG.md` by hand — only the release
+  PR's `scripts/changelog.py collect` (`--version` or `--service-version`) writes their subsections
+  ([ADR 0005](./docs/adr/0005-parallel-landing.md), [ADR 0004](./docs/adr/0004-dual-artifact-line.md)
+  amendment of 2026-11-29, `docs/changelog/unreleased/README.md`).
 - Exactly one adversarial-squad review per PR; `[MAJOR]` findings block, minors become
   issues (§7). On exe.dev VMs use `gh api repos/<owner>/<repo>/...`, not `gh pr` /
   `gh issue` (`bin/GH-API.md` in the planning repo).
@@ -61,7 +65,7 @@ The binding process is the programme constitution —
 | Whole suite with coverage — CI agent only | `make test-full` |
 | Packaged conformance gate — every PR | `uv run pytest --pyargs spec_kitty_events.conformance` |
 | Lint (whole repo, part of "Tests run") | `ruff check . && ruff format --check .` |
-| Changelog fragments well formed, `[Unreleased]` not hand-edited (both in `make lint`) | `uv run python scripts/changelog.py check && uv run python scripts/changelog.py guard` |
+| Changelog fragments of both lines well formed, neither `[Unreleased]` hand-edited (both in `make lint`) | `uv run python scripts/changelog.py check && uv run python scripts/changelog.py guard` |
 | Java build and tests, every Gradle module (binding, services, contracts), with the contract bundle — part of `make test-full` | `make test-gradle` |
 | The same by hand: export `CONTRACT_BUNDLE` and `CONTRACT_BUNDLE_SHA256` first ([runbook §5](./docs/guides/service-cutover-runbook.md#5-verification)) | `./gradlew verifyAll` |
 | Java binding check alone, through the JDK 25 helper | `make test-java` |
@@ -77,9 +81,9 @@ Each section's `README.md` is its index and carries frontmatter (`title`, `descr
 ≤ 180 chars, `doc_status`, `updated`, plus `type`/`kind`). Validate locally from `site/`
 with `npm run validate`, which runs the published doc-toolkit 0.6.0's
 `validate-frontmatter` and `check-links` against `../docs` with
-`--exclude ../docs/changelog/unreleased`; the site build excludes the same folder through
-`exclude:` in `site/astro.config.mjs`. `docs/changelog/unreleased/` holds changelog
-fragments, not pages, so no docs gate flags it (ADR 0005, amended 2026-11-03;
+`--exclude ../docs/changelog/unreleased --exclude ../docs/changelog/unreleased-service`; the site
+build excludes the same folders through `exclude:` in `site/astro.config.mjs`. Both hold changelog
+fragments, not pages, so no docs gate flags them (ADR 0005, amended 2026-11-03;
 toolkit ADR-0070's native `exclude`).
 
 
