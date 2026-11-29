@@ -1861,9 +1861,7 @@ def _fold_transitions(
     return wp_states, writers
 
 
-def _later_claim_writes(
-    writers: _ClaimWriters, annotation: InnerStateChanged
-) -> dict[str, Any]:
+def _later_claim_writes(writers: _ClaimWriters, annotation: InnerStateChanged) -> dict[str, Any]:
     """The claim slots a transition ordered after *annotation* wrote; its claim-triple writes yield to them.
 
     Empty when no real transition after *annotation* wrote a claim slot, so the

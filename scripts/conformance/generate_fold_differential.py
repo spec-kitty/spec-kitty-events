@@ -95,14 +95,23 @@ def _reclaim(
     """
     return [
         transition(
-            _id(base + 1), wp_id, "planned", "claimed", _at(1),
+            _id(base + 1),
+            wp_id,
+            "planned",
+            "claimed",
+            _at(1),
             policy_metadata={"agent": "claude", "shell_pid": 111},
         ),
         transition(_id(base + 2), wp_id, "claimed", "in_progress", _at(2)),
         transition(_id(base + 3), wp_id, "in_progress", "planned", _at(3)),
         middle,
         transition(
-            _id(base + 5), wp_id, "planned", "claimed", _at(5), actor="implementer-b",
+            _id(base + 5),
+            wp_id,
+            "planned",
+            "claimed",
+            _at(5),
+            actor="implementer-b",
             policy_metadata=claim or {"agent": "codex", "shell_pid": 222},
         ),
     ]
@@ -130,7 +139,9 @@ def _claim_cases() -> List[Case]:
             "log": _reclaim(
                 "WP01",
                 annotation(
-                    _id(4), "WP01", _at(4),
+                    _id(4),
+                    "WP01",
+                    _at(4),
                     {"shell_pid": 999, "shell_pid_created_at": "1.5", "assignee": "pat"},
                 ),
             ),
@@ -180,7 +191,9 @@ def _claim_cases() -> List[Case]:
             "log": _reclaim(
                 "WP01",
                 annotation(
-                    _id(4), "WP01", _at(4),
+                    _id(4),
+                    "WP01",
+                    _at(4),
                     {"release_runtime_claim": True, "agent": "gemini", "shell_pid": 333},
                 ),
                 claim={"agent": "codex", "shell_pid": 222, "shell_pid_created_at": "9.5"},
@@ -191,8 +204,16 @@ def _claim_cases() -> List[Case]:
             "notes": "Control: a release ordered after the claim clears the whole triple (claimed, null x3).",
             "log": [
                 transition(
-                    _id(1), "WP01", "planned", "claimed", _at(1),
-                    policy_metadata={"agent": "claude", "shell_pid": 111, "shell_pid_created_at": "1.5"},
+                    _id(1),
+                    "WP01",
+                    "planned",
+                    "claimed",
+                    _at(1),
+                    policy_metadata={
+                        "agent": "claude",
+                        "shell_pid": 111,
+                        "shell_pid_created_at": "1.5",
+                    },
                 ),
                 annotation(_id(2), "WP01", _at(2), {"release_runtime_claim": True}),
             ],
