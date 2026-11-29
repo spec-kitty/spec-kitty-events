@@ -522,7 +522,7 @@ class WriteFoldTest {
   private static String releasedAgent(Object flag) {
     Map<String, Object> release = new LinkedHashMap<>();
     release.put("release_runtime_claim", flag);
-    Map<String, Object> claim = annotation("WP01", delta(Map.of("agent", "codex", "shell_pid", 7)));
+    Map<String, Object> claim = annotation("WP01", delta(Map.of("agent", "codex", "shell_pid", java.math.BigInteger.valueOf(7))));
     claim.put("at", "2026-11-07T10:00:00+00:00");
     claim.put("event_id", "01J6XW9KQT7M0YB3N4R5CQZ2E2");
     Map<String, Object> released = annotation("WP01", release);
