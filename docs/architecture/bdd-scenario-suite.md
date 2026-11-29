@@ -66,7 +66,8 @@ Scenario, Feature and Rule tags never become pytest marks.
 | `@jvm-only` | Cucumber-JVM alone binds the scenario: the promise is one that only the JVM services implement. Never combined with `@jvm`. |
 
 Tags on a Feature or a Rule apply to every scenario under it. **An `Examples:` block takes no
-tags.** Tag the Scenario Outline instead, or split the rows into their own outline.
+tags** (`EXAMPLES_TAG`). Tag the Scenario Outline instead, or split the rows into their own
+outline.
 
 ## The bindings
 
@@ -89,9 +90,10 @@ tags.** Tag the Scenario Outline instead, or split the rows into their own outli
   The build-logic plugin `events.scenarios` gives each runner's project a `scenarios` task.
   That task is part of `check`, so `./gradlew verifyAll` runs it. It runs the runner's gating
   JVM scenarios through Cucumber's own CLI. It fails when a scenario fails, a step is
-  undefined, or the number of scenarios that ran differs from the number the tags select.
-  The expected number comes from `scripts/ci/scenario_contract.py --jvm-count <project>`
-  on every run, never from a hand-kept count. A JVM step has the same text as its Python
+  undefined, or the scenarios that ran differ, in number or as a set, from those the tags
+  select. The contract check's own parser derives both on every run
+  (`scripts/ci/scenario_contract.py --jvm-count <project>` for the count), never from a
+  hand-kept list. A JVM step has the same text as its Python
   twin, and step code stays in test sources.
 
 ## Where it runs
