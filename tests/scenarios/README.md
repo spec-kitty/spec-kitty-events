@@ -127,10 +127,11 @@ each runner's `jvm` steps (Cucumber annotations, as source text) from its glue p
 - a gating scenario claims the JVM (`@jvm`, `@jvm-only`) in an area no runner runs
   (`JVM_SCENARIO_NOT_RUN`), or `jvm-runners.json` is malformed, names a glue package with no
   folder, gives two runners overlapping areas, or keeps a runner with no gating JVM scenario
-  to run, or names a project `settings.gradle.kts` does not include, `testSources` outside
-  that project's directory, or a project whose build file does not apply
-  `id("events.scenarios")` (`BAD_RUNNER`); also `BAD_RUNNER`: two entries for one project, a
-  `testSources` other than the project's own `src/test/java` (a folder of a nested project, such
+  to run, or names a project `settings.gradle.kts` does not include, or a project whose build
+  file does not apply `id("events.scenarios")` (`BAD_RUNNER`); also `BAD_RUNNER`: two entries for
+  one project, a `testSources` other than the project's own `src/test/java` (a deliberate rule:
+  the plugin runs `sourceSets["test"]`, so a runner with a non-standard source set needs this
+  rule changed first; a folder of a nested project, such
   as `service/event-log` under `:mission-status-api`'s `service/`, belongs to the nested project),
   `id("events.scenarios") apply false`, and a `projectDir` set in a form the check cannot read
   (anything but `project(":x").projectDir = file("dir")`) for a project a runner names, or where
@@ -177,5 +178,7 @@ is refused first where `java.util.regex` refuses it (above), and an inline `(?u)
 - **`\U00000041` (regex mode).** Python reads an 8-digit `\U` escape; Java refuses it.
 - **Comments mode (regex mode).** In `(?x)`, a `{` inside a `#` comment is refused here, although
   Java skips the comment.
+- **Character-class intersection (regex mode).** In `[a-z&&[^aeiou]]` Java intersects the sets;
+  Python reads `&&` literally.
 
 Keep step text and expressions clear of these cases.
