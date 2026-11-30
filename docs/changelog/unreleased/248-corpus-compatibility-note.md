@@ -2,7 +2,7 @@
 section: Compatibility
 ---
 
-- The status-transition parity corpus now has 258 cases, and a unit may carry the optional
+- The status-transition parity corpus now has 266 cases, and a unit may carry the optional
   `implementationEvidencePresent` key. The packaged `case.schema.json` is closed on the unit
   (`additionalProperties: false`), so a consumer validating against its own copy of the schema
   from an earlier release rejects the five cases that use the key: refresh that copy. `unreachable.json`

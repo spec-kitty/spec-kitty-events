@@ -50,7 +50,8 @@ emission until each intended consumer can validate and process the new type.
 
 The work package landing the bump MUST update all of:
 
-1. **The changelog** — a `docs/changelog/unreleased/<issue>-<slug>.md` fragment with
+1. **The changelog** — a `docs/changelog/unreleased/<issue>-<slug>.md` fragment (the package
+   line's folder; a service change uses `docs/changelog/unreleased-service/`, ADR 0004) with
    `section: Breaking` naming each breaking change with a one-line summary and
    the consumer-visible consequence. The release pull request folds it into
    `CHANGELOG.md` with `scripts/changelog.py collect` (ADR 0005); no pull request
@@ -115,7 +116,7 @@ have been canonicalized.
 
 - Changing `src/` under an already-**released** (tagged `v<version>`) version without declaring a new version.
 - Bumping any version without a changelog entry (a `docs/changelog/unreleased/` fragment, collected into `CHANGELOG.md` at release).
-- Editing `[Unreleased]` in `CHANGELOG.md` by hand instead of adding a `docs/changelog/unreleased/` fragment.
+- Editing `[Unreleased]` in `CHANGELOG.md` (or `service/CHANGELOG.md`) by hand instead of adding a fragment under `docs/changelog/unreleased/` (or `docs/changelog/unreleased-service/`).
 - Updating Pydantic models without regenerating `*.schema.json`.
 - Documenting a breaking change as additive.
 - Restating the current package version in prose instead of referencing the

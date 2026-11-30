@@ -2,7 +2,7 @@
 title: 'ADR-0004: two independent release lines, the PyPI package and the services'
 description: 'Accepted: the PyPI package (v*) and the services (service-v*) are versioned independently; the Java binding follows the package; core pins each line separately.'
 doc_status: active
-updated: 2026-10-31T00:00:00Z
+updated: 2026-11-29T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -38,6 +38,11 @@ The operator pushes the tag. It is built against package version `11.3.0`; the p
 line is unchanged and has no release of its own in this step.
 
 The decisions below are unchanged.
+
+**Amendment (2026-11-29).** Each line now has its own changelog and fragment folder; see
+[Amendment of 2026-11-29: a changelog per line](#amendment-of-2026-11-29-a-changelog-per-line)
+([#196](https://github.com/spec-kitty/spec-kitty-events/issues/196)). Decisions 1 to 4 are
+unchanged.
 
 ---
 
@@ -147,6 +152,93 @@ one PR.
 - **Mistagging.** A `v*` tag on a service change, or the reverse, releases the wrong
   artifact. Mitigation: the tag patterns are disjoint, and the `service-v*` workflow checks
   its tag format and that the tag is an ancestor of `main`.
+
+## Amendment of 2026-11-29: a changelog per line
+
+**Technical Story:** [#196](https://github.com/spec-kitty/spec-kitty-events/issues/196),
+decided as option (a) by the operator (events triage, 2026-11-29).
+
+**Context.** Until now `CHANGELOG.md`, the package changelog, also recorded the service line
+under its `[Unreleased]`, and every fragment waited in one folder,
+`docs/changelog/unreleased/` ([ADR 0005](./0005-parallel-landing.md)). The next package release
+PR's `scripts/changelog.py collect --version` would have published service entries under a
+package version that does not contain them, and `service-v0.1.0-rc.2` was missing from the
+changelog altogether. A reader could not tell what ships on PyPI from what shipped as a
+`service-v*` tag, which Decisions 1 and 2 require.
+
+**Decision A1: where the service release notes live.** In `service/CHANGELOG.md`, in Keep a
+Changelog form: an `[Unreleased]` section and one `## [service-vX.Y.Z] - DATE` section per
+release, whose opening paragraph names the package version it was built and tested against
+(Decision 2) and links the release's dated page. The dated
+`docs/changelog/YYYY-MM-DD-service-vX-Y-Z.md` page stays the per-release record on the docs
+site (the asset table, platforms, the core pin). `CHANGELOG.md` is the package line's alone,
+and its header points at the service changelog.
+
+Rejected:
+
+- *A "Service releases" section in `CHANGELOG.md`.* One file would carry two version streams
+  and two pending sections. `collect`, `guard` and `release-check` would need a line marker on
+  every heading. `publish-pypi.yml`'s release check reads the version headings of
+  `CHANGELOG.md`, and it would then read service headings as well. The ambiguity #196 found
+  would move into the file rather than go away.
+- *Only the dated pages.* They have no `[Unreleased]` for fragments to fold into, and no
+  cumulative history a core maintainer can read when moving a pin across several releases.
+
+`service/CHANGELOG.md` sits beside `service/README.md`, as each contract module keeps its own
+`contracts/<module>/CHANGELOG.md`. A cost: an edit to it touches `service/`, so `service.yml`
+builds on that pull request. A release PR should run that build anyway.
+
+**Decision A2: which line an entry belongs to.** An entry goes under the line whose artifact
+the change ships in:
+
+- `src/`, the schemas, the fixtures and the packaged conformance (the PyPI package), and `java/`
+  (the binding, Decision 3), go under the package line.
+- `service/`, `contracts/`, and the service release workflow, its assets and its protection,
+  go under the service line.
+
+A repository-only change (CI, docs, tooling) goes under the service line when it is about the
+services or their release, and under the package line otherwise. A change that ships in both
+lines gets one entry per line, each describing its own side.
+
+**Decision A3: two folders, one tool.**
+
+| Line | Fragments | Changelog | Release command |
+|---|---|---|---|
+| Package | `docs/changelog/unreleased/` | `CHANGELOG.md` | `collect --version X.Y.Z --date D` |
+| Service | `docs/changelog/unreleased-service/` | `service/CHANGELOG.md` | `collect --service-version service-vX.Y.Z --date D` |
+
+Both folders use the same fragment format (`docs/changelog/unreleased/README.md`).
+
+- `collect` reads only the folder of the line being released, so a package release leaves the
+  service fragments pending, and the reverse.
+- `check` validates both folders.
+- `guard` checks both changelogs' `[Unreleased]` against the merge-base, under ADR 0005's rule.
+  It accepts one more change: whole `[Unreleased]` entries moved out of one changelog, each
+  newly added verbatim to the other line's changelog (outside code fences and comments). This is
+  a filing correction. No entry is added or reworded, and a removal with nowhere to go still
+  fails, as does one excused by a copy that was already there. The other changelog's own guard
+  still refuses the entry under its `[Unreleased]`, so a collected entry moves into a released
+  section; a fragment that is not yet collected is simply moved to the other folder.
+- `release-check --version` (run by `publish-pypi.yml`) and `release-check --service-version`
+  (run by hand before a `service-v*` tag) each refuse pending fragments of their own line only.
+
+**Decision A4: the entries already recorded.** The service entries under `CHANGELOG.md`'s
+`[Unreleased]` move, unchanged, into `service/CHANGELOG.md`:
+
+- The entries the `service-v0.1.0-rc.1` tag carried go under `[service-v0.1.0-rc.1] - 2026-10-31`.
+- The `command-cli` and `mission-write` entries added before the `service-v0.1.0-rc.2` tag, and
+  the rc.2 release entry, which was waiting as fragment `174-service-v0-1-0-rc-2.md`, go under a
+  backfilled `[service-v0.1.0-rc.2] - 2026-11-01`.
+
+Both were built against package `11.3.0`. The entries about the Java binding's Gradle build and
+the repository files that follow it stay under the package line's `[Unreleased]`. They ship with
+the next package release. The pending fragments are filed into the two folders by Decision A2;
+the PR that lands this amendment lists every move.
+
+**Consequences.** A package release section lists only package changes, and each service release
+has a section that names its package version. A pull request picks a folder by Decision A2. A
+misfiled fragment ships its change in the wrong release's notes, so the review of a fragment
+includes its folder.
 
 ## Alternatives considered
 

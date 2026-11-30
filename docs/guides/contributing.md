@@ -135,9 +135,18 @@ gh workflow run sonar.yml --ref <branch>
 
 ## Recording the change
 
-Every pull request with a user-visible change adds one changelog fragment,
-`docs/changelog/unreleased/<issue>-<slug>.md`, and does **not** add entries to `[Unreleased]` in
-`CHANGELOG.md`:
+Every pull request with a user-visible change adds one changelog fragment, and does **not** add
+entries to `[Unreleased]` in `CHANGELOG.md` or `service/CHANGELOG.md`. The fragment goes in the
+folder of the release line the change ships on
+([ADR 0004](../adr/0004-dual-artifact-line.md), amendment of 2026-11-29):
+
+- `docs/changelog/unreleased/<issue>-<slug>.md` for the package line (PyPI `v*`: `src/`, the
+  schemas, the fixtures, the Java binding), folded into `CHANGELOG.md`;
+- `docs/changelog/unreleased-service/<issue>-<slug>.md` for the service line (`service-v*`:
+  `service/`, `contracts/`, the service release), folded into `service/CHANGELOG.md`.
+
+A change that ships on both lines adds one fragment to each folder.
+
 
 ```markdown
 ---
@@ -149,11 +158,13 @@ section: Added
 
 `section` is one of Breaking, Migration, Added, Changed, Deprecated, Removed, Fixed,
 Security or Compatibility; the body is one or more `- ` bullets with no headings. `make lint` runs
-`scripts/changelog.py check` (the fragments are well formed) and `guard` (nobody edited
-`[Unreleased]`'s subsections by hand; its opening paragraph is free text, so a pull request
-that bumps the version may correct it). The release pull request runs `scripts/changelog.py collect`, with
-`--version X.Y.Z --date YYYY-MM-DD` for a PyPI `v*` release, which folds the fragments into
-`CHANGELOG.md` and deletes them; `preview` shows the result first. Parallel pull requests
+`scripts/changelog.py check` (the fragments of both folders are well formed) and `guard` (nobody
+edited either changelog's `[Unreleased]` subsections by hand; the opening paragraph is free text,
+so a pull request that bumps the version may correct it). The release pull request runs
+`scripts/changelog.py collect` with `--version X.Y.Z --date YYYY-MM-DD` for a PyPI `v*` release,
+or with `--service-version service-vX.Y.Z --date YYYY-MM-DD` for a `service-v*` release. Each
+folds only its own line's fragments into its changelog and deletes them; `preview` (with
+`--line service` for the service line) shows the result first. Parallel pull requests
 then never touch the same lines. See [ADR 0005](../adr/0005-parallel-landing.md) and
 `docs/changelog/unreleased/README.md`.
 

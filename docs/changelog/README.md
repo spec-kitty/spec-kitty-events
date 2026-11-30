@@ -2,7 +2,7 @@
 title: Changelog
 description: Dated record of notable changes to the spec-kitty-events contract package.
 doc_status: active
-updated: 2026-11-01T00:00:00Z
+updated: 2026-11-29T00:00:00Z
 type: Changelog
 kind: Hub
 agent:
@@ -15,7 +15,10 @@ okf_version: "0.2"
 Notable changes to `spec-kitty-events`, newest first. Each entry records what
 changed, why, and the resulting package version. The full semantic-versioned
 history (every release, in Keep a Changelog form) lives in the repo-root
-[`CHANGELOG.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/CHANGELOG.md); the public compatibility policy and the
+[`CHANGELOG.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/CHANGELOG.md) for the
+package line and in
+[`service/CHANGELOG.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/CHANGELOG.md)
+for the `service-v*` line (ADR-0004); the public compatibility policy and the
 per-version rationale live in [`COMPATIBILITY.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/COMPATIBILITY.md). This
 section tracks changes from `10.4.3` onward.
 
