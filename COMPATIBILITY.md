@@ -162,6 +162,45 @@ a torn ledger (#280).
 the Python reference already behaves this way. A second binding that writes before it validates
 now fails the new document; that is the contract it was already held to.
 
+### Also in 11.5.0: a later claim owns the claim triple over any earlier annotation (behavioural fix)
+
+`diary.reduce_parsed` folds annotations after every transition. Since spec-kitty#7794 (#299),
+an earlier `release_runtime_claim` has not cleared the slots a later real `planned -> claimed`
+wrote. Since #297, no earlier annotation of any kind overrides them, and the rule covers
+every claim-triple write (`agent`, `shell_pid`, `shell_pid_created_at`).
+
+The order is `(at, event_id)`. On an equal `at` only a string transition id is compared, and
+any other id orders before the annotation. When a real (non-seed) transition after the
+annotation wrote any slot of the triple, the annotation's own triple replants are skipped,
+and that later claim owns the triple. Example: `{agent: stale}` at t4, then a claim by codex
+with pid 222 at t5. This reduced to `agent=stale, shell_pid=222` and now reduces to
+`agent=codex, shell_pid=222`.
+
+Unchanged:
+- An annotation ordered after the claim.
+- An annotation with no later claim.
+- Every slot outside the triple.
+- Seed restatements, which never take ownership.
+
+A slot that a partial later claim did not write keeps the value the transitions left (#316).
+
+New and changed fixtures:
+- The `status-diary-replay-claim-release-order` replay and its golden output gain WP03, an
+  agent replant before a later claim (`codex`/444).
+- Upcast cases `status_diary_claim_release_order.008` and `.009`.
+- The service's fold-differential corpus now also compares claim slots. It is not packaged.
+
+**Release classification.** This is a fix with no schema, envelope or accept/reject change.
+The reduced claim triple changes only for logs where an annotation's claim-triple write is
+ordered before a later claim. The old result paired one claimant's agent with another's pid.
+Core's tested flows write no such log (#313), though the shape is reachable through
+`move-task --agent/--shell-pid` and the runtime-state backfill.
+
+**Second bindings.** A reducer binding must order every annotation's claim-triple writes
+against the claim writes, as `_later_claim_writes` and `_apply_annotation_delta` do. The
+write service's `AnnotationFold` is the Java reference. Such a binding must pass the updated
+replay golden.
+
 ### Adopting 11.5.0
 
 - **Writers and replayers of status events:** audit moves out of `for_review` other than
@@ -177,6 +216,9 @@ now fails the new document; that is the contract it was already held to.
   `status-diary-replay-with-profile-source` pair and the eleven upcast corpus cases); the Java
   binding runs the corpus cases. A `ledger_append` binding registers
   `ledger-append-invalid-payload-existing-ledger` (#279).
+- **Status readers that inspect `agent` / `shell_pid`:** a claim-triple annotation ordered before
+  a later claim no longer shows through it (#7794, #297). Refresh the
+  `status-diary-replay-claim-release-order` pair and the two new upcast cases.
 
 ## `11.4.0` — the events-side write core: status-row encoding and status-transition parity (minor)
 
