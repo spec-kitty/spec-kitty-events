@@ -33,7 +33,7 @@ final class TransitionFold {
 
   /**
    * Core's {@code _fold_transitions}; {@code writers} receives, per WP, the transition that wrote each claim slot in force, so the
-   * annotation pass keeps a release from erasing a later claim (spec-kitty/spec-kitty#7794).
+   * annotation pass keeps an earlier annotation from overriding a later claim (spec-kitty/spec-kitty#7794, #297).
    */
   static Map<String, Map<String, Object>> fold(List<Transition> events, Map<String, Map<String, ClaimWrite>> writers) {
     Map<String, Map<String, Object>> states = new LinkedHashMap<>();

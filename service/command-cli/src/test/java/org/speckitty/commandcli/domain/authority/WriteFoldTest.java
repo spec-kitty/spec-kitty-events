@@ -388,6 +388,45 @@ class WriteFoldTest {
     }
   }
 
+  // ---- claim-triple replant vs a later claim: a later claim owns the triple over any earlier annotation (#297) -----------------
+
+  private static List<Map<String, Object>> replantBeforeReclaim(Map<String, Object> replant, String day, String id) {
+    List<Map<String, Object>> rows = reclaim(replant, day, id);
+    rows.set(4, step("01J00000000000000000000005", "planned", "claimed", "05", Map.of("agent", "codex", "shell_pid", 222)));
+    return rows;
+  }
+
+  @Test
+  void anEarlierReplantYieldsToTheLaterClaim() {
+    WpWriteState state = WriteFold.fold(replantBeforeReclaim(Map.of("agent", "stale"), "04", "01J00000000000000000000004")).of("WP01");
+    assertThat(state.agent()).as("the #297 case").isEqualTo("codex");
+    assertThat(state.slot("shell_pid")).isEqualTo(222);
+    Map<String, Object> pid = new LinkedHashMap<>();
+    pid.put("shell_pid", java.math.BigInteger.valueOf(999));
+    pid.put("shell_pid_created_at", "1.5");
+    pid.put("assignee", "pat");
+    WpWriteState paired = WriteFold.fold(replantBeforeReclaim(pid, "04", "01J00000000000000000000004")).of("WP01");
+    assertThat(paired.slot("shell_pid")).isEqualTo(222);
+    assertThat(paired.slot("shell_pid_created_at")).as("never the replant's baseline beside the later pid").isNull();
+    assertThat(paired.slot("assignee")).as("the overtaken delta's other slots still fold").isEqualTo("pat");
+  }
+
+  @Test
+  void aReplantOrderedAgainstTheLaterClaimByAtThenEventId() {
+    Map<String, Object> replant = Map.of("agent", "stale");
+    assertThat(WriteFold.fold(replantBeforeReclaim(replant, "06", "01J00000000000000000000006")).of("WP01").agent())
+        .as("replant after the claim wins").isEqualTo("stale");
+    assertThat(WriteFold.fold(replantBeforeReclaim(replant, "05", "01J00000000000000000000004")).of("WP01").agent())
+        .as("same at, smaller id: before the claim").isEqualTo("codex");
+    assertThat(WriteFold.fold(replantBeforeReclaim(replant, "05", "01J00000000000000000000009")).of("WP01").agent())
+        .as("same at, larger id: after the claim").isEqualTo("stale");
+    List<Map<String, Object>> noLaterClaim = replantBeforeReclaim(replant, "04", "01J00000000000000000000004");
+    noLaterClaim.remove(4);
+    WpWriteState state = WriteFold.fold(noLaterClaim).of("WP01");
+    assertThat(state.agent()).as("no later claim: latest-wins").isEqualTo("stale");
+    assertThat(state.slot("shell_pid")).isEqualTo(111);
+  }
+
   // ---- event ids: core keeps the raw scalar, deduplicates by Python equality and orders ties with Python's < --------------------
 
   private static Map<String, Object> plannedWithId(Object eventId, String at) {
