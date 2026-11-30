@@ -1,0 +1,69 @@
+{
+  "expected": {
+    "WP01": {
+      "agent": "stale",
+      "lane": "planned",
+      "shell_pid": 111,
+      "shell_pid_created_at": null
+    }
+  },
+  "id": "claim-replant-no-later-claim",
+  "log": [
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": "01J00000000000000000000001",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": {
+        "agent": "claude",
+        "shell_pid": 111
+      },
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:02+00:00",
+      "event_id": "01J00000000000000000000002",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "claimed",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "in_progress",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:03+00:00",
+      "event_id": "01J00000000000000000000003",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "in_progress",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "planned",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:04+00:00",
+      "delta": {
+        "agent": "stale"
+      },
+      "event_id": "01J00000000000000000000004",
+      "kind": "annotation",
+      "wp_id": "WP01"
+    }
+  ],
+  "notes": "Control: a replant with no claim after it folds over the earlier claim latest-wins (planned, stale, 111)."
+}

@@ -3085,7 +3085,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "A release_runtime_claim annotation stamped before a later re-claim (WP01) leaves that claim's agent and shell_pid; one stamped after its claim (WP02) clears it (spec-kitty#7794)",
+      "notes": "A release_runtime_claim annotation stamped before a later re-claim (WP01) leaves that claim's agent and shell_pid; one stamped after its claim (WP02) clears it (spec-kitty#7794); an agent replant stamped before a later claim (WP03) yields to that claim (#297)",
       "min_version": "11.5.0"
     },
     {
@@ -3094,7 +3094,7 @@
       "fixture_type": "reducer_output",
       "event_type": "State",
       "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_claim_release_order.jsonl: WP01 is claimed by codex/222, WP02 is released to agent=None",
+      "notes": "Golden reduce() output for status_diary_claim_release_order.jsonl: WP01 is claimed by codex/222, WP02 is released to agent=None, WP03 is claimed by codex/444",
       "min_version": "11.5.0"
     },
     {
