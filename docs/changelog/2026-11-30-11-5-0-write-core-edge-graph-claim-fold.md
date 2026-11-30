@@ -31,18 +31,21 @@ and `11.5.0`. Read both if you move from `11.3.0`.
   - The status-transition parity corpus (266 cases) is generated from core's real entry
     points.
 - **Core's unforced edge graph** (#237, ruling D4). `validate_transition()` and
-  `reduce_status_events()` refuse seven unforced edges that core also refuses. This narrows
-  the accept/reject boundary. Producers must force those moves with a reason.
+  `reduce_status_events()` admit exactly core's unforced edge graph. Seven edges leave it,
+  and six of those are moves newly refused when unforced: `for_review -> planned` was already
+  refused unforced, as a review rejection. This narrows the accept/reject boundary. Producers
+  must force those moves with a reason.
   `diary.reduce`, the reducer core uses, applies no edge check and is unchanged.
 - **The `profile_source` actor key** (#263). The structured status actor may carry a fifth
   key. Every reader before `11.5.0` refuses a row that carries it.
 - **Claim-fold fixes in `diary.reduce_parsed`:**
   - A release no longer erases a later re-claim (spec-kitty/spec-kitty#7794, #299).
   - A later claim owns the claim triple over any earlier annotation (#297).
-- **The BDD scenario suite** (#121) describes the packaged fixtures, in Python and on the
-  JVM. It runs in the required `acceptance` check.
-- **A changelog per release line** (#196). This file and the PyPI notes carry package changes
-  only. The services have their own `service/CHANGELOG.md`.
+- **The BDD scenario suite** (#121) describes the packaged fixtures. The Python scenarios run
+  in the required `acceptance` check, and the `@jvm` scenarios run in `service-gate`
+  (`./gradlew verifyAll`).
+- **A changelog per release line** (#196). `CHANGELOG.md` and the PyPI notes carry package
+  changes only. The services have their own `service/CHANGELOG.md`.
 
 ## For consumers
 
@@ -51,7 +54,7 @@ and `11.5.0`. Read both if you move from `11.3.0`.
   - Its two strict xfails on the #7794 fix pass unexpectedly (XPASS) from this version, so remove them in the same PR (#313).
   - Raise the reader floor before any writer emits `profile_source` (spec-kitty/spec-kitty#6721).
 - **Anything that validates `WPStatusChanged` with `validate_event`, or reduces with
-  `reduce_status_events`:** the seven unforced edges are now refused. Pin `11.5.0` on purpose.
+  `reduce_status_events`:** six unforced moves are newly refused (see above). Pin `11.5.0` on purpose.
   The central CLI-SaaS contract must record the narrowed acceptance (#258).
 - **Consumers with their own copy of the parity corpus schema:** refresh it. A unit may now
   carry `implementationEvidencePresent`.
