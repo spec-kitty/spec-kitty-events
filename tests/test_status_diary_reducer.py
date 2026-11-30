@@ -2807,3 +2807,80 @@ class TestClaimReleaseOrdering:
             shuffled = rows[:]
             rng.shuffle(shuffled)
             assert reduce(shuffled).to_dict() == expected
+
+
+# ── Claim-triple replants vs a later claim (#297) ────────────────────────────
+
+
+def _replant_before_reclaim(delta: dict[str, Any], at: str | None = None) -> list[dict[str, Any]]:
+    """claim(claude, 111) t1 -> in_progress t2 -> planned t3 -> annotation t4 -> claim(codex, 222) t5."""
+    rows = _reclaim_after_release()
+    rows[3] = _annotation(_ulid(4), at=at or _t(4), delta=delta)
+    return rows
+
+
+def _triple(wp: dict[str, Any]) -> tuple[Any, Any, Any]:
+    return (wp.get("agent"), wp.get("shell_pid"), wp.get("shell_pid_created_at"))
+
+
+class TestClaimTripleReplantOrdering:
+    """Every claim-triple annotation write is ordered against the claims by ``(at, event_id)`` (#297).
+
+    The #7794 fix ordered only a ``release_runtime_claim``; a plain replant
+    stamped before a re-claim still won over it, pairing a stale ``agent`` with
+    the later claim's ``shell_pid``. A later claim now owns the whole triple
+    over any earlier annotation, exactly as it does over an earlier release.
+    """
+
+    def test_an_earlier_agent_replant_yields_to_the_later_claim(self) -> None:
+        """The #297 case: ``{agent: stale}`` at t4, claim(codex, 222) at t5."""
+        wp = _wp(_replant_before_reclaim({"agent": "stale"}))
+        assert wp["lane"] == "claimed"
+        assert (wp["agent"], wp["shell_pid"]) == ("codex", 222)
+
+    def test_an_earlier_pid_replant_never_pairs_its_baseline_with_the_later_pid(self) -> None:
+        """The later claim writes no baseline: the replant's ``shell_pid_created_at`` is dropped too."""
+        wp = _wp(_replant_before_reclaim({"shell_pid": 999, "shell_pid_created_at": "1.5"}))
+        assert _triple(wp) == ("codex", 222, None)
+
+    def test_a_replant_after_the_later_claim_still_wins(self) -> None:
+        rows = [*_reclaim_after_release(), _annotation(_ulid(6), at=_t(6), delta={"agent": "x"})]
+        assert (_wp(rows)["agent"], _wp(rows)["shell_pid"]) == ("x", 222)
+
+    def test_a_replant_with_no_later_claim_still_wins_over_the_earlier_claim(self) -> None:
+        rows = _replant_before_reclaim({"agent": "stale"})[:4]
+        wp = _wp(rows)
+        assert wp["lane"] == "planned"
+        assert (wp["agent"], wp["shell_pid"]) == ("stale", 111)
+
+    def test_the_overtaken_deltas_other_slots_still_fold(self) -> None:
+        wp = _wp(_replant_before_reclaim({"agent": "stale", "assignee": "pat", "note": "n"}))
+        assert (wp["agent"], wp["assignee"], wp["notes"]) == ("codex", "pat", ["n"])
+
+    def test_equal_at_replant_and_claim_order_by_event_id(self) -> None:
+        rows = _replant_before_reclaim({"agent": "stale"}, at=_t(5))
+        assert _wp(rows)["agent"] == "codex"  # _ulid(4) < _ulid(5): replant before the claim
+        rows[3] = _annotation(_ulid(9), at=_t(5), delta={"agent": "stale"})
+        assert _wp(rows)["agent"] == "stale"  # _ulid(9) > _ulid(5): replant after the claim
+
+    def test_a_seed_restatement_does_not_overtake_a_replant(self) -> None:
+        """A seed restates, it does not claim: a real replant before it still folds."""
+        rows = [
+            _row(_ulid(1), from_lane="planned", to_lane="claimed", at=_t(1)),
+            _to_in_progress(_ulid(2), _t(2)),
+            _annotation(_ulid(3), at=_t(3), delta={"agent": "gemini"}),
+            _seed_claim(_late_seed_id(4), _t(4)),
+        ]
+        assert _wp(rows)["agent"] == "gemini"
+
+    def test_order_independent(self) -> None:
+        rows = [
+            *_replant_before_reclaim({"agent": "stale", "shell_pid": 999}),
+            _annotation(_ulid(7), at=_t(2), delta={"shell_pid_created_at": "3.5"}),
+        ]
+        expected = reduce(rows).to_dict()
+        rng = random.Random(297)
+        for _ in range(10):
+            shuffled = rows[:]
+            rng.shuffle(shuffled)
+            assert reduce(shuffled).to_dict() == expected
