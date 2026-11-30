@@ -15,6 +15,7 @@ on:
       - 'docs/**'
       # Changelog fragments are entries, not pages (ADR 0005); adding one builds nothing.
       - '!docs/changelog/unreleased/**'
+      - '!docs/changelog/unreleased-service/**'
       - 'site/**'
       # Contracts and schemas feed generated pages; their changes must publish the site.
       - 'contracts/**'
@@ -95,8 +96,9 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PAUSED: ${{ contains(github.event.pull_request.labels.*.name, 'pr:pause-ci') }}
-        # The push paths, as a pattern; changelog fragments (docs/changelog/unreleased/) are not
-        # pages and never count. Contracts and schemas feed generated pages, so they count. A PR
+        # The push paths, as a pattern; changelog fragments (docs/changelog/unreleased/ and
+        # docs/changelog/unreleased-service/) are not pages and never count. Contracts and
+        # schemas feed generated pages, so they count. A PR
         # diffs its base tip against its head. If the SHAs cannot be fetched or diffed, the build runs.
         run: |
           PATTERN='^(docs/|site/|\.github/workflows/docs-site\.yml$|scripts/docs_index\.py$|scripts/schema_pages\.py$|scripts/schema_pages_map\.json$|scripts/docs/requirements\.txt$|contracts/|src/spec_kitty_events/schemas/|src/spec_kitty_events/producer_contract/)'
@@ -113,7 +115,7 @@ jobs:
           fi
           if ! changed="$(git diff --no-renames --name-only "$base" "$head")"; then
             echo "::warning::could not diff $base..$head; the docs build runs"; run=true
-          elif grep -vE '^docs/changelog/unreleased/' <<<"$changed" | grep -qE "$PATTERN"; then
+          elif grep -vE '^docs/changelog/unreleased(-service)?/' <<<"$changed" | grep -qE "$PATTERN"; then
             run=true
           else
             run=false

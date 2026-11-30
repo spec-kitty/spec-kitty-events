@@ -21,10 +21,11 @@ export default defineConfig({
     // MUST equal the loader `base` in src/content.config.ts. Without it the toolkit
     // looks for site/docs and lists drafts in the sitemap.
     docsDir: '../docs',
-    // docs/changelog/unreleased/ holds changelog fragments, not pages (ADR 0005): excluded from the
+    // docs/changelog/unreleased/ and unreleased-service/ hold changelog fragments, not pages (ADR 0005;
+    // one folder per release line, ADR 0004 amendment of 2026-11-29, #196): excluded from the
     // loader, routes, sidebar, search, sitemap, rss, llms.txt, agent API and ADR hub (toolkit ADR-0070).
-    // The local gates skip it via --exclude in the validate script. Replaces the docs-site.yml rm stopgap (#181).
-    exclude: ['changelog/unreleased'],
+    // The local gates skip them via --exclude in the validate script. Replaces the docs-site.yml rm stopgap (#181).
+    exclude: ['changelog/unreleased', 'changelog/unreleased-service'],
     // The two service contracts as API reference pages at <base>/reference/api/<label>/, each from the
     // single-file bundle staged by scripts/stage-docs-inputs.mjs (#194). Both are unreleased until the
     // first final service-v* tag; the flip rule lives in docs/api/services.md (FR-009).

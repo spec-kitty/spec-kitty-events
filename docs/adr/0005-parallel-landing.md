@@ -2,7 +2,7 @@
 title: 'ADR-0005: land pull requests in parallel: changelog fragments, generated indexes, required checks'
 description: 'Accepted: fragments per PR, generated indexes, always-on required checks. Amended 2026-11-02: no merge queue; amended 2026-11-03: fragment stopgap replaced by toolkit exclusion.'
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-11-29T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -81,7 +81,11 @@ doc-kitty's `exclude` (its ADR-0070) replaces that step
 
 The release pull request runs `collect`: with `--version` for a PyPI `v*` release, and
 without it for a `service-v*` release, which keeps recording itself under `[Unreleased]`
-(ADR-0004). `make lint` runs `check` and `guard`. `publish-pypi.yml` runs `release-check`
+(ADR-0004). **Superseded 2026-11-29 for the service line:** each release line now has its own
+fragment folder and changelog (`docs/changelog/unreleased-service/` into `service/CHANGELOG.md`,
+cut with `collect --service-version`), and `check`, `guard` and `release-check` cover both
+([ADR-0004, amendment of 2026-11-29](./0004-dual-artifact-line.md#amendment-of-2026-11-29-a-changelog-per-line);
+#196). The rest of this record applies to each line unchanged. `make lint` runs `check` and `guard`. `publish-pypi.yml` runs `release-check`
 before it builds, so no tag publishes with a fragment still pending.
 
 The released history and the file's shape are unchanged. `collect` writes only
