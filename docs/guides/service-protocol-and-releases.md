@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the two release lines, the service-v* assets and tarball layouts, how core pins a release, and how to cut one.'
 doc_status: active
-updated: 2026-11-11T00:00:00Z
+updated: 2026-11-29T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -217,20 +217,28 @@ A core change that needs a new package and a new service release bumps both pins
 
 1. **Choose the version.** `X.Y.Z` by the service SemVer rules above; add `-rc.N` (or another
    `-` suffix) for a pre-release. The first one is a `service-v0.x` pre-release.
-2. **Rehearse.** Run `service-release` by hand (Actions → service-release → Run workflow,
+2. **Collect the release notes** in a release pull request (ADR-0004, amendment of
+   2026-11-29): `uv run python scripts/changelog.py collect --service-version service-v<ver>
+   --date <YYYY-MM-DD>` folds `docs/changelog/unreleased-service/` into a new
+   `## [service-v<ver>]` section of `service/CHANGELOG.md`. Write its opening paragraph: the
+   package version it is built and tested against (ADR-0004, decision 2) and a link to its dated
+   `docs/changelog/` notes page, which you add in the same pull request. After it merges,
+   `uv run python scripts/changelog.py release-check --service-version service-v<ver>` must pass
+   on the commit you tag (no service fragment pending, the section present).
+3. **Rehearse.** Run `service-release` by hand (Actions → service-release → Run workflow,
    or `gh workflow run service-release.yml -f tag=service-v<ver>`). It builds and assembles
    every asset and uploads them as the `service-release` artifact; it publishes nothing.
    Check the artifact holds the table's files and that `sha256sum --check --strict SHA256SUMS`
    passes.
-3. **Tag the merged commit on `main`** and push the tag only:
+4. **Tag the release pull request's merge commit on `main`** and push the tag only:
 
    ```bash
    git fetch origin main
-   git tag -a "service-v<ver>" origin/main -m "service-v<ver>"
+   git tag -a "service-v<ver>" <release-pr-merge-sha> -m "service-v<ver>"
    git push origin "service-v<ver>"
    ```
 
-4. **Watch the gates.** `service-release.yml` refuses a tag that does not match
+5. **Watch the gates.** `service-release.yml` refuses a tag that does not match
    `^service-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`, a commit that is not an ancestor of
    `origin/main`, or a checkout without `service/`. It builds through `service.yml` (natives
    on four targets, golden replay, the jar) in read-only jobs; lock-interop is skipped in a
@@ -241,14 +249,14 @@ A core change that needs a new package and a new service release bumps both pins
    re-checks that the tag still names the built commit, and runs
    `gh release create --verify-tag`, with `--prerelease` for a `-` suffix and never as
    latest. An existing release of the tag fails the step; a release is never replaced.
-5. **Verify** the published release: download every asset, run
+6. **Verify** the published release: download every asset, run
    `sha256sum --check --strict SHA256SUMS` and
    `gh attestation verify <asset> --repo spec-kitty/spec-kitty-events --signer-workflow spec-kitty/spec-kitty-events/.github/workflows/service-release.yml --source-ref refs/tags/<tag>`
    for each non-checksum asset. The signer and ref flags matter: `--repo` alone accepts an
    attestation from any workflow or branch in the repository.
    After publishing, run the release-protection audit by hand; it must stay green (see
    [Run and read the audit](#run-and-read-the-audit)).
-6. **Hand the pins to core**: the tag, the asset names and their sha256 sums.
+7. **Hand the pins to core**: the tag, the asset names and their sha256 sums.
 
 A failed run publishes nothing. Fix on `main` by a reviewed PR, then tag a new version; do
 not move or re-push a tag.

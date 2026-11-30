@@ -53,8 +53,9 @@ toolkit is published to GitHub Packages.
    npm run preview
    ```
 
-`npm run validate` natively excludes the fragment folder (`../docs/changelog/unreleased`,
-via `--exclude`; the unreleased changelog holds fragments, not pages — ADR 0005).
+`npm run validate` natively excludes the two fragment folders (`../docs/changelog/unreleased`
+and `../docs/changelog/unreleased-service`, via `--exclude`; they hold fragments, not pages —
+ADR 0005, ADR 0004 amendment of 2026-11-29).
 
 Without the PlantUML server the build still succeeds in client mode
 (`DK_DIAGRAM_BUILD_RENDER=client`), but that mode is a local fallback only: CI never
