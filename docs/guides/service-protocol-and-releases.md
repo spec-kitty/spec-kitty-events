@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the two release lines, the service-v* assets and tarball layouts, how core pins a release, and how to cut one.'
 doc_status: active
-updated: 2026-11-29T00:00:00Z
+updated: 2026-11-30T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -16,14 +16,17 @@ related:
 > under `service/` and `contracts/`, imported from core at `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with their history
 > ([ADR-0002](../adr/0002-events-domain-owns-its-services.md)).
 > - The write service, `command-cli`, is built (#156) and ships on the `service-v*` line since
->   `service-v0.1.0-rc.2`. Its write core (#160, #161) is built: `checkout_append` is served
->   (durable, byte-exact status appends), while `coordination_ref_commit` waits for migration
->   step 4. A release that carries this write core is what core's binding (#6195) pins; this
->   work cuts no tag. See
+>   `service-v0.1.0-rc.2`.
+> - Its write core (#160, #161) ships from `service-v0.1.0-rc.3`, the release core's binding
+>   (#6195) pins. `checkout_append` is served (durable, byte-exact status appends), and
+>   `coordination_ref_commit` waits for migration step 4. See
 >   [`service/command-cli/README.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/command-cli/README.md).
-> - The rc line exists: `service-v0.1.0-rc.1` carries the read service only;
->   `service-v0.1.0-rc.2` adds the `command-cli` assets
->   ([the release notes](../changelog/2026-11-01-service-v0-1-0-rc-2.md)).
+> - The rc line so far:
+>   - `service-v0.1.0-rc.1` carries the read service only.
+>   - `service-v0.1.0-rc.2` adds the `command-cli` assets
+>     ([the release notes](../changelog/2026-11-01-service-v0-1-0-rc-2.md)).
+>   - `service-v0.1.0-rc.3` adds the write core, built and tested against package `11.5.0`
+>     ([the release notes](../changelog/2026-11-30-service-v0-1-0-rc-3.md)).
 
 This page is the how-to. The reasons are in the architecture pages and the ADRs it links.
 
