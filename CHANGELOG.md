@@ -10,11 +10,122 @@ This is the package line's changelog (PyPI `v*`, with the Java binding). The ser
 
 ## [Unreleased]
 
-Package line (PyPI `v*`; the Java binding follows it, ADR 0004). `pyproject.toml` is at
-`11.5.0`. `11.4.0` was set by the write core (#160) but never tagged, so its changes ship
-in `11.5.0` with the M2 parity work (#237); `COMPATIBILITY.md` keeps the `11.4.0` and `11.5.0`
-entries apart, and a consumer moving from `11.3.0` reads both. The service line (`service-v*`)
-records its releases in `service/CHANGELOG.md` (ADR 0004, amendment of 2026-11-29; #196).
+## [11.5.0] - 2026-11-30
+
+Minor release. It ships:
+- the events-side write core: the `status_log` encoder and the status-transition parity
+  corpus (#160, #161, #155);
+- the M2 parity work, including core's unforced edge graph, a narrowing that ships as a minor
+  by ruling D4 (see Breaking; #237);
+- the optional `profile_source` actor key (#263);
+- the claim-fold fixes for spec-kitty/spec-kitty#7794 (#299) and #297;
+- the BDD scenario suite (#121).
+
+`11.4.0` was set on `main` by the write core but never tagged, so its changes first ship here.
+`COMPATIBILITY.md` keeps the `11.4.0` and `11.5.0` entries apart, and a consumer moving from
+`11.3.0` reads both. The envelope `schema_version` stays `3.0.0`. The `service-v*` line records
+its releases in `service/CHANGELOG.md` (ADR 0004); `service-v0.1.0-rc.3` is built and tested
+against this version. Notes: `docs/changelog/2026-11-30-11-5-0-write-core-edge-graph-claim-fold.md`.
+
+### Breaking
+
+- `validate_transition()` and `reduce_status_events()` now admit exactly core's unforced edge graph (`wp_state.py` at spec-kitty `512567ee`) plus `None -> planned`, in a minor release, `11.5.0` (#237; #231 item 4.6; ruling D4). Unforced edges removed: `for_review -> approved`, `for_review -> done`, `for_review -> in_progress`, `for_review -> planned`, `in_review -> for_review`, `genesis -> blocked` and `blocked -> blocked`. Producers must force those moves with a reason (and a `review_ref` where required), as core does. Force semantics and guards are unchanged. The fixtures `wp-status-changed-unforced-for-review-to-in-progress-with-review-ref-valid` and `lifecycle-wp-status-changed-summary-done-valid` are now forced events (their unforced forms are new invalid fixtures), and `zeitgeist_attrs/valid/wp_status_changed_done_drops_evidence.json` is rerouted from `for_review` to `in_review` in `payload.from_lane` and `expected_attrs.from_lane` (same id, still valid and unforced; Zeitgeist consumers' golden `expected_attrs` change). Three packaged fixtures changed in all. The package docstring now lists `spec_kitty_events.status_log` (#231 item 4.3).
+
+  This narrows the accept/reject boundary (`contracts/versioning-and-compatibility.md` classifies that as breaking); it ships as a minor by ruling D4 (maintainer, 2026-11-09; operator DM-01M758AR, "Full D4"), a recorded exception, because the package mirrors core's write authority. Consequences for consumers: `spec_kitty_events.conformance.validate_event("WPStatusChanged", ...)` now rejects these unforced moves; `reduce_lifecycle_events` (which delegates to `reduce_status_events`) is affected too; historical append-only logs that already hold such unforced moves now reduce differently in `reduce_status_events` (the event becomes a `TransitionAnomaly` and the WP keeps its earlier lane), while `diary.reduce` / `spec_kitty_events.status.reduce`, the reducer core uses, applies no edge check and is unchanged, so the two package reducers can disagree on such history (`force=True` applies to new events only; existing history cannot be rewritten). Whether spec-kitty-saas ingress validates with `validate_event` or reduces with `reduce_status_events` is not verifiable from this repo: consumers must pin `11.5.0` deliberately, and the central CLI-SaaS contract must record the narrowed acceptance (follow-up: #258).
+
+### Added
+
+- The public `spec_kitty_events.status_log` module on the package line — `sanitize_status_row`,
+  `encode_status_row` and their refusals — together with the `status_append` conformance
+  family, so any binding can produce and check the exact status-row bytes (#160).
+- The status-transition parity corpus,
+  `src/spec_kitty_events/conformance/status_transition_parity/`: a language-neutral
+  `(prior log, tasks files, request) -> outcome` set generated from core's real entry points,
+  with the `write-core-parity` CI job keeping it free of drift against the pinned core SHA
+  (#155).
+- 168 generated schema reference pages on the docs site (#195): one page per payload
+  schema under the event families, the shared schemas, the normative envelope and the
+  producer-row pages; the three envelope pages label the normative envelope against its
+  CloudEvents profile. Each payload page names its registered event type. `scripts/schema_pages.py --check` guards them against drift from the source
+  schemas and runs in `make lint` and in the docs build, which now also triggers on
+  `contracts/`, `schemas/` and producer-contract changes.
+  - Diagrams render at build time in CI from digest-pinned images (ADR-0006) — Mermaid
+    through Playwright Chromium and PlantUML through a pinned server container — so the
+    published pages carry rendered `.dk-diagram` figures with no client-side drawing.
+- A black-box BDD suite for the event contract, first slice (#197, epic #121): Gherkin
+  scenarios under `tests/scenarios/<area>/<behaviour>/<behaviour>.feature`, bound by
+  pytest-bdd (new in the `dev` dependency group) and run on every PR in `make test-fast` and
+  the CI suite. The `envelope/` area (Python binding only) describes the
+  `conformance/fixtures/class_taxonomy/` fixtures without copying them: canonical envelopes
+  are accepted, invalid ones are refused with the code their fixture pins, an unregistered
+  event type is refused, and legacy lanes resolve as pinned. Nothing changes in the package
+  or its public API.
+  - `scripts/ci/scenario_contract.py` (stdlib only, no JDK) checks the layout, the closed tag
+    vocabulary (`@promise:PR-EVENTS-<AREA>-NNN`, unique across the suite; `@wip` with owner
+    and start date; the `@jvm` binding tag), that every step binds exactly once, each area's
+    `README.md` steps table and its `PROMISES.md` binding declarations. Step definitions are
+    read through a registry keyed by binding name; until D3 (#199) or D4 (#270) adds a `jvm`
+    source, any `jvm` claim is a `BAD_BINDING_DECLARATION`. Every rule has a broken fixture
+    under `tests/fixtures/scenario_contract/`.
+  - The required `acceptance` check runs the contract check and the scenarios as named steps
+    on every PR, since `ci.yml`'s `suite` is label-gated and not required.
+  - The class-taxonomy fixture lister and the eight-class envelope verdict are now shared,
+    test-only helpers in `tests/support/`, used by the conformance class, determinism and
+    strict-journal tests as well as the scenarios.
+- The BDD suite's second slice (#198, epic #121): two new Python-bound scenario areas under
+  `tests/scenarios/`, run by the required `acceptance` check with no workflow change. They
+  describe the packaged fixtures without copying them, and reuse the `envelope/` step wording
+  where it fits. Nothing changes in the package or its public API.
+  - `ledger/` holds `persistence.append_event` to the `conformance/fixtures/ledger_append/`
+    write contract (#118, #120): an accepted append adds exactly the pinned `expected_line`, a
+    refused append leaves the ledger byte-identical (or absent), a torn tail is refused, and
+    NaN is refused.
+  - `replay/` folds every `lifecycle/replay` and `decisionpoint/replay` stream to the
+    `<stem>_output.json` it pins (#119, #120), in file order and with its rows reversed or
+    shuffled.
+  - The append runner and the stream-to-output pairing are test-only helpers in
+    `tests/support/`.
+- BDD scenarios for two more contract areas, and the first Cucumber-JVM binding of them (#199,
+  scope D3 of #117). `tests/scenarios/upcast/` states how a legacy log row is read into a
+  CloudEvent (mapped to the exact golden bytes its corpus case pins, passed through with its
+  pinned codes, idempotent, refused in strict use with the first pinned code), driven by the
+  upcast corpus groups `cli`, `conformance` and `diary`. `tests/scenarios/compatibility/` states
+  the 8.0.0 cutover boundary: `validate_event` accepts what the removed gate refused, and the
+  strict journal profile refuses it with the codes each `cutover_boundary` fixture pins.
+  - Every `upcast/` scenario is tagged `@jvm` and runs twice on the same feature files: under
+    pytest-bdd and under Cucumber-JVM 7.20.1 (the version core's `acceptance-jvm/` uses) against
+    the Java `Upcaster`. The new `:java-binding:scenarios` task runs it through Cucumber's CLI as
+    part of `check`, so of `verifyAll` and the required `service-gate`; `service.yml` now also
+    builds when `tests/scenarios/` changes.
+  - `scripts/ci/scenario_contract.py` registers a `jvm` step source: it reads Cucumber-JVM step
+    annotations from Java source as text (no JDK), so an `@jvm` step without exactly one Java
+    definition fails the required `acceptance` check. A binding may now take several step
+    folders (`--steps jvm=DIR` repeated), for D4 (#270).
+  - The step helpers stay test-only (`tests/support/upcast_corpus.py`,
+    `tests/support/cutover_boundary.py`, C-007); no package API changes.
+- A nightly, informational SonarCloud scan for the Python package and the JVM modules
+  (#232). `.github/workflows/sonar.yml` runs on `schedule` and `workflow_dispatch` only, never
+  on `pull_request`, so it adds no required check: it generates its own Python and JaCoCo
+  coverage in the same job from the scanned revision, skips green when `SONAR_TOKEN` is absent,
+  and reports the quality gate in the run summary. See `docs/guides/contributing.md`.
+- `diary.decode_actor` accepts an optional fifth key `profile_source` on the structured
+  status actor: `{role, profile, tool, model}` or those four plus `profile_source` ∈
+  {`invocation`, `flag`, `agent_string`, `wp_frontmatter`, `null`}, `null` exactly when
+  `profile` is `null` (core's rule). Unknown keys and sources still fail closed. The producer
+  contract's `actorbinding` (`lane.transitioned.v1`, `wp.innerstate.changed.v1`) and the
+  registry's lifted `actor` schema gain the same optional member, so the Python and Java
+  CloudEvents validators accept it too. New valid and invalid producer-row fixtures, a
+  status-diary replay golden, eleven upcast corpus cases and the packaged decoder/schema parity
+  gate `conformance/test_status_actor.py`. Unblocks core spec-kitty/spec-kitty#6721 (#263).
+- BDD suite D4: the `tests/scenarios/status/` area, 16 promises driven by the committed fixtures and corpus, never copying them (#270).
+  - `append/`: every `status_append` fixture is appended as its pinned bytes, or refused with its pinned refusal class.
+  - `replay/`: every `status_diary/replay` stream reduces to its recorded output, in its recorded, reversed and a shuffled order.
+  - `transition/`: the parity corpus is well formed, names its refusals from the closed vocabularies, and reaches every reason or explains it in `unreachable.json`. `validate_transition`'s edge check admits exactly the edges the corpus accepts unforced (of those, only the review-rejection family still needs force, as documented), refuses every illegal twin unless forced, and refuses every one-request case the corpus refuses as `illegal_transition`.
+  - `actor/`: the 4-key and 5-key structured status actor decode to themselves, and the `profile_source` null-ness and unknown-value fixtures are refused, by the decoder and the `actorbinding` schema alike.
+  - Cucumber-JVM binds two promises against the services, through `verifyAll` and `service-gate`: `APPEND-003` (`@jvm`) against `service/event-log`'s `StatusRowEncoder`, and `TRANSITION-007` (`@jvm-only`: there is no Python write fold) against `service/command-cli`'s authority over every domain-layer parity case.
+- BDD suite: JVM runners are scoped (#284). `tests/scenarios/jvm-runners.json` names each Cucumber-JVM runner's Gradle project, glue package and areas. The new build-logic plugin `events.scenarios` registers each project's `scenarios` task from it (`:java-binding`, `:event-log`, `:command-cli`), and the contract check reads it too: a runner's Java steps serve only its areas, a JVM-claiming scenario outside every runner is `JVM_SCENARIO_NOT_RUN`, and a malformed registry, a missing glue folder or overlapping areas is `BAD_RUNNER`. The `acceptance` contract step passes the registry.
+- BDD suite: the `@jvm-only` tag and the `jvm` promise Binding, for a promise only the JVM services implement, the mirror of an area bound in Python only. The contract check binds such a scenario against the `jvm` step source alone, pytest-bdd skips it, and it never combines with `@jvm` (operator ruling on #289).
+- BDD suite: the `@manual` tag, with a required non-empty `@manual-reason:<text>`, for a specified promise this repository's CI cannot run (a host, OS, peer or operator-run step it lacks). It does not gate, pytest-bdd skips it with its reason (only when both tags are present), it never combines with `@wip`, a reason never appears without it, neither tags an `Examples:` block, and its promise keeps Binding `manual` in `PROMISES.md` (#276).
 
 ### Changed
 
@@ -28,6 +139,181 @@ records its releases in `service/CHANGELOG.md` (ADR 0004, amendment of 2026-11-2
 - `.gitattributes` checks out `*.bat` (`gradlew.bat`) with CRLF line endings.
 - `.dockerignore` ignores the Gradle build output (`**/.gradle`, `**/build-logic/build`,
   `**/java/build`) in place of Maven's `**/java/target`.
+- BDD suite coverage hardening (#121):
+  - `PR-EVENTS-LEDGER-002` is now proven over a non-empty ledger for a validation refusal, and
+    the packaged `ledger_append` runner checks each document's keys and that a
+    `LedgerValidationError` document over a well-formed ledger exists (#279).
+  - Every document pinning `LedgerTornTailError` must carry a non-empty `existing_ledger` that
+    does not end in LF, checked in the packaged runner and in the `ledger/` selection step (#280).
+  - `tests/support/ledger_append.py` types its built input as `persistence.LedgerInput` instead
+    of silencing mypy (#282).
+  - Each Cucumber-JVM `scenarios` task fails unless Cucumber ran exactly as many scenarios as the
+    `@jvm`/`@jvm-only` tags select, asked of `scripts/ci/scenario_contract.py --jvm-count <project>`
+    (outline rows counted one each), and drops every `CUCUMBER_*` environment variable before it
+    starts. The task now needs `python3`, or `-Pscenarios.python=<exe>` (#286).
+  - The `upcast/` area binds the `edge` and `transport` corpus groups, in Python and on the JVM:
+    new promises `PR-EVENTS-UPCAST-008` to `010`, and `edge`/`transport` rows for `006` and `007`,
+    so the strict-use `ALREADY_CLOUDEVENT` exemption runs; a guard fails if a corpus group goes
+    unbound or no strict-use case pins that code (#287).
+- The BDD scenario contract check (`scripts/ci/scenario_contract.py`) refuses more and checks
+  more (#302, #304, #305, #306): any tag on an `Examples:` block, a `jvm-runners.json` entry the
+  Gradle build would not run, and a Java regex step that `java.util.regex` would refuse; and it
+  now checks the set of JVM scenarios that ran, not only their number.
+  - No tag may sit on an `Examples:` block (`EXAMPLES_TAG`). pytest-bdd 9 turns such tags into
+    raw pytest marks, so none works there: `@promise:` and `@defect:` raised
+    `PytestUnknownMarkWarning`, and a promise on Examples alone satisfied `MISSING_PROMISE`.
+    The tag reaches no row (#302).
+  - Each Cucumber-JVM `scenarios` task compares the set of scenarios that ran, not only their
+    number. A new `scenarioPickles` task writes `scenario_contract.py --jvm-pickles <project>`:
+    each selected scenario as the JUnit XML names it (Feature name, plus the long pickle name
+    with `#<block>.<row>` for an outline row). The `scenarios` task declares that file as an
+    input and fails on any scenario missing from the report or not expected in it. The check
+    refuses two selected scenarios of one runner under one name (`DUPLICATE_JVM_PICKLE`). The
+    count check stays, and no counter is kept in the registry (#304).
+  - Runner entries are refused (`BAD_RUNNER`) in these cases (#305):
+    - a second entry names the same project;
+    - `testSources` is not the project's own `src/test/java`, which also refuses a folder that
+      belongs to a nested project;
+    - the plugin is only declared (`apply false`, `.apply(false)`, `version "…" apply false`);
+    - a `projectDir` is set in a form the check cannot read, for a project a runner names.
+    The settings reader also reads Kotlin's nested block comments and a Groovy `include` that
+    continues onto the next line.
+  - Regex-mode Java step expressions are refused (`UNSUPPORTED_EXPRESSION`) where
+    `java.util.regex` refuses them and Python does not. That covers a `{` that does not start a
+    quantifier, so `^I have {int} cukes$` and `{,n}`; an illegal repetition range; an unclosed
+    nested class; `(?P`, `(?#` and `(?(`; and Python's inline flags `a` and `L`. Both modes
+    compile with `re.ASCII`, as Java's `\d`, `\w` and `\s` are ASCII, so `{int}` and `{word}`
+    match as in Cucumber; an inline `(?u)`, which ASCII mode cannot express, is refused too.
+    The Java/Python gaps that remain are listed in `tests/scenarios/README.md` (#306).
+- The BDD scenario contract check (`scripts/ci/scenario_contract.py`) is stricter, closing six
+  review minors of #121 in one pull request (#281, #285, #288, #290, #291, #295).
+  - Java step expressions are read by a port of cucumber-expressions 17.1.0 (the version the
+    Gradle build pins), so the check accepts and refuses what Cucumber does: the `{float}`
+    regex is Cucumber's (`2.` and `1e5` no longer match; `1,000.5` does), only whitespace and
+    `\ / { } ( )` can be escaped, an alternative made only of optionals is refused, and
+    whitespace may stand inside an optional (#285).
+  - `check_tree()` called without step sources reads what the CLI reads: `python`, plus the
+    JVM runners of `tests/scenarios/jvm-runners.json` for the real tree only. The CLI no longer
+    loads the real registry for a `--features` fixture tree. The acceptance no-JDK workflow
+    test also forbids `java ` and `sdk` (#288).
+  - `@wip`, `@wip-owner:` and `@wip-since:` on an `Examples:` block are refused (`EXAMPLES_TAG`):
+    pytest-bdd turns them into raw marks, so the row failed instead of running as an xfail
+    (#290). `@manual` with `@jvm` or `@jvm-only` is refused
+    (`MANUAL_WITH_JVM`) instead of silently dropping the JVM claim (#291).
+  - Each `jvm-runners.json` entry is checked against the Gradle build: its project is included
+    in `settings.gradle.kts`, its `testSources` lie in that project's directory, and the
+    project's build file applies `id("events.scenarios")` (#295).
+  - `tests/scenarios/README.md` states that a shared step wording may be bound per area, with
+    the area README saying what it means there (#281).
+- Pull requests record their changelog entry as a fragment,
+  `docs/changelog/unreleased/<issue>-<slug>.md`, instead of editing `CHANGELOG.md` (#175,
+  ADR 0005), so parallel pull requests stop colliding on `[Unreleased]`. The folder holds
+  entries, not pages: the docs build leaves it out.
+  - `scripts/changelog.py` checks the fragments, previews `[Unreleased]`, and `collect`s
+    them into `CHANGELOG.md` at release time in the existing shape; the released history is
+    untouched.
+  - `make lint` runs `check` and `guard`; `guard` fails a pull request that edits
+    `[Unreleased]` by hand.
+  - `publish-pypi.yml` runs `release-check` before it builds (no pending fragment, a section
+    for the tagged version) and pins its actions by commit SHA, per the charter's Quality Gates.
+- The page lists in `docs/changelog/README.md` and `docs/adr/README.md` are generated from
+  the pages when the docsite builds (`scripts/docs_index.py`, #176, ADR 0005), so a pull
+  request that adds a changelog page or an ADR no longer edits either index. `make lint`
+  runs `--check`, which keeps the committed index free of a hand list.
+- The required-check workflows report on every pull request (#177, ADR 0005 D3).
+  - `service.yml` and `docs-site.yml` drop their pull-request path filters so `service-gate`
+    and `docs-build` always report; an in-job diff of the PR's SHAs skips the heavy work when
+    the change misses their paths.
+  - A `pr:pause-ci` label pauses a PR's CI (`pr-pause-ci.yml`, as in core).
+  - Every action in the changed workflows is pinned by commit SHA.
+- The repository does not use a GitHub merge queue (#177, ADR 0005 D3, amended 2026-11-02): in
+  core a queue duplicated CI runs instead of avoiding reruns. No workflow runs on `merge_group`.
+  The ruleset on `main` requires the checks `acceptance`, `cross-repo-harness-tests`,
+  `service-gate` and `docs-build`, with "up to date before merging" off. `ci.yml`'s `suite`
+  keeps its squad-label gate and is no longer a required check, so it no longer runs on
+  `opened` and `ready_for_review`.
+- The docs site now runs on doc-kitty 0.6.0 (#181), whose native exclusion keeps
+  `docs/changelog/unreleased/` out of the site: the loader `exclude:` in
+  `site/astro.config.mjs` drops the folder from routes, sidebar, search, sitemap, rss,
+  llms.txt and the ADR hub, and the local gates skip it through `--exclude` in
+  `npm run validate` (toolkit ADR-0070). The docs-site workflow's stopgap that removed
+  the folder from its checkout is gone; fragments are now excluded natively everywhere.
+  - ADR 0005 carries a dated amendment recording that the fragments folder holds entries,
+    not pages, and that no docs gate flags it any more.
+- Changelog fragments may use `section: Compatibility` (#186). `collect` writes it last
+  under `[Unreleased]`, where every released section that has one already carries it.
+- The two release lines keep separate changelogs (#196, ADR 0004 amended 2026-11-29). Service
+  (`service-v*`) entries are fragments in `docs/changelog/unreleased-service/` and fold into
+  `service/CHANGELOG.md`; package (`v*`) entries stay in `docs/changelog/unreleased/` and fold
+  into `CHANGELOG.md`. A package release no longer collects service entries.
+  - `scripts/changelog.py collect --version X.Y.Z` reads only the package folder;
+    `collect --service-version service-vX.Y.Z` reads only the service folder and cuts the
+    service section; `preview --line service` and `release-check --service-version` do the same
+    for the service line. `check` and `guard` (`make lint`) cover both folders and both changelogs.
+  - `guard` also allows a filing correction: whole `[Unreleased]` entries moved out, each found
+    verbatim in the other line's changelog. The service entries recorded under `CHANGELOG.md`'s
+    `[Unreleased]` since the cutover moved this way into `service/CHANGELOG.md`, under the
+    `service-v0.1.0-rc.1` and backfilled `service-v0.1.0-rc.2` sections.
+  - The docs site and its local gates leave `docs/changelog/unreleased-service/` out, as they do
+    `docs/changelog/unreleased/`.
+- The packaged status-transition parity corpus
+  (`spec_kitty_events.conformance`, `status_transition_parity/`) gains eight `oracle: protocol`
+  cases for `policy_metadata.wp_window` (#229), so it has 266. No event schema, payload model or
+  accept/reject boundary changes; the write service that relays the key ships on the `service-v*`
+  line (`service/CHANGELOG.md`).
+- The packaged `spec_kitty_events.conformance` `status_transition_parity` corpus gains an
+  optional `implementationEvidencePresent` key (boolean or null) on a request unit, in
+  `case.schema.json`, `status_transition_parity/README.md` and `conformance/README.md`. It is
+  core's request-only `implementation_evidence_present`: it is never part of a unit's rows.
+  `scripts/conformance/generate_transition_parity.py` passes it to core's `emit_status_transition`
+  and names it on the wire unit only when a case sets it. Five oracle-backed cases are added,
+  generated by running core at the pinned SHA: `guard-evidence-explicit-false` (refused with
+  `implementation_evidence_required`), `guard-evidence-explicit-true`,
+  `guard-evidence-explicit-true-subtasks-incomplete` (refused for subtasks, so the field never
+  affects that half), `guard-evidence-explicit-false-forced` and
+  `guard-evidence-explicit-false-other-transition` (both accepted). `unreachable.json` drops its
+  `partial` entry for `implementation_evidence_required`, because both halves are now reached, and
+  restates why no wire request can produce `workspace_context_required`. Consumers that validate
+  units against their own copy of the schema must allow the new key (#236; #224).
+- `spec_kitty_events.status_log` now sanitises tuples recursively, as core's sanitiser does, so a PII key inside a tuple-held object is dropped (#237; #231 item 4.1).
+- `encode_status_row` and `sanitize_status_row` refuse unencodable input with typed errors: new `IntegerTooLarge` (an integer past the interpreter's int-to-str digit limit, no longer misreported as `NonFiniteNumber`), `NonStringKey` and `UnsupportedValue`, all `StatusRowRefused` subclasses. `NonFiniteNumber` is raised only for non-finite floats. Core leaks a bare `ValueError`/`TypeError` for oversized integers and non-JSON values, but for non-string keys (`int`/`float`/`bool`/`None`) core's `serialize_event_line` coerces them through `json.dumps` and writes the row, as the `11.4.0` encoder did; `NonStringKey` is a deliberate narrowing, and none of these inputs is reachable from `json.loads` (#237; #231 item 4.2). Oversized integers now raise `IntegerTooLarge` instead of `NonFiniteNumber`.
+- Session timestamps are parsed with the CPython 3.11 `fromisoformat` port on every interpreter, instead of the interpreter's own `fromisoformat` on 3.11+. Output on 3.11+ is now core-exact for malformed or edge-case session timestamps (for example `+00:00:00.000001`), and bytes no longer differ between 3.10, 3.11 and 3.13; on 3.11+ the `session_duration_s` bytes for some malformed timestamps change from `11.4.0` (#237; #231 item 4.4).
+- **The nightly Sonar scan now sees coverage for every Java module and imports every module's JaCoCo report (#234, #235).**
+  - Before: only `service/` and `service/command-cli/` produced JaCoCo XML, so `java/` showed zero coverage; library types came from the whole `modules-2` cache glob; the workflow scanned after a cancel, passed an unused `GITHUB_TOKEN` to the scan, and did not say in its step summary which build steps failed.
+  - After: `./gradlew verifyAll` writes one JaCoCo XML per Gradle project with main sources, the collect step warns for each missing report and lists the imported reports, the scan resolves library types from explicit Gradle classpaths (`sonarLibraries`, with a warned fallback to the cache glob), the analysis steps use `!cancelled()`, the scan carries `SONAR_TOKEN` only, and the step summary lists each failed build step. `tests/test_sonar_workflow.py` pins these properties. The scan stays informational and no coverage gate changed.
+
+### Fixed
+
+- A pull request from a fork no longer fails the required `cross-repo-harness-tests` check: GitHub
+  withholds the secrets the harness needs from fork runs, so the gate job is skipped there (a pass
+  to the required check) and a `cross-repo-harness-tests deferred (fork PR)` job reports it. A
+  maintainer reviews the fork diff, then runs the harness on an upstream branch at the same head
+  before merge (`docs/guides/contributing.md`, "Pull requests from forks"); no workflow hands a
+  secret to fork code on its own (#95).
+- The agent guide (`AGENTS.md`) no longer says `service.yml` runs on a merge group, a leftover
+  of the merge queue that #177 removed (#191).
+- `spec_kitty_events.diary.reduce_parsed` no longer lets an earlier annotation's `agent`, `shell_pid` or `shell_pid_created_at` replant override a later claim's triple (#297). An `{agent: stale}` annotation, then a re-claim by codex with pid 222, used to reduce to `agent=stale, shell_pid=222`. It now reduces to `agent=codex, shell_pid=222`. A later real claim, ordered after the annotation by `(at, event_id)`, now owns the whole triple over any earlier annotation, released or not, as the spec-kitty/spec-kitty#7794 fix did for `release_runtime_claim`: the annotation's triple replants are skipped, and a slot the later claim did not write keeps its transition-fold value. An annotation ordered after the claim, or with no later claim, replants as before, and the annotation's other slots always fold. The fold-differential corpus (`scripts/conformance/generate_fold_differential.py`) now records each work package's claim triple beside its lane, and adds eight `claim-*` cases, so Python and the write service's Java fold are compared on claim slots. The packaged replay fixture `status_diary_claim_release_order` gains a WP03 that replants an agent before a later claim, and its golden output and upcast cases are regenerated.
+- `spec_kitty_events.diary.reduce_parsed` no longer erases a re-claim's `agent`, `shell_pid` and `shell_pid_created_at` when an earlier `release_runtime_claim` annotation folds (spec-kitty/spec-kitty#7794): claim, release, then a re-claim by another agent used to reduce to `agent=None`, `shell_pid=None`, and now keeps the later claim's triple. A release ordered after the claim by `(at, event_id)`, or with no later claim, clears as before.
+
+### Compatibility
+
+- `ledger_append` gains one invalid document, `ledger_append/invalid/invalid_payload_existing_ledger.json`
+  (manifest id `ledger-append-invalid-payload-existing-ledger`, `min_version` `11.5.0`): the
+  `invalid_payload` input appended over the well-formed ledger `{"prior": 1}\n` is refused with
+  `LedgerValidationError`, and the ledger is left byte-identical. Additive: no validator, schema
+  or accept/reject boundary moves, and the Python reference already behaves this way. A second
+  binding that opens, truncates or rewrites the ledger before it validates now fails this
+  document; before, every validation refusal started from an absent file. See `COMPATIBILITY.md` (#279).
+- The status-transition parity corpus now has 266 cases, and a unit may carry the optional
+  `implementationEvidencePresent` key. The packaged `case.schema.json` is closed on the unit
+  (`additionalProperties: false`), so a consumer validating against its own copy of the schema
+  from an earlier release rejects the five cases that use the key: refresh that copy. `unreachable.json`
+  no longer carries a `partial` entry for `implementation_evidence_required`; its `partial` object may
+  be empty or absent (#248).
+- A status log row whose actor carries `profile_source` is refused by every reader before
+  `11.5.0`, which fails the whole reduction. Writers must not emit the fifth key until every
+  reader of the log has `11.5.0` as its floor (core raises its floor in
+  spec-kitty/spec-kitty#6721). See `COMPATIBILITY.md` (#263).
 
 ## [11.3.0] - 2026-10-27
 
