@@ -79,11 +79,11 @@ final class AnnotationFold {
   }
 
   /**
-   * {@code WPInnerStateDelta.from_dict}'s {@code bool(data.get("release_runtime_claim", False))}: Python truthiness, so {@code 1} and
-   * {@code "yes"} release and {@code 0}, {@code ""} and {@code null} do not (#298 case 1, operator ruling 2026-11-29).
+   * Whether the delta releases the claim: {@code release_runtime_claim} is {@code true}. {@link StatusRowShape} has already refused any
+   * non-boolean value (#298 case 1, operator re-ruling 2026-12-01), so {@code false} and null (absent) do not release.
    */
   static boolean releases(Map<String, Object> delta) {
-    return StatusRowShape.truthy(delta.get("release_runtime_claim"));
+    return Boolean.TRUE.equals(delta.get("release_runtime_claim"));
   }
 
   private static void mergeSubtasks(Map<String, Object> state, Map<String, Object> delta) {

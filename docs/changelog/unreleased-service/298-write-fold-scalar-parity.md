@@ -2,4 +2,8 @@
 section: Fixed
 ---
 
-- The write service's core-parity fold (`command-cli`) agrees with `diary.reduce` on three hand-written scalar cases (#298, operator ruling 2026-11-29). `AnnotationFold` releases a claim on a Python-truthy `release_runtime_claim` (`1`, `"yes"`), not only on JSON `true`. `StatusRowShape` refuses a JSON float in a transition's `event_id` or `wp_id` and an annotation's `wp_id` or `at`, at the edge and on read-back, instead of spelling it as Java does (`1.0E16`). A numeric `wp_id` already folded into one work package; the package now matches. Each case is in the fold-differential corpus.
+- The write service's core-parity fold (`command-cli`) and `diary.reduce` now read the same hand-written scalar edge cases, both following the Events contract (#298, operator rulings 2026-11-29 and 2026-12-01). `StatusRowShape` applies each rule at the edge and on read-back:
+  - A non-string `wp_id` on a transition or an annotation is refused. Before, the fold keyed a number by its text, where the package kept the raw value.
+  - A non-boolean `delta.release_runtime_claim` is refused. Before, the fold ignored it, where the package released on `bool()`.
+  - A JSON float in a transition's `event_id` or `wp_id` and in an annotation's `wp_id` or `at` is refused, instead of spelled as Java does (`1.0E16`).
+  - Each case is in the fold-differential corpus.

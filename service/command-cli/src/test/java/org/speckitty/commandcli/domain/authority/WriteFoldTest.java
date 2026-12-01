@@ -495,27 +495,37 @@ class WriteFoldTest {
     }
   }
 
-  /** #298 case 2: a transition and an annotation with {@code wp_id: 1} are one work package {@code "1"}, as the package now keys both. */
+  /**
+   * #298 case 2 (operator re-ruling 2026-12-01): the contract types {@code wp_id} as a string, so a number, boolean, null, array or
+   * object on a transition or an annotation makes the log unreducible, as it is to the package's reader.
+   */
   @Test
-  void aNumericWpIdOnATransitionAndAnAnnotationIsOneWorkPackage() {
-    Map<String, Object> claim = AuthorityFixtures.row("planned", "claimed");
-    claim.put("wp_id", java.math.BigInteger.ONE);
-    Map<String, Object> note = annotation("WP01", delta(Map.of("agent", "bob")));
-    note.put("wp_id", java.math.BigInteger.ONE);
-    FoldView folded = WriteFold.fold(List.of(claim, note));
-    assertThat(folded.all()).containsOnlyKeys("1");
-    assertThat(folded.of("1").lane()).isEqualTo(Lane.CLAIMED);
-    assertThat(folded.of("1").agent()).isEqualTo("bob");
+  void aNonStringWpIdOnATransitionOrAnAnnotationIsUnreducible() {
+    for (Object wpId : java.util.Arrays.asList(java.math.BigInteger.ONE, true, null, List.of("WP01"), Map.of("id", "WP01"))) {
+      Map<String, Object> claim = AuthorityFixtures.row("planned", "claimed");
+      claim.put("wp_id", wpId);
+      assertThatThrownBy(() -> WriteFold.fold(List.of(claim))).as("transition " + wpId)
+          .isInstanceOf(UnreducibleLog.class).hasMessageContaining("wp_id");
+      Map<String, Object> note = annotation("WP01", delta(Map.of("agent", "bob")));
+      note.put("wp_id", wpId);
+      assertThatThrownBy(() -> WriteFold.fold(List.of(AuthorityFixtures.row("planned", "claimed"), note))).as("annotation " + wpId)
+          .isInstanceOf(UnreducibleLog.class).hasMessageContaining("wp_id");
+    }
   }
 
-  /** #298 case 1 (operator ruling 2026-11-29): {@code release_runtime_claim} releases on Python truthiness, as the package's {@code bool()}. */
+  /**
+   * #298 case 1 (operator re-ruling 2026-12-01): the contract types {@code release_runtime_claim} as a boolean, so a non-boolean makes
+   * the log unreducible instead of being read with Python truthiness. {@code true} releases; {@code false} and null (absent) do not.
+   */
   @Test
-  void aReleaseRuntimeClaimReleasesOnPythonTruthiness() {
-    for (Object flag : List.of(true, java.math.BigInteger.ONE, "yes", 0.5, List.of(0), Map.of("a", 1))) {
-      assertThat(releasedAgent(flag)).as("truthy " + flag).isNull();
+  void aReleaseRuntimeClaimIsABooleanOrTheLogIsUnreducible() {
+    for (Object flag : List.of(java.math.BigInteger.ONE, java.math.BigInteger.ZERO, "yes", "", 0.5, List.of(0), List.of(), Map.of("a", 1))) {
+      assertThatThrownBy(() -> releasedAgent(flag)).as("non-boolean " + flag)
+          .isInstanceOf(UnreducibleLog.class).hasMessageContaining("delta.release_runtime_claim");
     }
-    for (Object flag : java.util.Arrays.asList(false, java.math.BigInteger.ZERO, "", 0.0, List.of(), Map.of(), null)) {
-      assertThat(releasedAgent(flag)).as("falsy " + flag).isEqualTo("codex");
+    assertThat(releasedAgent(true)).as("true").isNull();
+    for (Object flag : java.util.Arrays.asList(false, null)) {
+      assertThat(releasedAgent(flag)).as(String.valueOf(flag)).isEqualTo("codex");
     }
   }
 

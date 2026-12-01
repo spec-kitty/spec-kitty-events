@@ -508,16 +508,31 @@ def _refuse_float(data: Mapping[str, Any], fields_: tuple[str, ...], row: str) -
             raise ValueError(f"{row}.{name} must not be a JSON float")
 
 
-def _wp_id_text(value: Any) -> str:
-    """A transition's ``str(wp_id)``, the spelling an annotation's is keyed by too (#298 case 2).
+def _wp_id(data: Mapping[str, Any], row: str) -> str:
+    """The row's ``wp_id``, which the contract types as a string (#298 case 2).
 
-    A list or object was never a usable transition key (the reducer could not
-    hash it), so it stays refused instead of becoming readable through
-    ``str()``. An annotation's ``wp_id`` is still a plain ``str()`` (#320).
+    Operator re-ruling 2026-12-01: a number, boolean, ``null``, list or object
+    is refused rather than ``str()``-coerced, on transitions and annotations
+    alike, so the package and the write service's fold read the same rows.
     """
-    if isinstance(value, (list, dict)):
-        raise TypeError(f"wp_id must be a scalar, got {type(value).__name__}")
-    return str(value)
+    value = data["wp_id"]
+    if not isinstance(value, str):
+        raise ValueError(f"{row}.wp_id must be a string, got {type(value).__name__}")
+    return value
+
+
+def _release_flag(value: Any) -> bool:
+    """``release_runtime_claim`` as the contract types it: a boolean (#298 case 1).
+
+    Operator re-ruling 2026-12-01: a non-boolean (``1``, ``"yes"``, ``0``, ``""``)
+    is refused instead of ``bool()``-coerced; ``null`` reads as absent, like the
+    delta's other optional fields.
+    """
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise ValueError(f"release_runtime_claim must be a boolean, got {type(value).__name__}")
+    return value
 
 
 @dataclass(frozen=True)
@@ -595,9 +610,7 @@ class StatusEvent:
         return cls(
             event_id=data["event_id"],
             mission_slug=data.get("mission_slug") or data.get("feature_slug", ""),
-            # Keyed by its text, as an annotation's is, so ``wp_id: 1`` on both
-            # kinds is one work package ``'1'`` (#298 case 2).
-            wp_id=_wp_id_text(data["wp_id"]),
+            wp_id=_wp_id(data, "StatusEvent"),
             from_lane=cls._coerce_lane(data["from_lane"]),
             to_lane=cls._coerce_lane(data["to_lane"]),
             at=data["at"],
@@ -851,7 +864,7 @@ class WPInnerStateDelta:
                 list(tracker_refs_replace_raw) if tracker_refs_replace_raw is not None else None
             ),
             review=review,
-            release_runtime_claim=bool(data.get("release_runtime_claim", False)),
+            release_runtime_claim=_release_flag(data.get("release_runtime_claim")),
             **scalars,
         )
 
@@ -913,7 +926,7 @@ class InnerStateChanged:
         return cls(
             event_id=event_id,
             kind=kind,
-            wp_id=str(data["wp_id"]),
+            wp_id=_wp_id(data, "InnerStateChanged"),
             at=str(data["at"]),
             # decode_actor: a dict resolved-binding actor round-trips
             # uncorrupted; a scalar is ``str``-coerced.

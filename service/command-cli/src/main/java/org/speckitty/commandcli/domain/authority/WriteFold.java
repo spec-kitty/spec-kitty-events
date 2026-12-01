@@ -87,7 +87,8 @@ public final class WriteFold {
 
   /**
    * Python's {@code str(value)} for the fields core coerces with it ({@code InnerStateChanged.at} and {@code wp_id}): None and booleans
-   * spell as Python does. A float never reaches it: {@link StatusRowShape} refuses one in every field spelled here (#298).
+   * spell as Python does. A float never reaches it, and a {@code wp_id} is always a string: {@link StatusRowShape} refuses anything
+   * else (#298).
    */
   static String pyText(Object value) {
     return switch (value) {

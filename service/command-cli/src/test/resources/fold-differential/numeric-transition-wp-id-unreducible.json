@@ -1,0 +1,23 @@
+{
+  "expected": {
+    "unreducible": "DiaryError"
+  },
+  "id": "numeric-transition-wp-id-unreducible",
+  "log": [
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": "01J00000000000000000000001",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": 1
+    }
+  ],
+  "notes": "#298 case 2 (operator re-ruling 2026-12-01). A transition wp_id 1 (a JSON integer): the contract types wp_id as a string, so both folds refuse the log. Before, the package keyed it by the integer and the Java fold by its text."
+}

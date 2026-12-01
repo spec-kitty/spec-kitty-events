@@ -225,46 +225,79 @@ def _cases() -> List[Case]:
     return [*_lane_cases(), *_claim_cases(), *_scalar_cases()]
 
 
-#: The reader refusals a case may record as ``unreducible`` besides an unorderable sort (#298
-#: case 3); any other reader refusal means the case itself is malformed and must raise.
-_RECORDED_REFUSALS = ("must not be a JSON float",)
+#: The reader refusals a case may record as ``unreducible`` besides an unorderable sort (#298:
+#: a float, a non-string ``wp_id``, a non-boolean ``release_runtime_claim``); any other reader
+#: refusal means the case itself is malformed and must raise.
+_RECORDED_REFUSALS = ("must not be a JSON float", "must be a string", "must be a boolean")
 
 
 def _scalar_cases() -> List[Case]:
-    """#298: hand-written scalar edge cases (operator ruling 2026-11-29)."""
+    """#298: hand-written scalar edge cases (operator rulings 2026-11-29 and 2026-12-01)."""
+    claimed = [
+        *(
+            transition(_id(40 + n), wp, "planned", "claimed", _at(1))
+            for n, wp in enumerate(("WP01", "WP02", "WP03"))
+        ),
+        *(
+            annotation(_id(50 + n), wp, _at(2), {"agent": "bob", "shell_pid": 7})
+            for n, wp in enumerate(("WP01", "WP02", "WP03"))
+        ),
+    ]
     return [
         {
-            "id": "numeric-wp-id-is-one-work-package",
+            "id": "numeric-transition-wp-id-unreducible",
             "notes": (
-                "#298 case 2. A transition and an annotation both carry wp_id 1 (a JSON integer). "
-                "The package keys both by str(wp_id), so they are one work package '1' that is "
-                "claimed and holds the annotation's agent. Before the fix the package keyed the "
-                "transition by the integer and the annotation by its text, two WPs; Java merged them."
+                "#298 case 2 (operator re-ruling 2026-12-01). A transition wp_id 1 (a JSON "
+                "integer): the contract types wp_id as a string, so both folds refuse the log. "
+                "Before, the package keyed it by the integer and the Java fold by its text."
+            ),
+            "log": [transition(ULID_A, 1, "planned", "claimed", _at(1))],
+        },
+        {
+            "id": "numeric-annotation-wp-id-unreducible",
+            "notes": (
+                "#298 case 2 (operator re-ruling 2026-12-01). An annotation wp_id 1 (a JSON "
+                "integer) is refused by both folds. Before, both str()-coerced it to WP '1'."
             ),
             "log": [
-                transition(ULID_A, 1, "planned", "claimed", _at(1)),
+                transition(ULID_A, "WP01", "planned", "claimed", _at(1)),
                 annotation(ULID_B, 1, _at(2), {"agent": "bob"}),
             ],
         },
         {
-            "id": "truthy-release-runtime-claim-releases",
+            "id": "numeric-release-runtime-claim-unreducible",
             "notes": (
-                "#298 case 1. release_runtime_claim releases on Python truthiness: 1 (WP01) and "
-                "'yes' (WP02) clear the annotation-planted agent and shell_pid, 0 (WP03) keeps them. "
-                "Before the fix Java released only on JSON true."
+                "#298 case 1 (operator re-ruling 2026-12-01). release_runtime_claim 1: the contract "
+                "types it as a boolean, so both folds refuse the log. Before, the package released "
+                "on bool(1) and the Java fold ignored it."
             ),
             "log": [
-                *(
-                    transition(_id(40 + n), wp, "planned", "claimed", _at(1))
-                    for n, wp in enumerate(("WP01", "WP02", "WP03"))
-                ),
-                *(
-                    annotation(_id(50 + n), wp, _at(2), {"agent": "bob", "shell_pid": 7})
-                    for n, wp in enumerate(("WP01", "WP02", "WP03"))
-                ),
+                *claimed[::3],
                 annotation(_id(60), "WP01", _at(3), {"release_runtime_claim": 1}),
-                annotation(_id(61), "WP02", _at(3), {"release_runtime_claim": "yes"}),
-                annotation(_id(62), "WP03", _at(3), {"release_runtime_claim": 0}),
+            ],
+        },
+        {
+            "id": "text-release-runtime-claim-unreducible",
+            "notes": (
+                "#298 case 1 (operator re-ruling 2026-12-01). release_runtime_claim 'yes' is refused "
+                "by both folds."
+            ),
+            "log": [
+                *claimed[::3],
+                annotation(_id(60), "WP01", _at(3), {"release_runtime_claim": "yes"}),
+            ],
+        },
+        {
+            "id": "boolean-release-runtime-claim",
+            "notes": (
+                "#298 case 1 control. release_runtime_claim true (WP01) clears the annotation-planted "
+                "agent and shell_pid; false (WP02) and null, read as absent (WP03), keep them."
+            ),
+            "log": [
+                *claimed,
+                annotation(_id(60), "WP01", _at(3), {"release_runtime_claim": True}),
+                annotation(_id(61), "WP02", _at(3), {"release_runtime_claim": False}),
+                annotation(_id(62), "WP03", _at(3), {"release_runtime_claim": None}),
             ],
         },
         {

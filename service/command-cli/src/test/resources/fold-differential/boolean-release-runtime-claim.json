@@ -7,9 +7,9 @@
       "shell_pid_created_at": null
     },
     "WP02": {
-      "agent": null,
+      "agent": "bob",
       "lane": "claimed",
-      "shell_pid": null,
+      "shell_pid": 7,
       "shell_pid_created_at": null
     },
     "WP03": {
@@ -19,7 +19,7 @@
       "shell_pid_created_at": null
     }
   },
-  "id": "truthy-release-runtime-claim-releases",
+  "id": "boolean-release-runtime-claim",
   "log": [
     {
       "actor": "implementer-a",
@@ -100,7 +100,7 @@
       "actor": "implementer-a",
       "at": "2026-01-01T00:00:03+00:00",
       "delta": {
-        "release_runtime_claim": 1
+        "release_runtime_claim": true
       },
       "event_id": "01J00000000000000000000060",
       "kind": "annotation",
@@ -110,7 +110,7 @@
       "actor": "implementer-a",
       "at": "2026-01-01T00:00:03+00:00",
       "delta": {
-        "release_runtime_claim": "yes"
+        "release_runtime_claim": false
       },
       "event_id": "01J00000000000000000000061",
       "kind": "annotation",
@@ -120,12 +120,12 @@
       "actor": "implementer-a",
       "at": "2026-01-01T00:00:03+00:00",
       "delta": {
-        "release_runtime_claim": 0
+        "release_runtime_claim": null
       },
       "event_id": "01J00000000000000000000062",
       "kind": "annotation",
       "wp_id": "WP03"
     }
   ],
-  "notes": "#298 case 1. release_runtime_claim releases on Python truthiness: 1 (WP01) and 'yes' (WP02) clear the annotation-planted agent and shell_pid, 0 (WP03) keeps them. Before the fix Java released only on JSON true."
+  "notes": "#298 case 1 control. release_runtime_claim true (WP01) clears the annotation-planted agent and shell_pid; false (WP02) and null, read as absent (WP03), keep them."
 }
