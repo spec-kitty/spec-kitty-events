@@ -48,7 +48,9 @@ def _set_ported(root: Path, version: str) -> None:
     text = path.read_text(encoding="utf-8")
     current = guard.ported_version(root)
     path.write_text(
-        text.replace(f'PORTED_EVENTS_VERSION = "{current}"', f'PORTED_EVENTS_VERSION = "{version}"'),
+        text.replace(
+            f'PORTED_EVENTS_VERSION = "{current}"', f'PORTED_EVENTS_VERSION = "{version}"'
+        ),
         encoding="utf-8",
     )
 
@@ -57,7 +59,9 @@ def _set_package(root: Path, version: str) -> None:
     path = root / guard.PYPROJECT
     current = guard.package_version(root)
     text = path.read_text(encoding="utf-8")
-    path.write_text(text.replace(f'version = "{current}"', f'version = "{version}"', 1), encoding="utf-8")
+    path.write_text(
+        text.replace(f'version = "{current}"', f'version = "{version}"', 1), encoding="utf-8"
+    )
 
 
 def _agree(root: Path, version: str) -> None:
@@ -84,7 +88,9 @@ def test_the_rc3_shape_is_refused(tree: Path) -> None:
     found = guard.problems(tree)
 
     assert len(found) == 2
-    assert all("is 11.3.0, but the service is built against package 11.5.0" in problem for problem in found)
+    assert all(
+        "is 11.3.0, but the service is built against package 11.5.0" in problem for problem in found
+    )
     assert guard.main(["--root", str(tree)]) == 1
 
 
@@ -96,7 +102,9 @@ def test_one_stale_source_is_refused_and_named(tree: Path, stale: str) -> None:
     found = guard.problems(tree)
 
     assert len(found) == 1
-    assert ("specKittyEventsVersion" if stale == "manifest" else "PORTED_EVENTS_VERSION") in found[0]
+    assert ("specKittyEventsVersion" if stale == "manifest" else "PORTED_EVENTS_VERSION") in found[
+        0
+    ]
     assert f"built against package {package}" in found[0]
 
 
@@ -108,7 +116,9 @@ def test_a_package_bump_without_regeneration_is_refused(tree: Path) -> None:
     assert guard.main(["--root", str(tree)]) == 1
 
 
-def test_a_missing_or_duplicated_port_pin_fails_closed(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_missing_or_duplicated_port_pin_fails_closed(
+    tree: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = tree / guard.REDUCER
     text = path.read_text(encoding="utf-8")
     path.write_text(text.replace("PORTED_EVENTS_VERSION =", "PORTED_VERSION ="), encoding="utf-8")
@@ -119,9 +129,19 @@ def test_a_missing_or_duplicated_port_pin_fails_closed(tree: Path, capsys: pytes
 
 def test_the_script_runs_standalone(tree: Path) -> None:
     _agree(tree, "11.5.0")
-    passed = subprocess.run([sys.executable, str(SCRIPT), "--root", str(tree)], capture_output=True, text=True, check=False)
+    passed = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(tree)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     _set_manifest(tree, "11.3.0")
-    refused = subprocess.run([sys.executable, str(SCRIPT), "--root", str(tree)], capture_output=True, text=True, check=False)
+    refused = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(tree)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
     assert passed.returncode == 0, passed.stdout + passed.stderr
     assert "all name 11.5.0" in passed.stdout

@@ -35,7 +35,9 @@ MANIFEST = Path("service/src/test/resources/conformance/manifest.json")
 REDUCER = Path(
     "service/event-log/src/main/java/org/speckitty/missionstatus/domain/readmodel/reducer/StatusReducer.java"
 )
-_PORTED = re.compile(r'public\s+static\s+final\s+String\s+PORTED_EVENTS_VERSION\s*=\s*"([^"]*)"\s*;')
+_PORTED = re.compile(
+    r'public\s+static\s+final\s+String\s+PORTED_EVENTS_VERSION\s*=\s*"([^"]*)"\s*;'
+)
 
 
 def package_version(root: Path) -> str:
@@ -50,7 +52,9 @@ def manifest_version(root: Path) -> str:
 def ported_version(root: Path) -> str:
     found = _PORTED.findall((root / REDUCER).read_text(encoding="utf-8"))
     if len(found) != 1:
-        raise ValueError(f"{REDUCER}: expected one PORTED_EVENTS_VERSION declaration, found {len(found)}")
+        raise ValueError(
+            f"{REDUCER}: expected one PORTED_EVENTS_VERSION declaration, found {len(found)}"
+        )
     return found[0]
 
 
@@ -70,7 +74,9 @@ def problems(root: Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--root", type=Path, default=ROOT, help="repository root (default: this checkout)")
+    parser.add_argument(
+        "--root", type=Path, default=ROOT, help="repository root (default: this checkout)"
+    )
     root = parser.parse_args(argv).root
     try:
         found = problems(root)
@@ -85,7 +91,9 @@ def main(argv: list[str] | None = None) -> int:
             " (StatusReducer.PORTED_EVENTS_VERSION) before tagging a service release (#323)."
         )
         return 1
-    print(f"conformance manifest, PORTED_EVENTS_VERSION and pyproject.toml all name {package_version(root)}")
+    print(
+        f"conformance manifest, PORTED_EVENTS_VERSION and pyproject.toml all name {package_version(root)}"
+    )
     return 0
 
 
