@@ -17,7 +17,7 @@ version the service was checked against, and both ship or decide what ships:
 gate runs this script, so a tag whose three versions differ builds and publishes nothing: the
 goldens are regenerated under the package version and the port is reviewed first.
 
-Standard library only (the release gate runs it with the runner's Python 3.12).
+Standard library only, Python 3.10+.
 """
 
 from __future__ import annotations
@@ -26,7 +26,6 @@ import argparse
 import json
 import re
 import sys
-import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,14 +34,18 @@ MANIFEST = Path("service/src/test/resources/conformance/manifest.json")
 REDUCER = Path(
     "service/event-log/src/main/java/org/speckitty/missionstatus/domain/readmodel/reducer/StatusReducer.java"
 )
+_VERSION = re.compile(r'^version\s*=\s*"([^"]+)"', re.M)
 _PORTED = re.compile(
     r'public\s+static\s+final\s+String\s+PORTED_EVENTS_VERSION\s*=\s*"([^"]*)"\s*;'
 )
 
 
 def package_version(root: Path) -> str:
-    with (root / PYPROJECT).open("rb") as handle:
-        return str(tomllib.load(handle)["project"]["version"])
+    """``[project].version``: the first top-level ``version =`` line, as ``check_version_not_amended.py`` reads it."""
+    match = _VERSION.search((root / PYPROJECT).read_text(encoding="utf-8"))
+    if match is None:
+        raise ValueError(f"{PYPROJECT}: no version declaration")
+    return match.group(1)
 
 
 def manifest_version(root: Path) -> str:
@@ -55,7 +58,7 @@ def ported_version(root: Path) -> str:
         raise ValueError(
             f"{REDUCER}: expected one PORTED_EVENTS_VERSION declaration, found {len(found)}"
         )
-    return found[0]
+    return str(found[0])
 
 
 def problems(root: Path) -> list[str]:
