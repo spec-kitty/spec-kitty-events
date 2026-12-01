@@ -78,6 +78,10 @@ final class SeedKey {
       for (String field : List.of("role", "profile", "tool", "model")) {
         decoded.put(field, record.get(field));
       }
+      // decode_actor keeps the optional fifth key when it is present (spec-kitty-events 11.5.0, #263), so to_dict carries it.
+      if (record.containsKey("profile_source")) {
+        decoded.put("profile_source", record.get("profile_source"));
+      }
       return decoded;
     }
     return value;

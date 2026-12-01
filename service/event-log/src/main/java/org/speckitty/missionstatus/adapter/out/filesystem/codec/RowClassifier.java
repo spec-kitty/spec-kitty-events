@@ -42,6 +42,10 @@ final class RowClassifier {
   private static final Set<String> RETROSPECTIVE_TYPES = Set.of("RetrospectiveCaptured", "RetrospectiveCaptureFailed", "RetrospectiveSkipped");
   private static final List<String> STATUS_REQUIRED = List.of("event_id", "wp_id", "from_lane", "to_lane", "at", "actor", "force", "execution_mode");
   private static final Set<String> ACTOR_FIELDS = Set.of("role", "profile", "tool", "model");
+  private static final String PROFILE_SOURCE = "profile_source";
+  private static final Set<String> PROVENANCE_ACTOR_FIELDS = Set.of("role", "profile", "tool", "model", PROFILE_SOURCE);
+  /** The closed {@code profile_source} vocabulary of {@code decode_actor} (spec-kitty-events 11.5.0, #263); null is also accepted. */
+  private static final Set<String> PROFILE_SOURCES = Set.of("invocation", "flag", "agent_string", "wp_frontmatter");
 
   private RowClassifier() {}
 
@@ -229,15 +233,26 @@ final class RowClassifier {
 
   // ---- shared validators ----------------------------------------------------------------------------------------------------
 
-  /** {@code decode_actor}: a structured binding must have exactly four keys with text or null values; any other value is str()-coerced. */
+  /**
+   * {@code decode_actor} (spec-kitty-events 11.5.0): a structured binding has exactly the four keys {@code role}, {@code profile},
+   * {@code tool}, {@code model}, or those four plus {@code profile_source} (#263), each with a text or null value. A {@code profile_source}
+   * is one of the closed vocabulary or null, and null exactly when {@code profile} is null. Any other value is str()-coerced.
+   */
   private static boolean validActor(Object actor) {
     if (!(actor instanceof Map<?, ?> map)) {
       return true;
     }
-    if (!map.keySet().equals(ACTOR_FIELDS)) {
+    if (!map.keySet().equals(ACTOR_FIELDS) && !map.keySet().equals(PROVENANCE_ACTOR_FIELDS)) {
       return false;
     }
-    return map.values().stream().allMatch(value -> value == null || value instanceof String);
+    if (!map.values().stream().allMatch(value -> value == null || value instanceof String)) {
+      return false;
+    }
+    if (!map.containsKey(PROFILE_SOURCE)) {
+      return true;
+    }
+    Object source = map.get(PROFILE_SOURCE);
+    return (source == null || PROFILE_SOURCES.contains(source)) && (source == null) == (map.get("profile") == null);
   }
 
   /** {@code DoneEvidence.from_dict}, applied only to a truthy value. */

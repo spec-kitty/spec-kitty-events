@@ -60,9 +60,19 @@ def _set_package(root: Path, version: str) -> None:
     path.write_text(text.replace(f'version = "{current}"', f'version = "{version}"', 1), encoding="utf-8")
 
 
-def test_this_checkout_names_one_package_version_in_all_three_places() -> None:
-    assert guard.problems(ROOT) == []
-    assert guard.manifest_version(ROOT) == guard.ported_version(ROOT) == guard.package_version(ROOT)
+def _agree(root: Path, version: str) -> None:
+    _set_package(root, version)
+    _set_manifest(root, version)
+    _set_ported(root, version)
+
+
+def test_three_agreeing_versions_pass(tree: Path) -> None:
+    # Enforced at the release gate only, not on every pull request: a package bump (#319) may land on main
+    # before the goldens are regenerated, and that commit must not be tagged as a service release.
+    _agree(tree, "11.5.0")
+
+    assert guard.problems(tree) == []
+    assert guard.main(["--root", str(tree)]) == 0
 
 
 def test_the_rc3_shape_is_refused(tree: Path) -> None:
@@ -107,11 +117,23 @@ def test_a_missing_or_duplicated_port_pin_fails_closed(tree: Path, capsys: pytes
     assert "found 0" in capsys.readouterr().out
 
 
-def test_the_script_runs_standalone_and_passes_on_this_checkout() -> None:
-    result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, check=False)
+def test_the_script_runs_standalone(tree: Path) -> None:
+    _agree(tree, "11.5.0")
+    passed = subprocess.run([sys.executable, str(SCRIPT), "--root", str(tree)], capture_output=True, text=True, check=False)
+    _set_manifest(tree, "11.3.0")
+    refused = subprocess.run([sys.executable, str(SCRIPT), "--root", str(tree)], capture_output=True, text=True, check=False)
 
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert f"all name {guard.package_version(ROOT)}" in result.stdout
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    assert "all name 11.5.0" in passed.stdout
+    assert refused.returncode == 1
+    assert "::error::" in refused.stdout and "specKittyEventsVersion is 11.3.0" in refused.stdout
+
+
+def test_the_guard_reads_this_checkouts_three_files() -> None:
+    # The paths and the declaration pattern still match the repository (the values may differ between releases).
+    assert guard.package_version(ROOT)
+    assert guard.manifest_version(ROOT)
+    assert guard.ported_version(ROOT)
 
 
 def test_the_release_gate_runs_the_guard_before_anything_is_built() -> None:
