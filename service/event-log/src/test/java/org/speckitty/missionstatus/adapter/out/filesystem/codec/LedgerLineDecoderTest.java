@@ -441,6 +441,41 @@ class LedgerLineDecoderTest {
     }
   }
 
+  /**
+   * {@code decode_actor} of spec-kitty-events 11.5.0 (#263): the four-key binding, or those four plus {@code profile_source}, which is one of
+   * {@code invocation}, {@code flag}, {@code agent_string}, {@code wp_frontmatter} or null, and null exactly when {@code profile} is null. The
+   * conformance fixtures {@code malformed-rows/profile-source-*} pin the same rows against the Python reference (#323).
+   */
+  @Test
+  void aStatusOrAnnotationActorMayCarryAProfileSourceFromTheClosedVocabularyAsDecodeActorAcceptsIt() {
+    String status = STATUS;
+    String annotation = annotation("\"WP09\"", "{}");
+    List<String> accepted = new java.util.ArrayList<>();
+    for (String source : List.of("invocation", "flag", "agent_string", "wp_frontmatter")) {
+      accepted.add("{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":\"" + source + "\"}");
+    }
+    accepted.add("{\"role\":\"a\",\"profile\":null,\"tool\":\"c\",\"model\":\"d\",\"profile_source\":null}");
+    for (String actor : accepted) {
+      assertThat(kindOf(status.replace("\"claude\"", actor))).as(actor).isInstanceOf(LineKind.Status.class);
+      assertThat(kindOf(annotation.replace("\"claude\"", actor))).as(actor).isEqualTo(new LineKind.Annotation("WP09"));
+    }
+    assertThat(((LineKind.Status) kindOf(status.replace("\"claude\"", accepted.getFirst()))).event().actor()).isEqualTo(new Actor("c", "a", "b"));
+
+    List<String> refused =
+        List.of(
+            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":\"guessed\"}",
+            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":\"FLAG\"}",
+            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":null}",
+            "{\"role\":\"a\",\"profile\":null,\"tool\":\"c\",\"model\":null,\"profile_source\":\"flag\"}",
+            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":1}",
+            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"profile_source\":\"flag\"}",
+            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":\"flag\",\"x\":null}");
+    for (String actor : refused) {
+      assertThat(kindOf(status.replace("\"claude\"", actor))).as(actor).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
+      assertThat(kindOf(annotation.replace("\"claude\"", actor))).as(actor).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
+    }
+  }
+
   @Test
   void anAnnotationDeltaIsValidatedLikeWPInnerStateDeltaFromDict() {
     for (String ok : List.of("{}", "{\"subtasks\":{\"T001\":\"done\"}}", "{\"subtasks\":null}", "{\"review\":{\"at\":\"a\",\"actor\":\"b\",\"wp_id\":\"c\",\"reason\":\"d\"}}", "{\"review\":null}", "{\"review\":{\"at\":null,\"actor\":null,\"wp_id\":null,\"reason\":null}}",

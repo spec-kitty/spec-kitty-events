@@ -81,6 +81,10 @@ jobs:
             echo "commit=$(git rev-parse HEAD)"
             echo "package-version=$package_version"
           } >> "$GITHUB_OUTPUT"
+      # The conformance manifest and the reducer's port pin must name the package version the release is
+      # built against (ADR 0004 D2): rc.3 shipped both at 11.3.0 while built against 11.5.0 (#323).
+      - name: Require the conformance artifacts to name the package version
+        run: python3 scripts/release/check_service_events_version.py
       # A tag can be pushed on any commit; only a commit on main (so, reviewed) is released. Fails closed.
       - name: Require the tagged commit to be on main
         if: github.event_name == 'push'

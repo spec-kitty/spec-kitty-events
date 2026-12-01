@@ -95,6 +95,8 @@ class GoldenSuiteTest {
     expectedMissions.put("malformed-rows/empty-meta", DiagnosticCode.META_UNPARSEABLE);
     expectedMissions.put("malformed-rows/malformed-meta", DiagnosticCode.META_UNPARSEABLE);
     expectedMissions.put("malformed-rows/non-utf8-meta", DiagnosticCode.META_UNPARSEABLE);
+    expectedMissions.put("malformed-rows/profile-source-null-mismatch", DiagnosticCode.LEDGER_UNPARSEABLE);
+    expectedMissions.put("malformed-rows/profile-source-unknown", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/invalid-json-line", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/invalid-utf8-ledger", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/missing-required-key", DiagnosticCode.LEDGER_UNPARSEABLE);
