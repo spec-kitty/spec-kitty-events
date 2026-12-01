@@ -34,6 +34,7 @@ MANIFEST = Path("service/src/test/resources/conformance/manifest.json")
 REDUCER = Path(
     "service/event-log/src/main/java/org/speckitty/missionstatus/domain/readmodel/reducer/StatusReducer.java"
 )
+_PROJECT_TABLE = re.compile(r"^\[project\][ \t]*\n(.*?)(?=^\[|\Z)", re.M | re.S)
 _VERSION = re.compile(r'^version\s*=\s*"([^"]+)"', re.M)
 _PORTED = re.compile(
     r'public\s+static\s+final\s+String\s+PORTED_EVENTS_VERSION\s*=\s*"([^"]*)"\s*;'
@@ -41,10 +42,15 @@ _PORTED = re.compile(
 
 
 def package_version(root: Path) -> str:
-    """``[project].version``: the first top-level ``version =`` line, as ``check_version_not_amended.py`` reads it."""
-    match = _VERSION.search((root / PYPROJECT).read_text(encoding="utf-8"))
+    """``[project].version``, the value the release gate's ``package-version`` output reads with ``tomllib``.
+
+    Read without ``tomllib`` (Python 3.10): the first ``version = "..."`` line inside the ``[project]`` table, up to the next table.
+    """
+    text = (root / PYPROJECT).read_text(encoding="utf-8")
+    table = _PROJECT_TABLE.search(text)
+    match = _VERSION.search(table.group(1)) if table else None
     if match is None:
-        raise ValueError(f"{PYPROJECT}: no version declaration")
+        raise ValueError(f"{PYPROJECT}: no [project] version declaration")
     return match.group(1)
 
 

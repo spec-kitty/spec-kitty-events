@@ -65,7 +65,7 @@ public final class StatusReducer {
    * <p>{@code diary.py} on {@code main} has since moved past 11.3.0 in two places outside the ordering, precedence and lane fold ported
    * here: the structured-actor decode ({@code decode_actor}'s {@code profile_source}, #263) and the annotation pass's claim slots
    * (spec-kitty/spec-kitty#7794: a {@code release_runtime_claim} no longer erases the claim slots a later {@code planned -> claimed} wrote;
-   * this class serves no claim slot). The pin stays.
+   * this class serves no claim slot). The pin stayed at 11.3.0 then (until #323, below).
    *
    * <p>Advanced to 11.5.0 after a port review (spec-kitty-events#323; rc.3 shipped built against 11.5.0 with the 11.3.0 pin and manifest).
    * Between 11.3.0 and 11.5.0 {@code diary.py} changes in two places and {@code status.py} in none this service reads:

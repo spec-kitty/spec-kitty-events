@@ -163,3 +163,21 @@ def test_the_release_gate_runs_the_guard_before_anything_is_built() -> None:
 
     assert any("scripts/release/check_service_events_version.py" in run for run in runs)
     assert workflow["jobs"]["build"]["needs"] == "gate"
+
+
+def test_the_package_version_is_read_from_the_project_table_only(tree: Path) -> None:
+    # The gate's package-version output is tomllib's [project].version; a version key in another table must not be read.
+    path = tree / guard.PYPROJECT
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        '[tool.other]\nversion = "0.0.1"\n\n' + text + '\n[tool.after]\nversion = "0.0.2"\n',
+        encoding="utf-8",
+    )
+
+    assert guard.package_version(tree) == guard.package_version(ROOT)
+
+
+def test_a_pyproject_without_a_project_version_fails_closed(tree: Path) -> None:
+    (tree / guard.PYPROJECT).write_text('[tool.other]\nversion = "1.0.0"\n', encoding="utf-8")
+
+    assert guard.main(["--root", str(tree)]) == 1
