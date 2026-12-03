@@ -1,0 +1,131 @@
+{
+  "expected": {
+    "WP01": {
+      "agent": null,
+      "lane": "claimed",
+      "shell_pid": null,
+      "shell_pid_created_at": null
+    },
+    "WP02": {
+      "agent": "bob",
+      "lane": "claimed",
+      "shell_pid": 7,
+      "shell_pid_created_at": null
+    },
+    "WP03": {
+      "agent": "bob",
+      "lane": "claimed",
+      "shell_pid": 7,
+      "shell_pid_created_at": null
+    }
+  },
+  "id": "boolean-release-runtime-claim",
+  "log": [
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": "01J00000000000000000000040",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": "01J00000000000000000000041",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": "WP02"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": "01J00000000000000000000042",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": "WP03"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:02+00:00",
+      "delta": {
+        "agent": "bob",
+        "shell_pid": 7
+      },
+      "event_id": "01J00000000000000000000050",
+      "kind": "annotation",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:02+00:00",
+      "delta": {
+        "agent": "bob",
+        "shell_pid": 7
+      },
+      "event_id": "01J00000000000000000000051",
+      "kind": "annotation",
+      "wp_id": "WP02"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:02+00:00",
+      "delta": {
+        "agent": "bob",
+        "shell_pid": 7
+      },
+      "event_id": "01J00000000000000000000052",
+      "kind": "annotation",
+      "wp_id": "WP03"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:03+00:00",
+      "delta": {
+        "release_runtime_claim": true
+      },
+      "event_id": "01J00000000000000000000060",
+      "kind": "annotation",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:03+00:00",
+      "delta": {
+        "release_runtime_claim": false
+      },
+      "event_id": "01J00000000000000000000061",
+      "kind": "annotation",
+      "wp_id": "WP02"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:03+00:00",
+      "delta": {
+        "release_runtime_claim": null
+      },
+      "event_id": "01J00000000000000000000062",
+      "kind": "annotation",
+      "wp_id": "WP03"
+    }
+  ],
+  "notes": "#298 case 1 control. release_runtime_claim true (WP01) clears the annotation-planted agent and shell_pid; false (WP02) and null, read as absent (WP03), keep them."
+}

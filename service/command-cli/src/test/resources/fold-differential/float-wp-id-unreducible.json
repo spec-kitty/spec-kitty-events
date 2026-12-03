@@ -1,0 +1,23 @@
+{
+  "expected": {
+    "unreducible": "DiaryError"
+  },
+  "id": "float-wp-id-unreducible",
+  "log": [
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": "01J00000000000000000000001",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": 1e-05
+    }
+  ],
+  "notes": "#298 case 3. A transition wp_id 1e-05 (a JSON float) is refused by both folds."
+}

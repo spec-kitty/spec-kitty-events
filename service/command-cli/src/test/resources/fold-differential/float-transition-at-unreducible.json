@@ -1,0 +1,23 @@
+{
+  "expected": {
+    "unreducible": "DiaryError"
+  },
+  "id": "float-transition-at-unreducible",
+  "log": [
+    {
+      "actor": "implementer-a",
+      "at": 1.5,
+      "event_id": "01J00000000000000000000001",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": "WP01"
+    }
+  ],
+  "notes": "#298 case 3. A transition at 1.5 (a JSON float). Java already refused a non-text transition at; the package used to read a single such row. Both folds refuse it."
+}

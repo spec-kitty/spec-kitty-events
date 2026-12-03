@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import random
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
@@ -1503,6 +1503,79 @@ class TestRowPartition:
         row = _annotation("not-a-ulid")
         with pytest.raises(DiaryError, match="not a valid ULID"):
             parse_diary([row])
+
+
+class TestScalarFieldParity:
+    """Hand-written scalar edge cases the write fold must agree on (#298).
+
+    Operator re-ruling 2026-12-01: both folds follow the Events contract. A
+    non-string ``wp_id`` and a non-boolean ``release_runtime_claim`` make the
+    row unreadable; a JSON float stays refused (2026-11-29).
+    """
+
+    _NON_STRING_WP_IDS: ClassVar[list[Any]] = [1, 0, True, None, ["WP01"], {"id": "WP01"}]
+
+    @pytest.mark.parametrize("wp_id", _NON_STRING_WP_IDS)
+    def test_a_non_string_transition_wp_id_is_refused(self, wp_id: Any) -> None:
+        with pytest.raises(DiaryError, match="Invalid lane-transition row: .*wp_id"):
+            reduce([_row(_ulid(1), wp_id=wp_id)])
+
+    @pytest.mark.parametrize("wp_id", _NON_STRING_WP_IDS)
+    def test_a_non_string_annotation_wp_id_is_refused(self, wp_id: Any) -> None:
+        with pytest.raises(DiaryError, match="Invalid annotation row: .*wp_id"):
+            reduce([_row(_ulid(1)), _annotation(_ulid(2), wp_id=wp_id, delta={"agent": "bob"})])
+
+    def test_status_event_from_dict_refuses_a_numeric_wp_id(self) -> None:
+        with pytest.raises(ValueError, match="wp_id"):
+            StatusEvent.from_dict(_row(_ulid(1), wp_id=7))  # type: ignore[arg-type]
+
+    @pytest.mark.parametrize("field", ["event_id", "wp_id", "at"])
+    @pytest.mark.parametrize("value", [1e16, 1.0, 1e-05, float("nan")])
+    def test_a_float_transition_scalar_is_refused(self, field: str, value: float) -> None:
+        row = _row(_ulid(1))
+        row[field] = value
+        with pytest.raises(DiaryError, match=f"Invalid lane-transition row: .*{field}"):
+            reduce([row])
+
+    @pytest.mark.parametrize("field", ["wp_id", "at"])
+    @pytest.mark.parametrize("value", [1e16, 1.0, 1e-05])
+    def test_a_float_annotation_scalar_is_refused(self, field: str, value: float) -> None:
+        row = _annotation(_ulid(1), delta={"note": "n"})
+        row[field] = value
+        with pytest.raises(DiaryError, match=f"Invalid annotation row: .*{field}"):
+            reduce([row])
+
+    @staticmethod
+    def _released(value: Any) -> State:
+        return reduce(
+            [
+                _row(_ulid(1)),
+                _annotation(
+                    _ulid(2), at="2026-02-08T12:00:01+00:00", delta={"agent": "bob", "shell_pid": 7}
+                ),
+                _annotation(
+                    _ulid(3), at="2026-02-08T12:00:02+00:00", delta={"release_runtime_claim": value}
+                ),
+            ]
+        )
+
+    @pytest.mark.parametrize("value", [1, 0, "yes", "", [0], [], {"a": 1}, 1.0])
+    def test_a_non_boolean_release_runtime_claim_is_refused(self, value: Any) -> None:
+        """The contract types it ``boolean`` (``const: true``); core's ``bool()`` leniency is not followed."""
+        with pytest.raises(DiaryError, match="Invalid annotation row: .*release_runtime_claim"):
+            self._released(value)
+
+    def test_release_runtime_claim_true_releases(self) -> None:
+        state = self._released(True)
+        assert state.work_packages["WP01"].get("agent") is None
+        assert state.work_packages["WP01"].get("shell_pid") is None
+
+    @pytest.mark.parametrize("value", [False, None])
+    def test_release_runtime_claim_false_or_null_keeps_the_claim(self, value: Any) -> None:
+        """``false`` is a boolean and ``null`` reads as absent (operator, 2026-12-01): neither releases."""
+        state = self._released(value)
+        assert state.work_packages["WP01"]["agent"] == "bob"
+        assert state.work_packages["WP01"]["shell_pid"] == 7
 
 
 # ── Typed fold parity + serialization ──────────────────────────────────────────

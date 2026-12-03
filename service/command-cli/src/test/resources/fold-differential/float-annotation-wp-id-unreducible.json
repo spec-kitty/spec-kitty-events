@@ -1,0 +1,33 @@
+{
+  "expected": {
+    "unreducible": "DiaryError"
+  },
+  "id": "float-annotation-wp-id-unreducible",
+  "log": [
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": "01J00000000000000000000001",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:02+00:00",
+      "delta": {
+        "note": "n"
+      },
+      "event_id": "01J00000000000000000000002",
+      "kind": "annotation",
+      "wp_id": 1.5
+    }
+  ],
+  "notes": "#298 case 3. An annotation wp_id 1.5 (a JSON float; Python str 1.5, Java the same, but 1e16 would not be) is refused by both folds."
+}
