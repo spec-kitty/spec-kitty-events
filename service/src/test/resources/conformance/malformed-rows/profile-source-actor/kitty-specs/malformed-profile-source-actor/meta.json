@@ -1,0 +1,10 @@
+{
+  "created_at": "2026-12-01T10:00:00+00:00",
+  "friendly_name": "Fixture malformed-profile-source-actor",
+  "mission_id": "01J5500000000000000000001R",
+  "mission_number": null,
+  "mission_slug": "malformed-profile-source-actor",
+  "mission_type": "software-dev",
+  "slug": "malformed-profile-source-actor",
+  "target_branch": "main"
+}

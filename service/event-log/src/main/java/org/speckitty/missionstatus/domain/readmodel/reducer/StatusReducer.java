@@ -65,9 +65,23 @@ public final class StatusReducer {
    * <p>{@code diary.py} on {@code main} has since moved past 11.3.0 in two places outside the ordering, precedence and lane fold ported
    * here: the structured-actor decode ({@code decode_actor}'s {@code profile_source}, #263) and the annotation pass's claim slots
    * (spec-kitty/spec-kitty#7794: a {@code release_runtime_claim} no longer erases the claim slots a later {@code planned -> claimed} wrote;
-   * this class serves no claim slot). The pin stays.
+   * this class serves no claim slot). The pin stayed at 11.3.0 then (until #323, below).
+   *
+   * <p>Advanced to 11.5.0 after a port review (spec-kitty-events#323; rc.3 shipped built against 11.5.0 with the 11.3.0 pin and manifest).
+   * Between 11.3.0 and 11.5.0 {@code diary.py} changes in two places and {@code status.py} in none this service reads:
+   * <ul>
+   *   <li>{@code decode_actor} accepts a fifth actor key, {@code profile_source} (#263). Under 11.3.0 a Mission with such an actor was refused;
+   *       under 11.5.0 it is served. Ported in the ledger codec ({@code RowClassifier}, {@code SeedKey}), pinned by the
+   *       {@code malformed-rows/profile-source-*} goldens.
+   *   <li>The annotation pass's claim fold (#299, #315, #297): a claim-triple write of an annotation yields to a later claim. It changes only
+   *       the claim slots, which this class does not compute and the service does not serve, so it is not ported. The
+   *       {@code interleaved/release-before-reclaim} golden (byte-identical under 11.3.0 and 11.5.0) pins that the served document does
+   *       not depend on it.
+   * </ul>
+   * {@code status.py}'s unforced edge graph moved to core's lane machine (D4); {@code reduce_parsed} does not call
+   * {@code validate_transition}, so the fold is unchanged. Every golden that existed under 11.3.0 is byte-identical under 11.5.0.
    */
-  public static final String PORTED_EVENTS_VERSION = "11.3.0";
+  public static final String PORTED_EVENTS_VERSION = "11.5.0";
 
   private static final String[] SYNTHETIC_PREFIXES = {"Force move to ", "move-task: "};
   private static final Set<Lane> ROLLBACK_TARGETS = Set.of(Lane.PLANNED, Lane.CLAIMED, Lane.IN_PROGRESS);
