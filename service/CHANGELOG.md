@@ -18,6 +18,26 @@ release pull request with `scripts/changelog.py collect --service-version servic
 
 ## [Unreleased]
 
+## [service-v0.1.0-rc.4] - 2026-12-03
+
+Fourth pre-release, a conformance fix for rc.3 (#323). rc.3 was built against package `11.5.0`,
+but its conformance manifest and the read reducer's port pin still named `11.3.0`, so core's
+conformance gate failed against an `11.5.0` install. rc.4 regenerates the conformance goldens
+under `11.5.0`, ports `11.5.0`'s `profile_source` actor key to the read codec, and adds a
+release gate that refuses a tag whose versions disagree. No contract changes. Built and tested
+against package `11.5.0`. Notes: `docs/changelog/2026-12-03-service-v0-1-0-rc-4.md`.
+
+### Added
+
+- The service release gate refuses a `service-v*` tag whose conformance manifest (`specKittyEventsVersion`) or reducer port pin (`StatusReducer.PORTED_EVENTS_VERSION`) names a package version other than `pyproject.toml`'s ([#323](https://github.com/spec-kitty/spec-kitty-events/issues/323), [ADR-0004](https://github.com/spec-kitty/spec-kitty-events/blob/main/docs/adr/0004-dual-artifact-line.md) decision 2). Nothing is built or published. The check is `scripts/release/check_service_events_version.py`, and a rehearsal run (`workflow_dispatch`) runs it too.
+
+### Fixed
+
+- The Mission Status API's conformance artifacts name the package version the service is built against, `11.5.0` ([#323](https://github.com/spec-kitty/spec-kitty-events/issues/323)). `service-v0.1.0-rc.3` was built against `11.5.0` but shipped `conformance/manifest.json` with `specKittyEventsVersion` `11.3.0`, and `StatusReducer.PORTED_EVENTS_VERSION` also said `11.3.0`, so core's conformance gate failed against an `11.5.0` install.
+  - The manifest is regenerated under `11.5.0` with core's golden generator. Every golden that existed under `11.3.0` is byte-identical.
+  - Port review: `11.5.0`'s `decode_actor` accepts a structured actor with the optional fifth key `profile_source` ([#263](https://github.com/spec-kitty/spec-kitty-events/issues/263)), which `11.3.0` refused. The ledger codec now serves such a Mission instead of refusing it, and still refuses an unknown `profile_source`, or one that is null while `profile` is not (or the reverse). The `11.5.0` annotation claim fold ([#297](https://github.com/spec-kitty/spec-kitty-events/issues/297)) changes only claim slots, which the service does not serve, so it is not ported.
+  - Four new conformance fixtures pin both results: `malformed-rows/profile-source-actor`, `malformed-rows/profile-source-unknown`, `malformed-rows/profile-source-null-mismatch` and `interleaved/release-before-reclaim`.
+
 ## [service-v0.1.0-rc.3] - 2026-11-30
 
 Third pre-release. The write service gains its write core: durable, byte-exact status appends
