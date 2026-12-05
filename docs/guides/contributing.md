@@ -87,6 +87,12 @@ library only, #286); the `scenarioPickles` task writes the expected set with `--
 and `scenarios` fails on any scenario missing or unexpected (both need `python3`). Pass `-Pscenarios.python=<exe>` where the interpreter has another name, such
 as `python` on Windows.
 
+Adding or changing a BDD scenario under `tests/scenarios/`? Read
+[The BDD scenario suite](/architecture/bdd-scenario-suite/) for the layout, the tags and the
+bindings, and run `uv run python scripts/ci/scenario_contract.py` with
+`uv run pytest --no-cov -W error::pytest.PytestUnknownMarkWarning tests/scenarios`, as
+the `acceptance` check does.
+
 ## Nightly SonarCloud scan
 
 An informational [SonarCloud](https://sonarcloud.io/dashboard?id=spec-kitty_spec-kitty-events)
