@@ -1,8 +1,8 @@
 ---
 title: Contributing
-description: How a change lands in spec-kitty-events — the one-issue-one-branch-one-PR flow, the tests and conformance gate to run, and the adversarial review.
+description: How a change lands in spec-kitty-events — the one-issue-one-branch-one-PR flow, the tests and conformance gate to run, and a review proportionate to risk.
 doc_status: active
-updated: 2026-11-29T00:00:00Z
+updated: 2026-12-08T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -64,9 +64,14 @@ The harness has not tested the fork's change, so a maintainer runs it before mer
 - **One issue → one branch → one PR.** Cut `issue-<n>-<slug>` from `main`; open one PR back to
   `main`. Never push to `main`.
 - **Run what you touched, plus the blast radius.** Run every test you write or change and the
-  tests around it, and record the commands and counts in the PR. Do not run a whole-repo suite
+  tests around it, and record in the PR the commands, their results, and what they leave
+  unverified. Do not run a whole-repo suite
   before opening the PR — that is the CI agent's job.
-- **One adversarial review per PR.** `[MAJOR]` findings block; minors become issues.
+- **Review in proportion to risk.** The adversarial squad is recommended, not mandated, for
+  contract, schema, fixture, compatibility, release or security changes. Say in the PR who
+  reviewed and how independent that review was. Fix blocking findings before merge and file
+  the rest as issues. The binding rule is the "Purpose before proxy" directive in
+  [`AGENTS.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/AGENTS.md) (#326).
 
 ## Commands
 
