@@ -42,9 +42,9 @@ The binding process is the programme constitution —
 - A mission covering several issues may land as one branch and one PR that closes them all
   (a maintainer ruling relaxes the one-issue-one-PR rule; the ruling is recorded in the
   mission's spec or research record).
-- Run every test you write or change plus your blast radius, and record the commands and
-  counts in the PR (§6). Do **not** run a whole-repo suite before opening the PR — that is
-  the CI agent's job (`make test-full`).
+- Run every test you write or change plus your blast radius, and record in the PR the
+  commands, their results, and what they leave unverified (§6, extended by #326). Do **not**
+  run a whole-repo suite before opening the PR — that is the CI agent's job (`make test-full`).
 - Record the change as a fragment in the folder of the line it ships on:
   `docs/changelog/unreleased/<issue>-<slug>.md` for the package (`v*`: `src/`, schemas, fixtures,
   `java/`), `docs/changelog/unreleased-service/<issue>-<slug>.md` for the services (`service-v*`:
@@ -53,9 +53,69 @@ The binding process is the programme constitution —
   PR's `scripts/changelog.py collect` (`--version` or `--service-version`) writes their subsections
   ([ADR 0005](./docs/adr/0005-parallel-landing.md), [ADR 0004](./docs/adr/0004-dual-artifact-line.md)
   amendment of 2026-11-29, `docs/changelog/unreleased/README.md`).
-- Exactly one adversarial-squad review per PR; `[MAJOR]` findings block, minors become
-  issues (§7). On exe.dev VMs use `gh api repos/<owner>/<repo>/...`, not `gh pr` /
-  `gh issue` (`bin/GH-API.md` in the planning repo).
+- Review in proportion to the change's risk. The charter's deliberate compatibility review of
+  any change to envelopes, payload fields, schema versioning or conformance fixtures stays
+  mandatory (`.kittify/charter/charter.md`). The adversarial squad is a recommended way to
+  carry out a review, not a mandated gate (catalog `DIRECTIVE_046`, which this charter does
+  not select). Use it where the change carries risk: a contract, schema, fixture,
+  compatibility, release or security change. A smaller change may get a lighter review. The
+  implementer states the change's risk in the PR; the merging maintainer may ask for a fuller
+  review. In the PR, say who reviewed and how independent that review was. For example, a
+  subagent of the implementing session shares the author's model and briefing, so it is not
+  independent of the author. Fix blocking findings (those the reviewer marks must-fix,
+  conventionally `[MAJOR]`) before merge and file the rest as issues. This departs from
+  PROGRAM §7's "exactly one adversarial-squad review per PR", by operator ruling of
+  2026-12-08 (#326). Merging stays as §9 sets it (implementers never merge); no approving
+  review is enforced on GitHub (`.github/CODEOWNERS`). `ci.yml`'s optional `suite` job runs
+  on a PR only once it carries `squad:passed` or `squad:exhausted`; a PR reviewed without the
+  squad may add the label by hand or rely on the required checks.
+- On exe.dev VMs use `gh api repos/<owner>/<repo>/...`, not `gh pr` / `gh issue`
+  (`bin/GH-API.md` in the planning repo).
+
+## Engineering directive: Purpose before proxy
+
+Binding by operator instruction of 2026-12-08 (#326). Where other guidance in this repository
+conflicts with it, the directive wins. These stay in force regardless: the required checks,
+the conformance gate, and the release gates and protections. The foundation pack is getting the
+directive's authoritative text. Once it lands there, this section shrinks to a pointer. Until
+then, the text is held here verbatim:
+
+> Engineering practices exist to realise benefits. Observable adherence is not a substitute for those benefits.
+>
+> **Verification**
+> - Verify meaningful behaviour, contracts, architectural boundaries and operational guarantees.
+> - Prefer verification that remains valid under behaviour-preserving implementation changes.
+> - Do not introduce tests solely to increase coverage, mutation scores, test counts or other quantitative indicators.
+> - Do not assert incidental implementation names, private structure or interaction sequences unless they represent an intentional guarantee.
+> - Preserve meaningful negative cases and evidence that verification can detect relevant failures.
+>
+> **Engineering practices**
+> - Use test-first development where it provides useful feedback, design discovery or defect reproduction.
+> - Do not retrospectively manufacture procedural compliance.
+> - Report the actual development sequence and evidence honestly.
+> - Treat recommendations as recommendations unless their applicable governance explicitly establishes an obligation.
+>
+> **Enforcement**
+> - Distinguish the importance of an expectation from the appropriate consequence of deviation.
+> - Exercise explicitly permitted discretion.
+> - Do not introduce additional enforcement merely because an expectation exists.
+> - Establish whether an existing actor, mechanism or boundary already provides the necessary protection.
+> - Escalate consequential ambiguity rather than inventing additional obligations.
+>
+> **Complexity**
+> - Before introducing a compensating mechanism, investigate whether the generating constraint can be removed, simplified or relocated.
+> - Prefer a single authoritative representation of a rule where practical.
+> - Consider the maintenance burden introduced by implementation and verification together.
+> - Do not undertake unrelated historical cleanup merely to demonstrate compliance with this directive.
+>
+> **Evidence and authority**
+> - State what verification establishes and what remains unverified.
+> - Do not describe delegated review as independent without explaining its actual independence.
+> - Technical permission does not establish delegated decision authority.
+> - Existing integrity protections, mandatory checks and release requirements remain in force.
+>
+> The objective is improved engineering outcomes, not additional compliance artefacts.
+> No separate attestation, checklist, test suite or recurring report is required merely to demonstrate adherence to this directive.
 
 ## Commands
 
