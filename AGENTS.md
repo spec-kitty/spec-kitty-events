@@ -53,23 +53,25 @@ The binding process is the programme constitution —
   PR's `scripts/changelog.py collect` (`--version` or `--service-version`) writes their subsections
   ([ADR 0005](./docs/adr/0005-parallel-landing.md), [ADR 0004](./docs/adr/0004-dual-artifact-line.md)
   amendment of 2026-11-29, `docs/changelog/unreleased/README.md`).
-- Review in proportion to the change's risk. The adversarial squad is the recommended
-  mechanism, not a mandated gate (charter `DIRECTIVE_046`). Use it where the change carries
-  risk: a contract, schema, fixture, compatibility, release or security change. A smaller
-  change may get a lighter review. In the PR, say who reviewed and how independent that
-  review was. For example, a subagent of the implementing session shares the author's model
+- Review in proportion to the change's risk. The charter's deliberate compatibility review of
+  any change to envelopes, payload fields, schema versioning or conformance fixtures stays
+  mandatory (`.kittify/charter/charter.md`). The adversarial squad is a recommended way to
+  carry out a review, not a mandated gate (catalog `DIRECTIVE_046`, which this charter does
+  not select). Use it where the change carries risk: a contract, schema, fixture,
+  compatibility, release or security change. A smaller change may get a lighter review. In
+  the PR, say who reviewed and how independent that review was. For example, a subagent of the implementing session shares the author's model
   and briefing, so it is not independent of the author. Fix blocking findings before merge
   and file the rest as issues. This departs from PROGRAM §7's "exactly one adversarial-squad
-  review per PR", by operator ruling of 2026-12-08. A maintainer still reviews every PR
-  before merge, and implementers still never merge.
+  review per PR", by operator ruling of 2026-12-08. A maintainer, never the implementer,
+  merges every PR. No approving review is enforced on GitHub (`.github/CODEOWNERS`).
 - On exe.dev VMs use `gh api repos/<owner>/<repo>/...`, not `gh pr` / `gh issue`
   (`bin/GH-API.md` in the planning repo).
 
 ## Engineering directive: Purpose before proxy
 
 Binding by operator instruction of 2026-12-08 (#326). Where other guidance in this repository
-conflicts with it, the directive wins. That guidance stays in force: the required checks, the
-conformance gate, and the release gates and protections. The foundation pack is getting the
+conflicts with it, the directive wins. These stay in force regardless: the required checks,
+the conformance gate, and the release gates and protections. The foundation pack is getting the
 directive's authoritative text. Once it lands there, this section shrinks to a pointer. Until
 then, the text is held here verbatim:
 
