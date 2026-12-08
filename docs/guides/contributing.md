@@ -65,13 +65,13 @@ The harness has not tested the fork's change, so a maintainer runs it before mer
   `main`. Never push to `main`.
 - **Run what you touched, plus the blast radius.** Run every test you write or change and the
   tests around it, and record in the PR the commands, their results, and what they leave
-  unverified. Do not run a whole-repo suite
-  before opening the PR — that is the CI agent's job.
+  unverified. Do not run a whole-repo suite before opening the PR — that is the CI agent's job.
 - **Review in proportion to risk.** A change to envelopes, payload fields, schema versioning or
   conformance fixtures still needs a deliberate compatibility review (charter). The
-  adversarial squad is a recommended way to carry out a review, not a mandated one. Say in the PR who
-  reviewed and how independent that review was. Fix blocking findings before merge and file
-  the rest as issues. The binding rule is the "Purpose before proxy" directive in
+  adversarial squad is a recommended way to carry out a review, not a mandated one. State the
+  change's risk and say in the PR who reviewed and how independent that review was; the merging
+  maintainer may ask for a fuller review. Fix blocking findings (must-fix, conventionally
+  `[MAJOR]`) before merge and file the rest as issues. The binding rule is the "Purpose before proxy" directive in
   [`AGENTS.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/AGENTS.md) (#326).
 
 ## Commands

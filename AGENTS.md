@@ -43,8 +43,8 @@ The binding process is the programme constitution —
   (a maintainer ruling relaxes the one-issue-one-PR rule; the ruling is recorded in the
   mission's spec or research record).
 - Run every test you write or change plus your blast radius, and record in the PR the
-  commands, their results, and what they leave unverified (§6). Do **not** run a whole-repo suite before opening the PR — that is
-  the CI agent's job (`make test-full`).
+  commands, their results, and what they leave unverified (§6, extended by #326). Do **not**
+  run a whole-repo suite before opening the PR — that is the CI agent's job (`make test-full`).
 - Record the change as a fragment in the folder of the line it ships on:
   `docs/changelog/unreleased/<issue>-<slug>.md` for the package (`v*`: `src/`, schemas, fixtures,
   `java/`), `docs/changelog/unreleased-service/<issue>-<slug>.md` for the services (`service-v*`:
@@ -58,12 +58,17 @@ The binding process is the programme constitution —
   mandatory (`.kittify/charter/charter.md`). The adversarial squad is a recommended way to
   carry out a review, not a mandated gate (catalog `DIRECTIVE_046`, which this charter does
   not select). Use it where the change carries risk: a contract, schema, fixture,
-  compatibility, release or security change. A smaller change may get a lighter review. In
-  the PR, say who reviewed and how independent that review was. For example, a subagent of the implementing session shares the author's model
-  and briefing, so it is not independent of the author. Fix blocking findings before merge
-  and file the rest as issues. This departs from PROGRAM §7's "exactly one adversarial-squad
-  review per PR", by operator ruling of 2026-12-08. A maintainer, never the implementer,
-  merges every PR. No approving review is enforced on GitHub (`.github/CODEOWNERS`).
+  compatibility, release or security change. A smaller change may get a lighter review. The
+  implementer states the change's risk in the PR; the merging maintainer may ask for a fuller
+  review. In the PR, say who reviewed and how independent that review was. For example, a
+  subagent of the implementing session shares the author's model and briefing, so it is not
+  independent of the author. Fix blocking findings (those the reviewer marks must-fix,
+  conventionally `[MAJOR]`) before merge and file the rest as issues. This departs from
+  PROGRAM §7's "exactly one adversarial-squad review per PR", by operator ruling of
+  2026-12-08 (#326). Merging stays as §9 sets it (implementers never merge); no approving
+  review is enforced on GitHub (`.github/CODEOWNERS`). `ci.yml`'s optional `suite` job runs
+  on a PR only once it carries `squad:passed` or `squad:exhausted`; a PR reviewed without the
+  squad may add the label by hand or rely on the required checks.
 - On exe.dev VMs use `gh api repos/<owner>/<repo>/...`, not `gh pr` / `gh issue`
   (`bin/GH-API.md` in the planning repo).
 
