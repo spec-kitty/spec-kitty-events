@@ -495,6 +495,46 @@ class ReviewResult:
 # ---------------------------------------------------------------------------
 
 
+def _refuse_float(data: Mapping[str, Any], fields_: tuple[str, ...], row: str) -> None:
+    """Refuse a JSON float in a scalar the reducer keys, orders or spells (#298 case 3).
+
+    ``str(float)`` (``1e+16``, ``1e-05``, ``10000000.0``) is not how the write
+    service's Java fold spells a double, and the operator ruled (2026-11-29)
+    that neither fold spells one: an ``event_id``, ``wp_id`` or ``at`` that
+    decodes as a float is unreadable. ``bool`` is not a ``float``.
+    """
+    for name in fields_:
+        if isinstance(data.get(name), float):
+            raise ValueError(f"{row}.{name} must not be a JSON float")
+
+
+def _wp_id(data: Mapping[str, Any], row: str) -> str:
+    """The row's ``wp_id``, which the contract types as a string (#298 case 2).
+
+    Operator re-ruling 2026-12-01: a number, boolean, ``null``, list or object
+    is refused rather than ``str()``-coerced, on transitions and annotations
+    alike, so the package and the write service's fold read the same rows.
+    """
+    value = data["wp_id"]
+    if not isinstance(value, str):
+        raise ValueError(f"{row}.wp_id must be a string, got {type(value).__name__}")
+    return value
+
+
+def _release_flag(value: Any) -> bool:
+    """``release_runtime_claim`` as the contract types it: a boolean (#298 case 1).
+
+    Operator re-ruling 2026-12-01: a non-boolean (``1``, ``"yes"``, ``0``, ``""``)
+    is refused instead of ``bool()``-coerced; ``null`` reads as absent, like the
+    delta's other optional fields.
+    """
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise ValueError(f"release_runtime_claim must be a boolean, got {type(value).__name__}")
+    return value
+
+
 @dataclass(frozen=True)
 class StatusEvent:
     """Immutable record of a single lane transition.
@@ -564,12 +604,13 @@ class StatusEvent:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> StatusEvent:
+        _refuse_float(data, ("event_id", "wp_id", "at"), "StatusEvent")
         evidence_data = data.get("evidence")
         review_result_data = data.get("review_result")
         return cls(
             event_id=data["event_id"],
             mission_slug=data.get("mission_slug") or data.get("feature_slug", ""),
-            wp_id=data["wp_id"],
+            wp_id=_wp_id(data, "StatusEvent"),
             from_lane=cls._coerce_lane(data["from_lane"]),
             to_lane=cls._coerce_lane(data["to_lane"]),
             at=data["at"],
@@ -823,7 +864,7 @@ class WPInnerStateDelta:
                 list(tracker_refs_replace_raw) if tracker_refs_replace_raw is not None else None
             ),
             review=review,
-            release_runtime_claim=bool(data.get("release_runtime_claim", False)),
+            release_runtime_claim=_release_flag(data.get("release_runtime_claim")),
             **scalars,
         )
 
@@ -880,11 +921,12 @@ class InnerStateChanged:
             raise ValueError(
                 f"InnerStateChanged requires kind == '{ANNOTATION_KIND}', got {kind!r}"
             )
+        _refuse_float(data, ("wp_id", "at"), "InnerStateChanged")
         delta_raw = data["delta"]
         return cls(
             event_id=event_id,
             kind=kind,
-            wp_id=str(data["wp_id"]),
+            wp_id=_wp_id(data, "InnerStateChanged"),
             at=str(data["at"]),
             # decode_actor: a dict resolved-binding actor round-trips
             # uncorrupted; a scalar is ``str``-coerced.

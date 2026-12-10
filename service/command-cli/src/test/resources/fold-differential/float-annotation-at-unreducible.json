@@ -1,0 +1,33 @@
+{
+  "expected": {
+    "unreducible": "DiaryError"
+  },
+  "id": "float-annotation-at-unreducible",
+  "log": [
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": "01J00000000000000000000001",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": 10000000.0,
+      "delta": {
+        "note": "n"
+      },
+      "event_id": "01J00000000000000000000002",
+      "kind": "annotation",
+      "wp_id": "WP01"
+    }
+  ],
+  "notes": "#298 case 3. An annotation at 10000000.0 (a JSON float; Python str 10000000.0, pre-fix Java 1.0E7) is refused by both folds."
+}
