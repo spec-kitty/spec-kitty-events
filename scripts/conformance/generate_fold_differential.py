@@ -228,7 +228,11 @@ def _cases() -> List[Case]:
 #: The reader refusals a case may record as ``unreducible`` besides an unorderable sort (#298:
 #: a float, a non-string ``wp_id``, a non-boolean ``release_runtime_claim``); any other reader
 #: refusal means the case itself is malformed and must raise.
-_RECORDED_REFUSALS = ("must not be a JSON float", "must be a string", "must be a boolean")
+_RECORDED_REFUSALS = (
+    "must not be a JSON float",
+    ".wp_id must be a string",
+    "release_runtime_claim must be a boolean",
+)
 
 
 def _scalar_cases() -> List[Case]:

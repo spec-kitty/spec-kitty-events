@@ -1526,6 +1526,7 @@ class TestScalarFieldParity:
             reduce([_row(_ulid(1)), _annotation(_ulid(2), wp_id=wp_id, delta={"agent": "bob"})])
 
     def test_status_event_from_dict_refuses_a_numeric_wp_id(self) -> None:
+        """The public ``from_dict`` raises ``ValueError`` itself, not only through ``reduce``'s ``DiaryError``."""
         with pytest.raises(ValueError, match="wp_id"):
             StatusEvent.from_dict(_row(_ulid(1), wp_id=7))  # type: ignore[arg-type]
 
@@ -1561,7 +1562,10 @@ class TestScalarFieldParity:
 
     @pytest.mark.parametrize("value", [1, 0, "yes", "", [0], [], {"a": 1}, 1.0])
     def test_a_non_boolean_release_runtime_claim_is_refused(self, value: Any) -> None:
-        """The contract types it ``boolean`` (``const: true``); core's ``bool()`` leniency is not followed."""
+        """Only a JSON boolean or ``null`` is read (operator re-ruling 2026-12-01; core's ``bool()`` is not followed).
+
+        The schema narrows it to ``const: true``; the folds deliberately also read ``false`` as no release.
+        """
         with pytest.raises(DiaryError, match="Invalid annotation row: .*release_runtime_claim"):
             self._released(value)
 
