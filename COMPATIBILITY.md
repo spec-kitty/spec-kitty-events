@@ -41,7 +41,10 @@ contract does not type:
   `at`.
 
 No conformant row reduces differently, so the operator ruled it a patch. A writer that emits
-such rows breaks the contract and fixes its writer. The write service's fold
+such rows breaks the contract and fixes its writer. A log that already holds such a row, which
+`11.5.0` read, now fails as a whole with `DiaryError`: repair the row (write `wp_id` as a string
+and `release_runtime_claim` as a boolean) before upgrading. The folds read `false` as no
+release, although the `wp.innerstate.changed.v1` schema narrows the field to `const: true`. The write service's fold
 (`command-cli`) refuses the same rows, so the two read identical logs.
 
 ## `11.5.0` — `validate_transition` and `reduce_status_events` follow core's edge graph (minor by ruling D4; breaking accept/reject boundary)
