@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
-from spec_kitty_events.diary import reduce
+from spec_kitty_events.diary import DiaryError, reduce
 
 OUTPUT_DIR = (
     Path(__file__).resolve().parents[2] / "service/command-cli/src/test/resources/fold-differential"
@@ -40,11 +40,11 @@ CLAIM_SLOTS = ("agent", "shell_pid", "shell_pid_created_at")
 
 
 def transition(
-    event_id: Optional[str],
-    wp_id: str,
+    event_id: Any,
+    wp_id: Any,
     from_lane: str,
     to_lane: str,
-    at: str,
+    at: Any,
     **extra: Any,
 ) -> Row:
     """One log row; ``event_id`` ``None`` is an id-less row (JSON ``null``)."""
@@ -66,7 +66,7 @@ def transition(
     return row
 
 
-def annotation(event_id: str, wp_id: str, at: str, delta: Dict[str, Any]) -> Row:
+def annotation(event_id: str, wp_id: Any, at: Any, delta: Dict[str, Any]) -> Row:
     """One annotation row (``kind: annotation``) carrying a ``WPInnerStateDelta``."""
     return {
         "kind": "annotation",
@@ -222,7 +222,132 @@ def _claim_cases() -> List[Case]:
 
 
 def _cases() -> List[Case]:
-    return [*_lane_cases(), *_claim_cases()]
+    return [*_lane_cases(), *_claim_cases(), *_scalar_cases()]
+
+
+#: The reader refusals a case may record as ``unreducible`` besides an unorderable sort (#298:
+#: a float, a non-string ``wp_id``, a non-boolean ``release_runtime_claim``); any other reader
+#: refusal means the case itself is malformed and must raise.
+_RECORDED_REFUSALS = (
+    "must not be a JSON float",
+    ".wp_id must be a string",
+    "release_runtime_claim must be a boolean",
+)
+
+
+def _scalar_cases() -> List[Case]:
+    """#298: hand-written scalar edge cases (operator rulings 2026-11-29 and 2026-12-01)."""
+    claimed = [
+        *(
+            transition(_id(40 + n), wp, "planned", "claimed", _at(1))
+            for n, wp in enumerate(("WP01", "WP02", "WP03"))
+        ),
+        *(
+            annotation(_id(50 + n), wp, _at(2), {"agent": "bob", "shell_pid": 7})
+            for n, wp in enumerate(("WP01", "WP02", "WP03"))
+        ),
+    ]
+    return [
+        {
+            "id": "numeric-transition-wp-id-unreducible",
+            "notes": (
+                "#298 case 2 (operator re-ruling 2026-12-01). A transition wp_id 1 (a JSON "
+                "integer): the contract types wp_id as a string, so both folds refuse the log. "
+                "Before, the package keyed it by the integer and the Java fold by its text."
+            ),
+            "log": [transition(ULID_A, 1, "planned", "claimed", _at(1))],
+        },
+        {
+            "id": "numeric-annotation-wp-id-unreducible",
+            "notes": (
+                "#298 case 2 (operator re-ruling 2026-12-01). An annotation wp_id 1 (a JSON "
+                "integer) is refused by both folds. Before, both str()-coerced it to WP '1'."
+            ),
+            "log": [
+                transition(ULID_A, "WP01", "planned", "claimed", _at(1)),
+                annotation(ULID_B, 1, _at(2), {"agent": "bob"}),
+            ],
+        },
+        {
+            "id": "numeric-release-runtime-claim-unreducible",
+            "notes": (
+                "#298 case 1 (operator re-ruling 2026-12-01). release_runtime_claim 1: the contract "
+                "types it as a boolean, so both folds refuse the log. Before, the package released "
+                "on bool(1) and the Java fold ignored it."
+            ),
+            "log": [
+                *claimed[::3],
+                annotation(_id(60), "WP01", _at(3), {"release_runtime_claim": 1}),
+            ],
+        },
+        {
+            "id": "text-release-runtime-claim-unreducible",
+            "notes": (
+                "#298 case 1 (operator re-ruling 2026-12-01). release_runtime_claim 'yes' is refused "
+                "by both folds."
+            ),
+            "log": [
+                *claimed[::3],
+                annotation(_id(60), "WP01", _at(3), {"release_runtime_claim": "yes"}),
+            ],
+        },
+        {
+            "id": "boolean-release-runtime-claim",
+            "notes": (
+                "#298 case 1 control. release_runtime_claim true (WP01) clears the annotation-planted "
+                "agent and shell_pid; false (WP02) and null, read as absent (WP03), keep them."
+            ),
+            "log": [
+                *claimed,
+                annotation(_id(60), "WP01", _at(3), {"release_runtime_claim": True}),
+                annotation(_id(61), "WP02", _at(3), {"release_runtime_claim": False}),
+                annotation(_id(62), "WP03", _at(3), {"release_runtime_claim": None}),
+            ],
+        },
+        {
+            "id": "float-event-id-unreducible",
+            "notes": (
+                "#298 case 3. A transition event_id 1e16 (a JSON float): Python spells it 1e+16, the "
+                "pre-fix Java 1.0E16. By ruling neither fold spells a float; both refuse the log."
+            ),
+            "log": [transition(1e16, "WP01", "planned", "claimed", _at(1))],
+        },
+        {
+            "id": "float-wp-id-unreducible",
+            "notes": "#298 case 3. A transition wp_id 1e-05 (a JSON float) is refused by both folds.",
+            "log": [transition(ULID_A, 1e-05, "planned", "claimed", _at(1))],
+        },
+        {
+            "id": "float-transition-at-unreducible",
+            "notes": (
+                "#298 case 3. A transition at 1.5 (a JSON float). Java already refused a non-text "
+                "transition at; the package used to read a single such row. Both folds refuse it."
+            ),
+            "log": [transition(ULID_A, "WP01", "planned", "claimed", 1.5)],
+        },
+        {
+            "id": "float-annotation-wp-id-unreducible",
+            "notes": (
+                "#298 case 3. An annotation wp_id 1.5 (a JSON float; Python str 1.5, Java the same, "
+                "but 1e16 would not be) is refused by both folds."
+            ),
+            "log": [
+                transition(ULID_A, "WP01", "planned", "claimed", _at(1)),
+                annotation(ULID_B, 1.5, _at(2), {"note": "n"}),
+            ],
+        },
+        {
+            "id": "float-annotation-at-unreducible",
+            "notes": (
+                "#298 case 3. An annotation at 10000000.0 (a JSON float; Python str 10000000.0, "
+                "pre-fix Java 1.0E7) is refused by both folds."
+            ),
+            "log": [
+                transition(ULID_A, "WP01", "planned", "claimed", _at(1)),
+                annotation(ULID_B, "WP01", 1e7, {"note": "n"}),
+            ],
+        },
+    ]
 
 
 def _lane_cases() -> List[Case]:
@@ -347,6 +472,10 @@ def _expected(log: Sequence[Row]) -> Dict[str, Any]:
     try:
         state = reduce([dict(row) for row in log])
     except TypeError as error:  # unorderable ids only; a malformed case must raise
+        return {"unreducible": type(error).__name__}
+    except DiaryError as error:
+        if not any(reason in str(error) for reason in _RECORDED_REFUSALS):
+            raise
         return {"unreducible": type(error).__name__}
     return {
         wp: {"lane": data["lane"], **{slot: data.get(slot) for slot in CLAIM_SLOTS}}

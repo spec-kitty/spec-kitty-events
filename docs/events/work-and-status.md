@@ -2,7 +2,7 @@
 title: Work and Status Events
 description: The work-package lane-transition family and the append-only status diary reducer that together track where every work package sits on the kanban board.
 doc_status: active
-updated: 2026-11-29T00:00:00Z
+updated: 2026-12-10T00:00:00Z
 type: Integration
 kind: Reference
 related:
@@ -112,6 +112,8 @@ counts — which serializes via `to_dict()` to the exact `status.json` shape
 (minus the CLI-side `retrospective` attachment).
 
 An annotation's claim-triple writes are the exception to the annotations-after-transitions order. A `release_runtime_claim` never clears claim slots that a claim transition ordered after it by `(at, event_id)` wrote, and an `agent`, `shell_pid` or `shell_pid_created_at` replant never overwrites them: that later claim owns the whole triple, and the annotation's triple replants are skipped (a slot the claim did not write keeps the value the transitions left). An annotation ordered after the claim, or with no later claim, clears or replants as before. The annotation's other slots always fold after the transitions.
+
+The fold reads only contract-typed scalars. A `wp_id` must be a JSON string on a transition and on an annotation. A `delta.release_runtime_claim` must be a JSON boolean or `null`: `true` releases the claim, and `false` or `null` does not. A JSON float in an `event_id`, `wp_id` or `at` is refused. Any other value makes the whole log unreducible (`DiaryError`) (#298).
 
 **Durability.** The diary is the durable, append-only source of truth for
 work-package state; it is never rewritten, and rows for event types the reducer

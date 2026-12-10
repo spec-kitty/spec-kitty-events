@@ -96,6 +96,8 @@ def test_the_rc3_shape_is_refused(tree: Path) -> None:
 
 @pytest.mark.parametrize("stale", ["manifest", "ported"])
 def test_one_stale_source_is_refused_and_named(tree: Path, stale: str) -> None:
+    # Start from three agreeing versions: the checkout's own may differ between releases (#319's 11.5.1 bump).
+    _agree(tree, "11.5.0")
     package = guard.package_version(tree)
     (_set_manifest if stale == "manifest" else _set_ported)(tree, "0.0.0")
 

@@ -1,0 +1,23 @@
+{
+  "expected": {
+    "unreducible": "DiaryError"
+  },
+  "id": "float-event-id-unreducible",
+  "log": [
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": 1e+16,
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": "WP01"
+    }
+  ],
+  "notes": "#298 case 3. A transition event_id 1e16 (a JSON float): Python spells it 1e+16, the pre-fix Java 1.0E16. By ruling neither fold spells a float; both refuse the log."
+}

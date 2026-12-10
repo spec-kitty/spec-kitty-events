@@ -95,6 +95,9 @@ public final class StatusRowShape {
     if (row.containsKey("event_id") && (!(row.get("event_id") instanceof String id) || !ULID.matcher(id).find())) {
       return Optional.of("event_id");
     }
+    // #298: the contract types wp_id as a string (operator re-ruling 2026-12-01); a float at has no shared spelling (2026-11-29)
+    if (row.containsKey("wp_id") && !(row.get("wp_id") instanceof String)) return Optional.of("wp_id");
+    if (row.get("at") instanceof Double) return Optional.of("at");
     if (row.containsKey("actor") && !actor(row.get("actor"), scope)) return Optional.of("actor");
     if (!row.containsKey("delta")) return Optional.empty();
     return row.get("delta") instanceof Map<?, ?> delta ? delta(castMap(delta)) : Optional.of("delta");
@@ -104,13 +107,17 @@ public final class StatusRowShape {
 
   /**
    * The fields the reducer hashes and orders: the ids go into a {@code seen} set and the {@code (at, event_id)} sort key, so
-   * {@code at} must be text (an integer or null cannot be ordered against the text of the other rows). The lane vocabulary is the lane
+   * {@code at} must be text (an integer or null cannot be ordered against the text of the other rows). A float id is refused too
+   * (#298 case 3, operator ruling 2026-11-29): Python spells it {@code 1e+16} where Java spells {@code 1.0E16}, and the package's
+   * reader refuses it, so neither fold spells one. A {@code wp_id} must be a string, as the contract types it (#298 case 2, operator
+   * re-ruling 2026-12-01): the package's reader refuses any other, so a number is never keyed by its spelling. The lane vocabulary is the lane
    * authority's ({@link Lane#fromWire} in {@link WriteFold}), and a non-text lane is refused by the edge before this rule.
    */
   private static Optional<String> identity(Map<String, Object> row, Scope scope) {
-    for (String field : List.of("event_id", "wp_id")) {
-      if (row.get(field) instanceof List<?> || row.get(field) instanceof Map<?, ?>) return Optional.of(field);
+    if (row.get("event_id") instanceof List<?> || row.get("event_id") instanceof Map<?, ?> || row.get("event_id") instanceof Double) {
+      return Optional.of("event_id");
     }
+    if (row.containsKey("wp_id") && !(row.get("wp_id") instanceof String)) return Optional.of("wp_id");
     if (row.containsKey("at") && !(row.get("at") instanceof String)) return Optional.of("at");
     return !row.containsKey("actor") || actor(row.get("actor"), scope) ? Optional.empty() : Optional.of("actor");
   }
@@ -160,11 +167,15 @@ public final class StatusRowShape {
 
   // ---- annotation deltas ------------------------------------------------------------------------------------------------------
 
-  /** {@code WPInnerStateDelta.from_dict}: the five coercions it applies to a delta. */
+  /** {@code WPInnerStateDelta.from_dict}: the five coercions it applies to a delta, and the boolean {@code release_runtime_claim}. */
   private static Optional<String> delta(Map<String, Object> delta) {
     if (!subtasks(delta.get("subtasks"))) return Optional.of("delta.subtasks");
     if (delta.get("review") != null && !hasKeys(delta.get("review"), REVIEW_OVERRIDE_KEYS)) return Optional.of("delta.review");
     if (delta.get("shell_pid") != null && !integerLike(delta.get("shell_pid"))) return Optional.of("delta.shell_pid");
+    // #298 case 1 (operator re-ruling 2026-12-01): the contract types it as a boolean; null reads as absent
+    if (delta.get("release_runtime_claim") != null && !(delta.get("release_runtime_claim") instanceof Boolean)) {
+      return Optional.of("delta.release_runtime_claim");
+    }
     if (!iterable(delta.get("tracker_refs"))) return Optional.of("delta.tracker_refs");
     if (!iterable(delta.get("tracker_refs_replace")) || !hashableItems(delta.get("tracker_refs_replace"))) {
       return Optional.of("delta.tracker_refs_replace");

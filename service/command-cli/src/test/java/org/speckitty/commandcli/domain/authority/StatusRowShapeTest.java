@@ -31,6 +31,10 @@ class StatusRowShapeTest {
   private static final String CLAIM = "{\"event_id\":\"" + ID + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
       + "\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"a\",\"force\":false,\"execution_mode\":\"direct_repo\","
       + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null}";
+  /** JSON floats: Python's {@code str} spells them {@code 1.5}, {@code 1e+16}, {@code 1e-05}, {@code 10000000.0}, {@code -0.0}, {@code 1.0}. */
+  private static final List<String> FLOATS = List.of("1.5", "1e16", "1e-5", "1e7", "-0.0", "1.0");
+  /** Non-string {@code wp_id}s: the contract types it as a string (#298 case 2, operator re-ruling 2026-12-01). */
+  private static final List<String> NON_STRING_WP_IDS = List.of("5", "0", "true", "false", "null", "[1]", "{}");
   private static final String NOTE = "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2E5\",\"kind\":\"annotation\",\"wp_id\":\"WP01\","
       + "\"at\":\"2026-11-07T11:00:00+00:00\",\"actor\":\"a\",\"delta\":{\"note\":\"n\"}}";
 
@@ -51,6 +55,13 @@ class StatusRowShapeTest {
       shapes.add(transition("event_id", id, "event_id"));
       shapes.add(transition("wp_id", id, "wp_id"));
     }
+    // #298 case 3: a float id has no Python spelling the fold reproduces (operator ruling 2026-11-29)
+    for (String number : FLOATS) {
+      shapes.add(transition("event_id", number, "event_id"));
+      shapes.add(transition("wp_id", number, "wp_id"));
+    }
+    // #298 case 2: the contract types wp_id as a string (operator re-ruling 2026-12-01)
+    for (String wp : NON_STRING_WP_IDS) shapes.add(transition("wp_id", wp, "wp_id"));
     for (String metadata : List.of("\"x\"", "5", "1.5", "true", "[1]", "[[1]]")) shapes.add(transition("policy_metadata", metadata, "policy_metadata"));
     for (String slug : List.of("5", "1.5", "true", "[1]", "{\"a\":1}")) shapes.add(transition("mission_slug", slug, "mission_slug"));
     shapes.add(row("feature_slug 5 next to an empty mission_slug", CLAIM, "\"mission_slug\":\"\",\"feature_slug\":5", "mission_slug"));
@@ -173,6 +184,14 @@ class StatusRowShapeTest {
       shapes.add(annotation("event_id", id, "event_id"));
     }
     for (String delta : List.of("null", "\"x\"", "5", "[]", "[1]", "true", "\"\"")) shapes.add(annotation("delta", delta, "delta"));
+    for (String number : FLOATS) {
+      shapes.add(annotation("at", number, "at"));
+      shapes.add(annotation("wp_id", number, "wp_id"));
+    }
+    for (String wp : NON_STRING_WP_IDS) shapes.add(annotation("wp_id", wp, "wp_id"));
+    // #298 case 1: the contract types release_runtime_claim as a boolean (operator re-ruling 2026-12-01)
+    shapes.addAll(delta("release_runtime_claim", "delta.release_runtime_claim", "5", "0", "1.5", "\"x\"", "\"\"", "[1]", "[]",
+        "{\"a\":1}", "{}"));
     for (String actor : List.of("{}", "{\"a\":1}", "{\"tool\":\"x\"}", "{\"role\":5,\"profile\":null,\"tool\":\"t\",\"model\":\"m\"}",
         "{\"role\":\"r\",\"profile\":\"p\",\"tool\":\"t\",\"model\":\"m\",\"profile_source\":\"bogus\"}")) {
       shapes.add(annotation("actor", actor, "actor"));
@@ -195,8 +214,7 @@ class StatusRowShapeTest {
   static Stream<Shape> acceptedAnnotations() {
     List<Shape> shapes = new ArrayList<>();
     shapes.add(annotation("event_id", "\"01J6XW9KQT7M0YB3N4R5CQZ2E5\\n\"", null));
-    for (String at : List.of("5", "null", "[1]", "{}", "true", "1.5", "\"\"", "\"zzz\"")) shapes.add(annotation("at", at, null));
-    for (String wp : List.of("5", "null", "true", "[1]")) shapes.add(annotation("wp_id", wp, null));
+    for (String at : List.of("5", "null", "[1]", "{}", "true", "\"\"", "\"zzz\"")) shapes.add(annotation("at", at, null));
     for (String actor : List.of("5", "null", "[1]", "\"\"", "{\"role\":null,\"profile\":null,\"tool\":null,\"model\":null}")) {
       shapes.add(annotation("actor", actor, null));
     }
@@ -212,9 +230,9 @@ class StatusRowShapeTest {
     for (String scalar : List.of("5", "\"x\"", "null", "[1]", "{\"a\":1}", "true")) {
       shapes.addAll(delta("agent", null, scalar));
       shapes.addAll(delta("note", null, scalar));
-      shapes.addAll(delta("release_runtime_claim", null, scalar));
       shapes.addAll(delta("unknown_key", null, scalar));
     }
+    shapes.addAll(delta("release_runtime_claim", null, "true", "false", "null"));
     return shapes.stream();
   }
 

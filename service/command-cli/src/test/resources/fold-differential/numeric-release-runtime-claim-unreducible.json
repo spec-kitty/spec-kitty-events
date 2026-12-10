@@ -1,0 +1,44 @@
+{
+  "expected": {
+    "unreducible": "DiaryError"
+  },
+  "id": "numeric-release-runtime-claim-unreducible",
+  "log": [
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:01+00:00",
+      "event_id": "01J00000000000000000000040",
+      "evidence": null,
+      "execution_mode": "worktree",
+      "force": false,
+      "from_lane": "planned",
+      "policy_metadata": null,
+      "reason": null,
+      "review_ref": null,
+      "to_lane": "claimed",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:02+00:00",
+      "delta": {
+        "agent": "bob",
+        "shell_pid": 7
+      },
+      "event_id": "01J00000000000000000000050",
+      "kind": "annotation",
+      "wp_id": "WP01"
+    },
+    {
+      "actor": "implementer-a",
+      "at": "2026-01-01T00:00:03+00:00",
+      "delta": {
+        "release_runtime_claim": 1
+      },
+      "event_id": "01J00000000000000000000060",
+      "kind": "annotation",
+      "wp_id": "WP01"
+    }
+  ],
+  "notes": "#298 case 1 (operator re-ruling 2026-12-01). release_runtime_claim 1: the contract types it as a boolean, so both folds refuse the log. Before, the package released on bool(1) and the Java fold ignored it."
+}

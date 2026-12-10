@@ -1,6 +1,6 @@
 # Compatibility Guide
 
-**Current package version**: `11.5.0`
+**Current package version**: `11.5.1`
 
 The on-wire envelope schema version is `3.0.0` and has been unchanged since
 the cutover. The package version and the envelope schema version move
@@ -23,6 +23,29 @@ This document is the public compatibility policy for consumers of:
 - `spec-kitty-saas`
 - `spec-kitty`
 
+
+## `11.5.1` — `diary.reduce` reads only contract-typed `wp_id`, `release_runtime_claim` and scalars (patch by operator ruling)
+
+`11.5.1` (spec-kitty-events#298; operator rulings 2026-11-29 and 2026-12-01) is a **patch**
+release. `diary.reduce` (and `parse_diary`, `StatusEvent.from_dict`,
+`InnerStateChanged.from_dict`) now refuses, with `DiaryError` or `ValueError`, rows the Events
+contract does not type:
+
+- a `wp_id` that is not a string, on a transition or an annotation (a number, boolean,
+  `null`, list or object). `11.5.0` keyed a transition by the raw value and an annotation
+  by `str(wp_id)`;
+- a `delta.release_runtime_claim` that is not a boolean (`1`, `"yes"`, `0`, `""`).
+  `11.5.0` read it with `bool()`. `true` releases the claim; `false` and `null` (read as
+  absent) do not;
+- a JSON float in a transition's `event_id`, `wp_id` or `at`, or an annotation's `wp_id` or
+  `at`.
+
+No conformant row reduces differently, so the operator ruled it a patch. A writer that emits
+such rows breaks the contract and fixes its writer. A log that already holds such a row, which
+`11.5.0` read, now fails as a whole with `DiaryError`: repair the row (write `wp_id` as a string
+and `release_runtime_claim` as a boolean) before upgrading. The folds read `false` as no
+release, although the `wp.innerstate.changed.v1` schema narrows the field to `const: true`. The write service's fold
+(`command-cli`) refuses the same rows, so the two read identical logs.
 
 ## `11.5.0` — `validate_transition` and `reduce_status_events` follow core's edge graph (minor by ruling D4; breaking accept/reject boundary)
 

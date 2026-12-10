@@ -59,7 +59,8 @@ final class AnnotationFold {
   }
 
   private static void applyDelta(Map<String, Object> state, Map<String, Object> delta, Map<String, Object> laterClaim) {
-    if (Boolean.TRUE.equals(delta.get("release_runtime_claim"))) {
+    boolean release = releases(delta);
+    if (release) {
       for (String slot : TransitionFold.CLAIM_RELEASE_SLOTS) state.put(slot, laterClaim.get(slot));
     }
     // A later claim owns the whole triple over this delta's own replants, release or not (core's ``overtaken``, #297).
@@ -75,6 +76,14 @@ final class AnnotationFold {
     if (delta.get("review") != null) {
       state.put("review", releaseReview(delta.get("review")) ? null : WriteFold.immutableMap(WriteFold.castMap(delta.get("review"))));
     }
+  }
+
+  /**
+   * Whether the delta releases the claim: {@code release_runtime_claim} is {@code true}. {@link StatusRowShape} has already refused any
+   * non-boolean value (#298 case 1, operator re-ruling 2026-12-01), so {@code false} and null (absent) do not release.
+   */
+  static boolean releases(Map<String, Object> delta) {
+    return Boolean.TRUE.equals(delta.get("release_runtime_claim"));
   }
 
   private static void mergeSubtasks(Map<String, Object> state, Map<String, Object> delta) {
