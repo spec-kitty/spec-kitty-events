@@ -2,15 +2,16 @@
 
 ## Review-Rejection Transition Family
 
-The **review-rejection transition family** is the named set of legitimate
-forced backward lane transitions in WPStatusChanged events:
+The **review-rejection transition family** is the named set of backward lane
+transitions that return a work package to ``planned`` in WPStatusChanged
+events:
 
-    | from_lane    | to_lane |
-    |--------------|---------|
-    | in_progress  | planned |
-    | for_review   | planned |
-    | in_review    | planned |
-    | approved     | planned |
+    | from_lane    | to_lane | core edge | force     |
+    |--------------|---------|-----------|-----------|
+    | in_progress  | planned | yes       | not needed |
+    | in_review    | planned | yes       | not needed |
+    | approved     | planned | yes       | not needed |
+    | for_review   | planned | no        | required  |
 
 These transitions arise from user-deliberate rewinds in the work-package
 lifecycle -- most commonly a review rejection that returns a WP to
@@ -19,49 +20,53 @@ they are not graph errors.
 
 ### Wire requirements
 
-For every event in the family, the emitting agent MUST set:
+Three members are edges of core's lane machine and are valid **without**
+``force``, on the evidence core's own guards ask for:
 
-1. ``force = True`` -- explicit acknowledgement that the transition is a
-   user-deliberate rewind, not a forward step.
-2. ``reason`` -- a non-empty string. Enforced by the existing
-   ``StatusTransitionPayload`` model validator
-   (``force=True requires a non-empty reason``).
+* ``in_progress -> planned`` -- a non-empty ``reason``.
+* ``in_review -> planned`` -- a non-empty ``review_ref``.
+* ``approved -> planned`` -- a non-empty ``review_ref``.
 
-Recommended canonical ``reason`` shape::
+``for_review -> planned`` is not a core edge. Unforced it is rejected, by the
+family guard and by the edge check; the valid form is ``force = True`` with a
+non-empty ``reason`` (the ``StatusTransitionPayload`` rule
+``force=True requires a non-empty reason``).
+
+A forced member needs a ``reason`` and no ``review_ref``. Forced events of
+the three edge members stay valid, so logs written while every member needed
+``force`` replay unchanged.
+
+Recommended ``reason`` shape for a forced member::
 
     backward rewind: <from_lane> -> <to_lane>[: <feedback-ref>]
 
-where ``<from_lane>`` / ``<to_lane>`` are the literal ``Lane`` enum values
-and ``<feedback-ref>`` is optional. When present, the recommended URI shape
-is ``feedback://<mission-slug>/<wp-id>/<timestamp>-<hash>.md``.
-
-Optional but recommended for the four-pair review-rejection family:
-
-* ``review_ref`` -- URI-shaped pointer to the review feedback artifact.
-  Same value as ``<feedback-ref>`` above when both are populated.
-* A separate ``ForceMetadata`` record carrying the structured
-  ``(actor, reason)`` audit pair, attached at the carrying ``Event``
-  envelope level. Consumers MAY rely on payload ``reason`` alone;
-  ``ForceMetadata`` is for structured audit pipelines.
+where ``<feedback-ref>`` is optional; the recommended URI shape is
+``feedback://<mission-slug>/<wp-id>/<timestamp>-<hash>.md``.
 
 The wire payload shape is otherwise unchanged from
 ``StatusTransitionPayload``. No new fields, no removed fields.
 
-### Unforced backward transitions are contract-invalid
+### Why force is not required for the edge members
 
-A WPStatusChanged event with a ``from_lane -> to_lane`` pair drawn from the
-family table but ``force = False`` is contract-invalid. The existing
-``validate_transition()`` rejects such events via an explicit review-rejection family guard that runs before the lane matrix check; the violation message names ``force=True`` and the family name (``review-rejection``).
+``force`` is the break-glass override: it bypasses the edge check here, and
+in the status diary (``spec_kitty_events.diary``) a forced transition also
+skips the ``from_lane`` continuity check. Until this change every member
+needed ``force``, so an ordinary rejection carried the override: a stale
+``approved -> planned`` arriving after ``approved -> done`` reopened the
+completed WP. Unforced, the same stale event is dropped as not continuing the
+lane in force. Core's write authority has always accepted the three edges
+unforced (the status-transition parity corpus acknowledges them); the
+validator now agrees with it.
 
-Consumers MAY route on the substring ``force=True`` or the substring ``review-rejection`` in the violation list to detect this family of failures without re-deriving family membership.
+### Violation routing
 
-Consumers (materializers, projection engines, durable drain workers) MAY
-reject these events as graph violations and SHOULD classify them as
-business-rule rejections, not transient infrastructure failures. The CLI
-emit path in spec-kitty MUST NOT produce unforced backward transitions:
-either fail locally with a guidance message, or auto-promote
-``force=True`` and synthesize a canonical ``reason`` per the recommended
-shape.
+An unforced ``for_review -> planned`` produces a violation naming
+``force=True`` and the family name (``review-rejection``). Consumers MAY
+route on either substring. An unforced edge member without its evidence
+produces ``requires review_ref`` or ``requires reason``.
+
+The CLI emit path in spec-kitty MAY write the three edge members unforced.
+It MUST NOT write an unforced ``for_review -> planned``.
 
 ### Relationship to ReviewRollback
 
@@ -92,8 +97,8 @@ distinguishes them:
   Identified by ``is_bootstrap_planned_event()``.
 * Review-rejection family member:
   ``from_lane in {in_progress, for_review, in_review, approved}``,
-  ``to_lane = planned``, ``force = True``, ``reason`` follows the
-  recommended backward-rewind shape.
+  ``to_lane = planned``; forced or, for the three core edges, unforced
+  with its evidence.
 
 A consumer must not classify a bootstrap-planned event as a review
 rejection or vice versa.
@@ -117,14 +122,12 @@ The conformance fixture set under
   full lifecycle replay stream including one review-rejection round-trip
   (path: ``edge_cases/replay/wp_review_rejection_cycle.jsonl``).
 * id ``wp-status-changed-approved-rewind-valid`` --
-  positive single-event ``approved -> planned`` with
-  ``force=True`` + reason
+  positive single-event forced ``approved -> planned``
   (path: ``edge_cases/valid/wp_status_changed_approved_rewind.json``).
-* id ``wp-status-changed-unforced-in-review-to-planned-invalid`` --
-  negative single-event ``in_review -> planned`` with ``force=False``;
-  validator MUST reject
-  (path:
-  ``edge_cases/invalid/wp_status_changed_unforced_in_review_to_planned.json``).
+* ids ``wp-status-changed-unforced-{in-progress,in-review,approved}-to-planned-valid`` --
+  the three edge members, unforced with their evidence.
+* id ``wp-status-changed-unforced-for-review-to-planned-invalid`` --
+  the one member that still needs ``force``; validator MUST reject.
 
 Sibling missions cite these by manifest id when authoring regression
 tests.
@@ -181,9 +184,10 @@ A missing ``review_ref`` produces a violation containing
 
 ### Contrast with the review-rejection family
 
-The review-rejection family (``* -> planned``) is the opposite: it requires
-``force=True`` plus a non-empty ``reason``, and ``review_ref`` is optional
-when forced.
+The review-rejection family (``* -> planned``) follows the same split: its
+three core edges need no force and carry their evidence; ``for_review ->
+planned`` needs ``force=True`` plus a non-empty ``reason``. Unlike this
+family, a forced member needs no ``review_ref``.
 
 ### Conformance fixtures
 
@@ -708,13 +712,16 @@ def validate_transition(payload: StatusTransitionPayload) -> TransitionValidatio
     if payload.from_lane is not None and payload.from_lane in TERMINAL_LANES and not payload.force:
         violations.append(f"{payload.from_lane.value} is terminal; requires force=True to exit")
 
-    # Explicit review-rejection family guard.
-    # Fires regardless of review_ref / reason; isolates `force=True` as the
-    # missing element so consumers do not have to infer it.
+    # Review-rejection family guard. Force is required only for the family
+    # member that is not an edge of core's lane machine (for_review -> planned).
+    # The three edge members are valid unforced on their evidence, checked
+    # below: force is an override, and an ordinary rejection must not carry it.
+    # The message isolates ``force=True`` so consumers do not have to infer it.
     if (
         not payload.force
         and payload.from_lane is not None
         and _is_review_rejection_pair(payload.from_lane, payload.to_lane)
+        and (payload.from_lane, payload.to_lane) not in _ALLOWED_TRANSITIONS
     ):
         violations.append(
             f"review-rejection rollback {payload.from_lane.value} -> "
@@ -726,10 +733,9 @@ def validate_transition(payload: StatusTransitionPayload) -> TransitionValidatio
         if (payload.from_lane, payload.to_lane) not in _ALLOWED_TRANSITIONS:
             violations.append(f"Transition {payload.from_lane} -> {payload.to_lane} is not allowed")
 
-    # Guard conditions (checked regardless of force). The force-required
-    # review-rejection family treats review_ref as optional when force=True;
-    # older review rollback edges such as for_review -> in_progress still
-    # require review_ref.
+    # Guard conditions (checked regardless of force). A forced review-rejection
+    # family member needs no review_ref; an unforced one out of a review lane
+    # does. The -> in_progress rewinds require review_ref either way.
     review_ref_required = (payload.from_lane, payload.to_lane) in _REVIEW_REF_GATED_REWINDS or (
         payload.from_lane in {Lane.FOR_REVIEW, Lane.IN_REVIEW, Lane.APPROVED}
         and payload.to_lane is Lane.PLANNED

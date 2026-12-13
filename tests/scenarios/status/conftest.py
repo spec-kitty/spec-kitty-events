@@ -266,8 +266,8 @@ def _evidence() -> DoneEvidence:
 def _payload(from_lane: str, to_lane: str, *, force: bool) -> StatusTransitionPayload:
     """A payload carrying every field a guard asks for (reason, review_ref, done evidence).
 
-    Guards that depend on the lane pair alone -- the terminal-lane exit and the review-rejection
-    family, both lifted only by force -- can still object; the edge steps judge the edge check
+    Guards that depend on the lane pair alone -- the terminal-lane exit and the one
+    review-rejection family member off the core edges, both lifted only by force -- can still object; the edge steps judge the edge check
     (``... is not allowed``) on its own, and one step pins which guards remain.
     """
     return StatusTransitionPayload(
@@ -325,19 +325,21 @@ def legal_edges_are_the_corpus_edges(edge_verdicts: EdgeVerdicts) -> None:
     )
 
 
-@then("of those edges only the review-rejection family is refused unforced, by its force guard")
-def only_review_rejection_needs_force(edge_verdicts: EdgeVerdicts) -> None:
-    """The package requires force=True for the review-rejection family (``* -> planned``
-    rewinds; docs/events/work-and-status.md), although core's write service acknowledges those
-    edges unforced. Every other corpus edge is fully valid once its fields are present."""
-    for pair in sorted(edge_verdicts.corpus_edges):
-        refusals = edge_verdicts.unforced_all[pair]
-        assert all("review-rejection" in v and "force=True" in v for v in refusals), (
-            f"{pair}: refused unforced by {refusals}"
-        )
-    family = {p for p in edge_verdicts.corpus_edges if edge_verdicts.unforced_all[p]}
-    assert family, "no corpus edge is in the review-rejection family"
-    assert {to for _from, to in family} == {Lane.PLANNED.value}, sorted(family)
+@then("every one of those edges is valid unforced once its guarded fields are present")
+def corpus_edges_need_no_force(edge_verdicts: EdgeVerdicts) -> None:
+    """No edge core's write service acknowledges unforced needs force in the package. That
+    includes the review-rejection family's three core edges (``in_progress``, ``in_review`` and
+    ``approved`` ``-> planned``; docs/events/work-and-status.md)."""
+    refused = {
+        p: v for p in sorted(edge_verdicts.corpus_edges) if (v := edge_verdicts.unforced_all[p])
+    }
+    assert not refused, f"corpus edges refused unforced: {refused}"
+    rejections = {
+        p
+        for p in edge_verdicts.corpus_edges
+        if p[1] == Lane.PLANNED.value and p[0] != Lane.GENESIS.value
+    }
+    assert rejections, "the corpus accepts no unforced move back to planned"
 
 
 @then("every other pair is refused unforced with an edge violation")

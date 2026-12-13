@@ -2,7 +2,7 @@
 title: Work and Status Events
 description: The work-package lane-transition family and the append-only status diary reducer that together track where every work package sits on the kanban board.
 doc_status: active
-updated: 2026-12-10T00:00:00Z
+updated: 2026-12-13T00:00:00Z
 type: Integration
 kind: Reference
 related:
@@ -50,8 +50,10 @@ transition semantics.
 `TransitionValidationResult` describing whether a `from_lane` → `to_lane` move
 is permitted. Since 11.5.0 it checks core's lane machine (the unforced edges of
 `wp_state.py` in spec-kitty, plus the package's initial `None` → `planned`
-edge) and then the package's guard checks (`review_ref`, `reason`, evidence and
-the review-rejection family). The write service is the write authority; the
+edge) and then the package's guard checks (`review_ref`, `reason` and evidence).
+A move back to `planned` out of `in_progress`, `in_review` or `approved` (the
+review-rejection family) needs no force; `for_review` → `planned` is not a core
+edge and does. The write service is the write authority; the
 package mirrors it. `force=True` bypasses the edge check, never the guards.
 
 | from | unforced targets |

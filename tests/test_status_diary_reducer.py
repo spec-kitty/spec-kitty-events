@@ -2961,3 +2961,70 @@ class TestClaimTripleReplantOrdering:
             shuffled = rows[:]
             rng.shuffle(shuffled)
             assert reduce(shuffled).to_dict() == expected
+
+
+class TestUnforcedRejectionCannotReopenCompletedWork:
+    """spec-kitty/spec-kitty#8177: a rejection back to ``planned`` that arrives after
+    the WP was completed is stale. Written unforced it must be dropped; written
+    forced it is applied, because ``force`` skips continuity. That difference is
+    why the contract no longer asks an ordinary rejection to be forced."""
+
+    def _done_log(self) -> list[dict[str, Any]]:
+        return [
+            _row(_ulid(1), from_lane="planned", to_lane="claimed", at=_t(1)),
+            _row(_ulid(2), from_lane="claimed", to_lane="in_progress", at=_t(2)),
+            _row(_ulid(3), from_lane="in_progress", to_lane="for_review", at=_t(3)),
+            _row(_ulid(4), from_lane="for_review", to_lane="in_review", at=_t(4)),
+            _row(
+                _ulid(5),
+                from_lane="in_review",
+                to_lane="approved",
+                at=_t(5),
+                actor="reviewer-a",
+                review_result=_REVIEW_RESULT,
+            ),
+            _row(
+                _ulid(6),
+                from_lane="approved",
+                to_lane="done",
+                at=_t(6),
+                actor="merge",
+                evidence=_DONE_EVIDENCE,
+            ),
+        ]
+
+    @pytest.mark.parametrize(
+        ("from_lane", "fields"),
+        [
+            pytest.param("approved", {"review_ref": "feedback://WP01/late"}, id="approved"),
+            pytest.param("in_progress", {"reason": "rework"}, id="in_progress"),
+        ],
+    )
+    def test_a_late_unforced_rejection_leaves_the_wp_done(
+        self, from_lane: str, fields: dict[str, Any]
+    ) -> None:
+        late = _row(
+            _ulid(7), from_lane=from_lane, to_lane="planned", at=_t(7), actor="reviewer-b", **fields
+        )
+
+        state = reduce([*self._done_log(), late])
+
+        assert state.work_packages["WP01"]["lane"] == "done"
+        assert state.work_packages["WP01"]["force_count"] == 0
+
+    def test_the_same_rejection_forced_reopens_the_wp(self) -> None:
+        """The hazard the unforced form avoids. Recorded forced rejections keep this
+        behaviour: history is not reinterpreted."""
+        late = _row(
+            _ulid(7),
+            from_lane="approved",
+            to_lane="planned",
+            at=_t(7),
+            actor="reviewer-b",
+            force=True,
+            reason="backward rewind: approved -> planned",
+        )
+
+        state = reduce([*self._done_log(), late])
+
+        assert state.work_packages["WP01"]["lane"] == "planned"

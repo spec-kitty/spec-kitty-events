@@ -2075,13 +2075,13 @@ class TestReviewRejectionFamily:
                 }
             )
 
-    def test_unforced_rollback_rejects_with_force_violation_even_with_review_ref_and_reason(
+    def test_unforced_rollback_with_evidence_needs_force_only_off_the_core_edges(
         self, from_lane: str
     ) -> None:
-        """The family guard MUST fire on force=False rollbacks even when
-        ``reason`` and ``review_ref`` are populated. The violation MUST name
-        ``force=True`` AND the family name ``review-rejection`` so consumers
-        can route on either substring.
+        """With ``reason`` and ``review_ref`` populated, the three members that are
+        core edges are valid unforced. ``for_review -> planned`` is not a core edge:
+        it is rejected, and its violation names ``force=True`` AND the family name
+        ``review-rejection`` so consumers can route on either substring.
         """
         payload = StatusTransitionPayload(
             **{
@@ -2097,14 +2097,36 @@ class TestReviewRejectionFamily:
             }
         )
         result = validate_transition(payload)
-        assert result.valid is False, (
-            f"Expected unforced {from_lane} -> planned to be invalid; "
-            f"violations: {result.violations}"
+        if from_lane == "for_review":
+            assert result.valid is False
+            assert any("force=True" in v and "review-rejection" in v for v in result.violations), (
+                f"Expected a violation containing both 'force=True' and "
+                f"'review-rejection'; got: {result.violations}"
+            )
+        else:
+            assert result.valid is True, (
+                f"Expected unforced {from_lane} -> planned with evidence to be valid; "
+                f"violations: {result.violations}"
+            )
+
+    def test_unforced_rollback_without_its_evidence_is_rejected(self, from_lane: str) -> None:
+        """Dropping ``force`` did not drop the evidence: an unforced rejection out of
+        a review lane needs ``review_ref``, and out of ``in_progress`` a ``reason``.
+        """
+        payload = StatusTransitionPayload(
+            **{
+                **VALID_TRANSITION_DATA,
+                "from_lane": from_lane,
+                "to_lane": "planned",
+                "force": False,
+                "reason": None,
+                "review_ref": None,
+            }
         )
-        assert any("force=True" in v and "review-rejection" in v for v in result.violations), (
-            f"Expected a violation containing both 'force=True' and "
-            f"'review-rejection'; got: {result.violations}"
-        )
+        result = validate_transition(payload)
+        assert result.valid is False
+        needed = "requires reason" if from_lane == "in_progress" else "requires review_ref"
+        assert any(needed in v for v in result.violations), result.violations
 
     def test_forced_rollback_with_reason_is_accepted(self, from_lane: str) -> None:
         """force=True + reason + review_ref is valid for every family member."""
