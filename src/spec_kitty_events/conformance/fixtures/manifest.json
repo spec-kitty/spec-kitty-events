@@ -1821,36 +1821,36 @@
       "min_version": "3.0.0"
     },
     {
-      "id": "wp-status-changed-unforced-in-review-to-planned-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_unforced_in_review_to_planned.json",
-      "expected_result": "invalid",
+      "id": "wp-status-changed-unforced-in-review-to-planned-valid",
+      "path": "edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json",
+      "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition in_review->planned with review_ref and reason populated; isolates missing force=True as the failure mode. validate_transition() MUST emit a violation containing both 'force=True' and 'review-rejection' via the explicit review-rejection family guard.",
-      "min_version": "3.0.0"
+      "notes": "Unforced backward transition in_review->planned with its evidence (review_ref) populated. A core lane-machine edge: valid without force since 11.6.0. Before 11.6.0 the same payload was registered invalid under the id ending -invalid.",
+      "min_version": "11.6.0"
     },
     {
-      "id": "wp-status-changed-unforced-in-progress-to-planned-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_unforced_in_progress_to_planned.json",
-      "expected_result": "invalid",
+      "id": "wp-status-changed-unforced-in-progress-to-planned-valid",
+      "path": "edge_cases/valid/wp_status_changed_unforced_in_progress_to_planned.json",
+      "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition in_progress->planned with review_ref and reason populated. validate_transition() MUST emit a violation containing both 'force=True' and 'review-rejection' (substring 'in_progress' present in the family-guard message).",
-      "min_version": "3.0.0"
+      "notes": "Unforced backward transition in_progress->planned with its evidence (reason) populated. A core lane-machine edge: valid without force since 11.6.0. Before 11.6.0 the same payload was registered invalid under the id ending -invalid.",
+      "min_version": "11.6.0"
     },
     {
       "id": "wp-status-changed-unforced-for-review-to-planned-invalid",
       "path": "edge_cases/invalid/wp_status_changed_unforced_for_review_to_planned.json",
       "expected_result": "invalid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition for_review->planned with review_ref and reason populated. validate_transition() MUST emit a violation containing both 'force=True' and 'review-rejection' (substring 'for_review' present in the family-guard message).",
+      "notes": "Unforced backward transition for_review->planned with review_ref and reason populated. The one review-rejection family member that is not a core edge: validate_transition() MUST emit a violation containing both 'force=True' and 'review-rejection'.",
       "min_version": "3.0.0"
     },
     {
-      "id": "wp-status-changed-unforced-approved-to-planned-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_unforced_approved_to_planned.json",
-      "expected_result": "invalid",
+      "id": "wp-status-changed-unforced-approved-to-planned-valid",
+      "path": "edge_cases/valid/wp_status_changed_unforced_approved_to_planned.json",
+      "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition approved->planned with review_ref and reason populated. validate_transition() MUST emit a violation containing both 'force=True' and 'review-rejection' (substring 'approved' present in the family-guard message).",
-      "min_version": "3.0.0"
+      "notes": "Unforced backward transition approved->planned with its evidence (review_ref) populated. A core lane-machine edge: valid without force since 11.6.0. Before 11.6.0 the same payload was registered invalid under the id ending -invalid.",
+      "min_version": "11.6.0"
     },
     {
       "id": "wp-status-changed-forced-in-progress-to-planned-valid",

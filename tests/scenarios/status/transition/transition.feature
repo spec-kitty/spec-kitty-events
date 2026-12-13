@@ -3,9 +3,9 @@
 #   and by spec_kitty_events.status.validate_transition (the 11.5.0 core edge graph, #237).
 # - The legal edges are the ones the corpus accepts from an unforced request; the steps never
 #   list them. Their illegal twins are every other lane pair.
-# - validate_transition is stricter than core's write service in one documented place: the
-#   review-rejection family (* -> planned) needs force=True in the package, while the corpus
-#   acknowledges those edges unforced. TRANSITION-004 pins that, from the data.
+# - validate_transition is no stricter than core's write service on the edges the corpus
+#   accepts: the review-rejection family's three core edges (* -> planned) need no force.
+#   TRANSITION-004 pins that, from the data.
 # - PR-EVENTS-STATUS-TRANSITION-007 applies a request to a prior log, which only the services
 #   (service/command-cli, service/event-log) do, so it is JVM-only (operator ruling on #289): bound
 #   by Cucumber-JVM against command-cli's authority (TransitionSteps.java; the :command-cli runner
@@ -38,7 +38,7 @@ Feature: A status transition is acknowledged or refused as the parity corpus pin
     Given the lane edges the parity corpus accepts from an unforced request
     When every pair of lanes is validated as a transition carrying every guarded field
     Then exactly the edges the corpus accepts pass the unforced edge check
-    And of those edges only the review-rejection family is refused unforced, by its force guard
+    And every one of those edges is valid unforced once its guarded fields are present
 
   @promise:PR-EVENTS-STATUS-TRANSITION-005
   Scenario: Every illegal twin is refused unless forced

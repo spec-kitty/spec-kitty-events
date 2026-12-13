@@ -45,7 +45,7 @@ The fixture listers are the test-only `tests/support/status_fixtures.py`. Cucumb
 | Assert | `Then every refusal pins a write-refusal code and a reason from the closed vocabularies` |
 | Assert | `Then every refusal reason is reached by a case or has its cause recorded as unreachable` |
 | Assert | `Then exactly the edges the corpus accepts pass the unforced edge check` |
-| Assert | `Then of those edges only the review-rejection family is refused unforced, by its force guard` |
+| Assert | `Then every one of those edges is valid unforced once its guarded fields are present` |
 | Assert | `Then every other pair is refused unforced with an edge violation` |
 | Assert | `Then forcing any pair lifts the edge check` |
 | Assert | `Then validate_transition refuses every requested pair` |

@@ -39,16 +39,31 @@ def _unforced_payload(from_lane: str, to_lane: str) -> Dict[str, Any]:
 
 
 @pytest.mark.parametrize(("from_lane", "to_lane"), _UNFORCED_BACKWARD_CASES)
-def test_validate_event_rejects_unforced_review_rejection(from_lane: str, to_lane: str) -> None:
-    """FR-001/FR-003: every review-rejection family transition without
-    force=True fails through the public conformance gate."""
+def test_validate_event_requires_force_only_off_the_core_edges(
+    from_lane: str, to_lane: str
+) -> None:
+    """Through the public conformance gate, an unforced review-rejection with its
+    evidence passes when the pair is a core edge and fails, naming ``force=True``
+    and the family, when it is not (``for_review -> planned``)."""
     payload = _unforced_payload(from_lane, to_lane)
     result = validate_event(payload, "WPStatusChanged")
-    assert not result.valid, f"Unforced {from_lane}->{to_lane} should fail; got valid=True"
-    assert result.model_violations
+    if from_lane != "for_review":
+        assert result.valid, result.model_violations
+        return
+    assert not result.valid
     messages = [v.message for v in result.model_violations]
     assert any("force=True" in m for m in messages), messages
     assert any("review-rejection" in m for m in messages), messages
+
+
+def test_validate_event_rejects_unforced_review_exit_without_review_ref() -> None:
+    """The evidence stays required: an unforced ``approved -> planned`` with no
+    ``review_ref`` fails."""
+    payload = _unforced_payload("approved", "planned")
+    payload["review_ref"] = None
+    result = validate_event(payload, "WPStatusChanged")
+    assert not result.valid
+    assert any("requires review_ref" in v.message for v in result.model_violations)
 
 
 def test_validate_event_accepts_forced_review_rejection_with_reason() -> None:
@@ -108,7 +123,7 @@ def test_validate_event_still_rejects_force_with_empty_reason() -> None:
 def test_validate_event_violation_messages_preserve_routing_substrings() -> None:
     """FR-002: routing substrings 'force=True' and 'review-rejection'
     are preserved verbatim from validate_transition()."""
-    payload = _unforced_payload("approved", "planned")
+    payload = _unforced_payload("for_review", "planned")
     result = validate_event(payload, "WPStatusChanged")
     assert not result.valid
     messages = [v.message for v in result.model_violations]

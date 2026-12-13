@@ -305,23 +305,25 @@ class TestEdgeCaseFixtures:
     # force-required-review-rejection-01KRWWVJ)
     # ---------------------------------------------------------------------
     #
-    # For each of the four family pairs (in_progress, for_review, in_review,
+    # For the four family pairs (in_progress, for_review, in_review,
     # approved -> planned) we have:
-    #   - INVALID: force=False with review_ref+reason populated; the missing
+    #   - INVALID: for_review -> planned with force=False and review_ref+reason
+    #     populated. It is the one member that is not a core edge; the missing
     #     `force=True` is the isolated failure. validate_transition() MUST
     #     emit a violation containing both the substrings "force=True" and
     #     "review-rejection".
-    #   - VALID:   force=True with non-empty reason and review_ref omitted;
-    #     validate_transition() MUST return valid=True.
+    #   - VALID:   the three core-edge members with force=False and their
+    #     evidence; and every member with force=True, a non-empty reason and
+    #     review_ref omitted.
 
     REVIEW_REJECTION_INVALID_FIXTURES = [
-        "edge_cases/invalid/wp_status_changed_unforced_in_review_to_planned.json",
-        "edge_cases/invalid/wp_status_changed_unforced_in_progress_to_planned.json",
         "edge_cases/invalid/wp_status_changed_unforced_for_review_to_planned.json",
-        "edge_cases/invalid/wp_status_changed_unforced_approved_to_planned.json",
     ]
 
     REVIEW_REJECTION_VALID_FIXTURES = [
+        "edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json",
+        "edge_cases/valid/wp_status_changed_unforced_in_progress_to_planned.json",
+        "edge_cases/valid/wp_status_changed_unforced_approved_to_planned.json",
         "edge_cases/valid/wp_status_changed_approved_rewind.json",
         "edge_cases/valid/wp_status_changed_forced_in_progress_to_planned.json",
         "edge_cases/valid/wp_status_changed_forced_for_review_to_planned.json",
@@ -630,11 +632,11 @@ class TestReviewRejectionCycle:
                 f"Unexpected force=True at lamport_clock={event['lamport_clock']}"
             )
 
-    def test_unforced_backward_fixture_is_contract_invalid(self) -> None:
-        """The unforced in_review->planned single-event fixture MUST be rejected by
+    def test_unforced_backward_fixture_off_the_core_edges_is_contract_invalid(self) -> None:
+        """The unforced for_review->planned single-event fixture MUST be rejected by
         validate_transition() — the canonical contract enforcer. The fixture is
         Pydantic-valid (force=False with no reason is structurally legal), so the
-        invalidity lives at the transition matrix layer, not the model layer.
+        invalidity lives at the transition layer, not the model layer.
         """
         from spec_kitty_events.status import (
             StatusTransitionPayload,
@@ -643,7 +645,7 @@ class TestReviewRejectionCycle:
 
         full = (
             _FIXTURES_DIR
-            / "edge_cases/invalid/wp_status_changed_unforced_in_review_to_planned.json"
+            / "edge_cases/invalid/wp_status_changed_unforced_for_review_to_planned.json"
         )
         with open(full, encoding="utf-8") as f:
             data = json.load(f)
