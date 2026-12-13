@@ -103,9 +103,10 @@ def test_snapshot_matches_committed_expected_file(expected: dict[str, Any]) -> N
         "service-gate",
     ]
     env = expected["service_release"]
-    assert env["can_admins_bypass"] is False
+    # Sole-maintainer posture (#329): admins may bypass and the tagger may approve.
+    assert env["can_admins_bypass"] is True
     assert env["reviewers"] == ["Team:admins", "User:stijn-dejongh"]
-    assert env["prevent_self_review"] is True
+    assert env["prevent_self_review"] is False
     assert env["deployment_policies"] == [{"name": "service-v*", "type": "tag"}]
     assert "bypass_actors" not in json.dumps(expected)
 
@@ -183,10 +184,10 @@ def drift_cases() -> list[tuple[str, Any, str]]:
         rule["reviewers"] = rule["reviewers"][:1]
 
     def self_review(raw: dict[str, Any]) -> None:
-        raw["service_release"]["protection_rules"][0]["prevent_self_review"] = False
+        raw["service_release"]["protection_rules"][0]["prevent_self_review"] = True
 
     def admins(raw: dict[str, Any]) -> None:
-        raw["service_release"]["can_admins_bypass"] = True
+        raw["service_release"]["can_admins_bypass"] = False
 
     def tag_policy(raw: dict[str, Any]) -> None:
         raw["branch_policies"]["branch_policies"][0]["name"] = "*"
@@ -218,8 +219,8 @@ def drift_cases() -> list[tuple[str, Any, str]]:
 
     return [
         ("reviewer removed", reviewer_removed, "service_release.reviewers"),
-        ("self review allowed", self_review, "service_release.prevent_self_review"),
-        ("admins bypass", admins, "service_release.can_admins_bypass"),
+        ("self review prevented", self_review, "service_release.prevent_self_review"),
+        ("admins bypass removed", admins, "service_release.can_admins_bypass"),
         ("tag policy widened", tag_policy, "service_release.deployment_policies"),
         ("ruleset evaluate", evaluate, "rulesets.main.enforcement"),
         ("third ruleset", third, "rulesets.extra"),
@@ -557,10 +558,10 @@ def test_cli_drift_exits_1_and_reports_it(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     raw = raw_inputs()
-    raw["service_release"]["can_admins_bypass"] = True
+    raw["service_release"]["can_admins_bypass"] = False
     code, out, summary = run_cli(tmp_path, FakeGh(raw=raw), capsys)
     assert code == 1
-    assert "FAIL settings service_release.can_admins_bypass: expected false, live true" in out
+    assert "FAIL settings service_release.can_admins_bypass: expected true, live false" in out
     assert "service_release.can_admins_bypass" in summary and "No findings." not in summary
 
 
@@ -599,7 +600,7 @@ def test_diff_and_release_audit_are_deterministic(
     expected: dict[str, Any], releases: list[dict[str, Any]]
 ) -> None:
     raw = raw_inputs()
-    raw["service_release"]["can_admins_bypass"] = True
+    raw["service_release"]["can_admins_bypass"] = False
     raw["rulesets"][0]["enforcement"] = "evaluate"
     live = normalised(raw)
     first = audit.diff_settings(expected, live)
@@ -707,7 +708,7 @@ def test_findings_before_an_error_are_printed_and_summary_records_the_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     raw = raw_inputs()
-    raw["service_release"]["can_admins_bypass"] = True
+    raw["service_release"]["can_admins_bypass"] = False
     inner = FakeGh(raw=raw)
 
     def gh(args: list[str]) -> subprocess.CompletedProcess[str]:
