@@ -2,7 +2,7 @@
 title: 'ADR-0004: two independent release lines, the PyPI package and the services'
 description: 'Accepted: the PyPI package (v*) and the services (service-v*) are versioned independently; the Java binding follows the package; core pins each line separately.'
 doc_status: active
-updated: 2026-11-29T00:00:00Z
+updated: 2026-12-15T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -60,7 +60,7 @@ line. The two artifacts change for different reasons:
 - The services move when their HTTP contracts, their behaviour or their asset contract
   change.
 
-A Java **binding** also exists under `java/` (`ai.spec-kitty:spec-kitty-events-java`). It is
+A Java **binding** also exists under `java/` (`org.open-kitty:spec-kitty-events-java`; group `ai.spec-kitty` until 2026-12-15). It is
 a binding of the event contract, not a service
 ([ADR-0001](./0001-cloudevents-envelope.md); charter, Language Bindings).
 
@@ -100,7 +100,7 @@ counts as breaking on each line, and how core pins both.
    of each service release state which package version's schemas and fixtures it was built
    and tested against.
 3. **The Java binding is on the package line.** `java/`
-   (`ai.spec-kitty:spec-kitty-events-java`) is versioned with the Python package, because it
+   (`org.open-kitty:spec-kitty-events-java`) is versioned with the Python package, because it
    is a binding of the same contract and passes the same fixtures (charter, Language
    Bindings). It is not published to a registry yet.
 4. **Breaking changes.**

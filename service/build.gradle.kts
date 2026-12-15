@@ -40,7 +40,7 @@ tasks.named("processAot")
 tasks.named("processTestAot")
 
 // processTestAot fails with "'groupId' must not be empty" without a group (spike record, T004 item 1).
-group = "org.speckitty.missionstatus"
+group = "org.open-kitty"
 version = "0.0.0-dev"
 
 // ---------------------------------------------------------------------------------------------------------------------------

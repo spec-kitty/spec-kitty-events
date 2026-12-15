@@ -28,7 +28,7 @@ tasks.named("processAot")
 tasks.named("processTestAot")
 
 // processTestAot fails with "'groupId' must not be empty" without a group.
-group = "org.speckitty.commandcli"
+group = "org.open-kitty"
 version = "0.0.0-dev"
 
 // The version the service reports in its handshake (serviceVersion), written to META-INF/build-info.properties. The release
