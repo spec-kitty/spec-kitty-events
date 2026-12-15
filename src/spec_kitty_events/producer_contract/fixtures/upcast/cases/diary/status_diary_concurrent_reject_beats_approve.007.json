@@ -11,7 +11,7 @@
     "outcome": "mapped",
     "form": "flat",
     "codes": [],
-    "golden": "{\"actor\":\"reviewer-b\",\"data\":{\"evidence\":null,\"force\":false,\"from_lane\":\"in_review\",\"reason\":null,\"review_ref\":null,\"review_result\":{\"reference\":\"feedback://041-reducer-unification/WP01/approved\",\"reviewer\":\"reviewer-b\",\"verdict\":\"approved\"},\"to_lane\":\"approved\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:ai.spec-kitty:schema:lane.transitioned.v1\",\"executionmode\":\"worktree\",\"id\":\"01JAAAA0000000000000000035\",\"missionid\":\"01J0000000000000000000RP02\",\"missionslug\":\"041-reducer-unification\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000RP02\",\"specversion\":\"1.0\",\"subject\":\"WP01\",\"time\":\"2026-08-26T10:30:00+00:00\",\"type\":\"ai.spec-kitty.lane.transitioned.v1\"}",
+    "golden": "{\"actor\":\"reviewer-b\",\"data\":{\"evidence\":null,\"force\":false,\"from_lane\":\"in_review\",\"reason\":null,\"review_ref\":null,\"review_result\":{\"reference\":\"feedback://041-reducer-unification/WP01/approved\",\"reviewer\":\"reviewer-b\",\"verdict\":\"approved\"},\"to_lane\":\"approved\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:lane.transitioned.v1\",\"executionmode\":\"worktree\",\"id\":\"01JAAAA0000000000000000035\",\"missionid\":\"01J0000000000000000000RP02\",\"missionslug\":\"041-reducer-unification\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000RP02\",\"specversion\":\"1.0\",\"subject\":\"WP01\",\"time\":\"2026-08-26T10:30:00+00:00\",\"type\":\"org.open-kitty.lane.transitioned.v1\"}",
     "valid": true
   }
 }

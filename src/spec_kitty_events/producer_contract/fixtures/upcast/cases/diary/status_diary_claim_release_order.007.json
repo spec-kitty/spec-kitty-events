@@ -11,7 +11,7 @@
     "outcome": "mapped",
     "form": "flat",
     "codes": [],
-    "golden": "{\"actor\":\"claude\",\"data\":{\"delta\":{\"release_runtime_claim\":true}},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:ai.spec-kitty:schema:wp.innerstate.changed.v1\",\"id\":\"01JAAAA0000000000000009007\",\"missionid\":\"01J0000000000000000000RP01\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000RP01\",\"specversion\":\"1.0\",\"subject\":\"WP02\",\"time\":\"2026-11-25T10:00:07+00:00\",\"type\":\"ai.spec-kitty.wp.innerstate.changed.v1\"}",
+    "golden": "{\"actor\":\"claude\",\"data\":{\"delta\":{\"release_runtime_claim\":true}},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:wp.innerstate.changed.v1\",\"id\":\"01JAAAA0000000000000009007\",\"missionid\":\"01J0000000000000000000RP01\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000RP01\",\"specversion\":\"1.0\",\"subject\":\"WP02\",\"time\":\"2026-11-25T10:00:07+00:00\",\"type\":\"org.open-kitty.wp.innerstate.changed.v1\"}",
     "valid": true
   }
 }

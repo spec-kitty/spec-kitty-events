@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ai.spec-kitty:schema:mission.specify.started.v1",
-  "title": "ai.spec-kitty.mission.specify.started.v1 data",
+  "$id": "urn:org.open-kitty:schema:mission.specify.started.v1",
+  "title": "org.open-kitty.mission.specify.started.v1 data",
   "additionalProperties": false,
   "description": "The specify phase of a Mission started.",
   "properties": {

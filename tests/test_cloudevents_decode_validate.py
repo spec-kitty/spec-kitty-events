@@ -64,7 +64,7 @@ def test_diary_row_inverts_the_annotation_mapping() -> None:
 
 def test_diary_row_refuses_other_types() -> None:
     with pytest.raises(ValueError):
-        diary_row({"type": "ai.spec-kitty.mission.created.v1"})
+        diary_row({"type": "org.open-kitty.mission.created.v1"})
 
 
 def test_validator_profiles_and_codes() -> None:
@@ -83,7 +83,7 @@ def test_validator_profiles_and_codes() -> None:
         ("SCHEMA_VIOLATION", "/data", "additionalProperties")
     ]
     assert [i.code for i in validate_cloudevent([event])] == ["NOT_AN_OBJECT"]
-    assert [i.code for i in validate_cloudevent(dict(event, type="ai.spec-kitty.nope.v1"))] == [
+    assert [i.code for i in validate_cloudevent(dict(event, type="org.open-kitty.nope.v1"))] == [
         "UNREGISTERED_TYPE"
     ]
     with pytest.raises(ValueError):

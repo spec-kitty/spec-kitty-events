@@ -9,7 +9,7 @@
     "outcome": "mapped",
     "form": "transport_envelope",
     "codes": [],
-    "golden": "{\"buildid\":\"build-fixture\",\"correlationid\":\"01M0HTQMTHV0Z55VAVK5FNT57C\",\"data\":{\"actor\":\"user-1\",\"initial_phase\":\"specify\",\"mission_id\":\"M-SJ\",\"mission_slug\":\"strict-journal-fixture\",\"mission_type\":\"software-dev\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:ai.spec-kitty:schema:mission.started.v1\",\"datatier\":0,\"id\":\"01M0HTQMTHV0Z55VAVK5FNT57B\",\"lamportclock\":1,\"nodeid\":\"fixture-node\",\"projectuuid\":\"12345678-1234-5678-1234-567812345678\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/projects/12345678-1234-5678-1234-567812345678\",\"specversion\":\"1.0\",\"subject\":\"mission/M-SJ\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"ai.spec-kitty.mission.started.v1\"}",
+    "golden": "{\"buildid\":\"build-fixture\",\"correlationid\":\"01M0HTQMTHV0Z55VAVK5FNT57C\",\"data\":{\"actor\":\"user-1\",\"initial_phase\":\"specify\",\"mission_id\":\"M-SJ\",\"mission_slug\":\"strict-journal-fixture\",\"mission_type\":\"software-dev\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:mission.started.v1\",\"datatier\":0,\"id\":\"01M0HTQMTHV0Z55VAVK5FNT57B\",\"lamportclock\":1,\"nodeid\":\"fixture-node\",\"projectuuid\":\"12345678-1234-5678-1234-567812345678\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/projects/12345678-1234-5678-1234-567812345678\",\"specversion\":\"1.0\",\"subject\":\"mission/M-SJ\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"org.open-kitty.mission.started.v1\"}",
     "valid": true
   }
 }

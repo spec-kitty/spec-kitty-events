@@ -9,7 +9,7 @@
     "outcome": "mapped",
     "form": "transport_envelope",
     "codes": [],
-    "golden": "{\"buildid\":\"build-2026-01-01-fixture\",\"correlationid\":\"01J0000000000000000000CR07\",\"data\":{\"mission_number\":1,\"mission_slug\":\"fixture-mission\",\"mission_type\":\"software-dev\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:ai.spec-kitty:schema:mission.closed.v1\",\"id\":\"01J00000000000000000000007\",\"lamportclock\":7,\"nodeid\":\"fixture-node\",\"projectuuid\":\"00000000-0000-0000-0000-000000000001\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/projects/00000000-0000-0000-0000-000000000001\",\"specversion\":\"1.0\",\"subject\":\"mission/01J0000000000000000000MS1\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"ai.spec-kitty.mission.closed.v1\"}",
+    "golden": "{\"buildid\":\"build-2026-01-01-fixture\",\"correlationid\":\"01J0000000000000000000CR07\",\"data\":{\"mission_number\":1,\"mission_slug\":\"fixture-mission\",\"mission_type\":\"software-dev\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:mission.closed.v1\",\"id\":\"01J00000000000000000000007\",\"lamportclock\":7,\"nodeid\":\"fixture-node\",\"projectuuid\":\"00000000-0000-0000-0000-000000000001\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/projects/00000000-0000-0000-0000-000000000001\",\"specversion\":\"1.0\",\"subject\":\"mission/01J0000000000000000000MS1\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"org.open-kitty.mission.closed.v1\"}",
     "valid": true
   }
 }

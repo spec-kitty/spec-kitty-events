@@ -1,7 +1,7 @@
 {
   "class": "producer_row_legacy_invalid",
   "expected": "invalid",
-  "type": "ai.spec-kitty.decision.opened.v1",
+  "type": "org.open-kitty.decision.opened.v1",
   "base": "decision.opened.v1",
   "violation": "unknown_member",
   "expected_error_path": "/payload",

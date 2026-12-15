@@ -12,7 +12,7 @@
     "outcome": "mapped",
     "form": "lifecycle_envelope",
     "codes": [],
-    "golden": "{\"data\":{\"actor\":\"claude\",\"created_at\":\"2026-01-01T00:00:00Z\",\"depends_on\":[],\"mission_number\":null,\"mission_slug\":\"041-reducer-unification\",\"wp_id\":\"WP01\",\"wp_path\":\"tasks/WP01.md\",\"wp_title\":\"Build it\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:ai.spec-kitty:schema:wp.created.v1\",\"id\":\"01J0000000000000000000F015\",\"missionid\":\"01J0000000000000000000MSN1\",\"missionslug\":\"041-reducer-unification\",\"projectslug\":\"demo\",\"projectuuid\":\"5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN1\",\"specversion\":\"1.0\",\"subject\":\"WP01\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"ai.spec-kitty.wp.created.v1\"}",
+    "golden": "{\"data\":{\"actor\":\"claude\",\"created_at\":\"2026-01-01T00:00:00Z\",\"depends_on\":[],\"mission_number\":null,\"mission_slug\":\"041-reducer-unification\",\"wp_id\":\"WP01\",\"wp_path\":\"tasks/WP01.md\",\"wp_title\":\"Build it\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:wp.created.v1\",\"id\":\"01J0000000000000000000F015\",\"missionid\":\"01J0000000000000000000MSN1\",\"missionslug\":\"041-reducer-unification\",\"projectslug\":\"demo\",\"projectuuid\":\"5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN1\",\"specversion\":\"1.0\",\"subject\":\"WP01\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"org.open-kitty.wp.created.v1\"}",
     "valid": true
   }
 }

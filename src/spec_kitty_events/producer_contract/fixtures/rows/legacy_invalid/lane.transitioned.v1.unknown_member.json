@@ -1,7 +1,7 @@
 {
   "class": "producer_row_legacy_invalid",
   "expected": "invalid",
-  "type": "ai.spec-kitty.lane.transitioned.v1",
+  "type": "org.open-kitty.lane.transitioned.v1",
   "base": "lane.transitioned.v1",
   "violation": "unknown_member",
   "expected_error_path": "",

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ai.spec-kitty:schema:mission.tasks.completed.v1.legacy",
-  "title": "ai.spec-kitty.mission.tasks.completed.v1 legacy row form",
+  "$id": "urn:org.open-kitty:schema:mission.tasks.completed.v1.legacy",
+  "title": "org.open-kitty.mission.tasks.completed.v1 legacy row form",
   "type": "object",
   "properties": {
     "event_id": {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ai.spec-kitty:schema:harness.observed.v1.row",
-  "title": "ai.spec-kitty.harness.observed.v1 row",
+  "$id": "urn:org.open-kitty:schema:harness.observed.v1.row",
+  "title": "org.open-kitty.harness.observed.v1 row",
   "description": "Attribute rules for a CloudEvents 1.0 structured-JSON row a Spec Kitty producer writes (ADR 0001, write profile): upper-case ULID id, lamportclock and nodeid required. Non-normative until the cutover release. Cross-attribute rules that JSON Schema cannot state (missionid equals the id in source; subject is the aggregate only when source is project-scoped) are producer rules recorded in the registry.",
   "type": "object",
   "properties": {
@@ -20,7 +20,7 @@
     },
     "type": {
       "type": "string",
-      "const": "ai.spec-kitty.harness.observed.v1"
+      "const": "org.open-kitty.harness.observed.v1"
     },
     "subject": {
       "type": "string",
@@ -37,7 +37,7 @@
     },
     "dataschema": {
       "type": "string",
-      "const": "urn:ai.spec-kitty:schema:harness.observed.v1"
+      "const": "urn:org.open-kitty:schema:harness.observed.v1"
     },
     "schemaversion": {
       "type": "string",

@@ -1,7 +1,7 @@
 {
   "class": "producer_row_legacy_invalid",
   "expected": "invalid",
-  "type": "ai.spec-kitty.mission.tasks.completed.v1",
+  "type": "org.open-kitty.mission.tasks.completed.v1",
   "base": "mission.tasks.completed.v1",
   "violation": "unknown_member",
   "expected_error_path": "/payload",

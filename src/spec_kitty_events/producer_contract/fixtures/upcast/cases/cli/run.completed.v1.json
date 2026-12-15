@@ -12,7 +12,7 @@
     "outcome": "mapped",
     "form": "journal_envelope",
     "codes": [],
-    "golden": "{\"data\":{\"actor\":{\"actor_id\":\"agent-1\",\"actor_type\":\"llm\",\"display_name\":\"Agent 1\",\"model\":null,\"provider\":null,\"tool\":null},\"mission_id\":null,\"mission_slug\":null,\"mission_type\":\"software-dev\",\"run_id\":\"01J0000000000000000000RUN1\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:ai.spec-kitty:schema:run.completed.v1\",\"id\":\"01J0000000000000000000F026\",\"missionid\":\"01J0000000000000000000MSN1\",\"missionslug\":\"041-reducer-unification\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN1\",\"specversion\":\"1.0\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"ai.spec-kitty.run.completed.v1\"}",
+    "golden": "{\"data\":{\"actor\":{\"actor_id\":\"agent-1\",\"actor_type\":\"llm\",\"display_name\":\"Agent 1\",\"model\":null,\"provider\":null,\"tool\":null},\"mission_id\":null,\"mission_slug\":null,\"mission_type\":\"software-dev\",\"run_id\":\"01J0000000000000000000RUN1\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:run.completed.v1\",\"id\":\"01J0000000000000000000F026\",\"missionid\":\"01J0000000000000000000MSN1\",\"missionslug\":\"041-reducer-unification\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN1\",\"specversion\":\"1.0\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"org.open-kitty.run.completed.v1\"}",
     "valid": true
   }
 }

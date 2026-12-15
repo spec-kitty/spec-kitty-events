@@ -1,7 +1,7 @@
 {
   "class": "producer_row_legacy_invalid",
   "expected": "invalid",
-  "type": "ai.spec-kitty.wp.reviewer.selfapproved.v1",
+  "type": "org.open-kitty.wp.reviewer.selfapproved.v1",
   "base": "wp.reviewer.selfapproved.v1",
   "violation": "unknown_member",
   "expected_error_path": "/payload",

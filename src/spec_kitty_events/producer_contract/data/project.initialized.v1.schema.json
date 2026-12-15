@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ai.spec-kitty:schema:project.initialized.v1",
-  "title": "ai.spec-kitty.project.initialized.v1 data",
+  "$id": "urn:org.open-kitty:schema:project.initialized.v1",
+  "title": "org.open-kitty.project.initialized.v1 data",
   "additionalProperties": false,
   "description": "A project was initialized.",
   "properties": {
