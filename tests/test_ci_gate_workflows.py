@@ -405,7 +405,7 @@ def test_pause_workflow_reacts_only_to_its_label() -> None:
     pause = " ".join(workflow["jobs"]["pause"]["if"].split())
     resume = " ".join(workflow["jobs"]["resume"]["if"].split())
     for condition in (pause, resume):
-        assert "github.repository == 'spec-kitty/spec-kitty-events'" in condition
+        assert "github.repository == 'open-kitty/spec-kitty-events'" in condition
     assert "github.event.pull_request.state == 'open'" in pause
     assert "github.event.action == 'labeled' && github.event.label.name == 'pr:pause-ci'" in pause
     # A push only re-posts while the label is still on the PR.
