@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the two release lines, the service-v* assets and tarball layouts, how core pins a release, and how to cut one.'
 doc_status: active
-updated: 2026-11-30T00:00:00Z
+updated: 2026-12-15T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -284,7 +284,8 @@ environment makes GitHub create it with no protection.
    *Restrict deletions* and *Block force pushes*; only `stijn-dejongh` and the `admins` team bypass it. A published tag can then
    be neither moved nor deleted, which the release notes and core's pins rely on.
 3. **The `main` ruleset** (`26558116`), *Active* since 2026-11-05, requiring
-   `service-gate`, `acceptance`, `cross-repo-harness-tests` and `docs-build`. The `gate` job's
+   `service-gate`, `acceptance` and `docs-build` (and `cross-repo-harness-tests` until its
+   retirement on 2026-12-15). The `gate` job's
    ancestor-of-`main` check is only as strong as what reaches `main` (#208, #111). The ruleset
    requires no approving review, and `stijn-dejongh` can bypass it.
 

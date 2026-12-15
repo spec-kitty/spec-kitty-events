@@ -2,7 +2,7 @@
 title: 'ADR-0005: land pull requests in parallel: changelog fragments, generated indexes, required checks'
 description: 'Accepted: fragments per PR, generated indexes, always-on required checks. Amended 2026-11-02: no merge queue; amended 2026-11-03: fragment stopgap replaced by toolkit exclusion.'
 doc_status: active
-updated: 2026-11-29T00:00:00Z
+updated: 2026-12-15T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -26,6 +26,11 @@ against it; see the amendment under D3. D1 and D2 are unchanged.
 **Amended 2026-11-03:** D1's CI-only `rm -rf` stopgap is gone; doc-kitty 0.6.0 excludes
 `docs/changelog/unreleased/` natively (toolkit ADR-0070) — nothing about fragments' format
 or the collect flow changes.
+
+**Amended 2026-12-15:** the `cross-repo-harness-tests` required check is retired. Its harness
+repository (`EXPERIMENTAL-spec-kitty-end-to-end-testing`) stays outside the open-kitty
+organisation, so the check could no longer run. The required checks are `acceptance`,
+`service-gate` and `docs-build`. D1, D2 and the rest of D3 are unchanged.
 
 **Date:** 2026-11-01
 
@@ -115,10 +120,10 @@ instead of avoiding reruns. The `merge_group` triggers and everything that exist
 them are removed.
 
 What stands:
-- `acceptance.yml`, `cross-repo-harness-tests.yml`, `service.yml` and `docs-site.yml` produce
-  the required checks. Path filters moved from the trigger into the jobs, which diff the
-  PR's base and head SHAs (without rename detection). A gate job always reports, so it can be
-  required.
+- `acceptance.yml`, `service.yml` and `docs-site.yml` produce the required checks
+  (`cross-repo-harness-tests.yml` did too, until its retirement on 2026-12-15). Path filters
+  moved from the trigger into the jobs, which diff the PR's base and head SHAs (without rename
+  detection). A gate job always reports, so it can be required.
 - `ci.yml`'s `suite` keeps its `squad:passed`/`squad:exhausted` label gate and is **not** a
   required check. It therefore no longer runs on `opened` and `ready_for_review`, which only
   existed so it reported on every pull request.
@@ -127,9 +132,10 @@ What stands:
 The ruleset on `main` (the operator sets it) lists required status checks only, with "require
 branches to be up to date before merging" off:
 - `acceptance`
-- `cross-repo-harness-tests`
 - `service-gate`
 - `docs-build`
+
+(`cross-repo-harness-tests` was also required until 2026-12-15.)
 
 ## Consequences
 

@@ -4,8 +4,9 @@ Every workflow that produces a required check reports on every pull request; the
 gates (``service-gate``, the docs ``build``) always report and skip their heavy work through an
 in-job diff instead; no workflow listens on ``merge_group``; and a ``pr:pause-ci`` label pauses a
 pull request's CI, as in core (spec-kitty/spec-kitty#6961). The required checks are
-``acceptance``, ``cross-repo-harness-tests``, ``service-gate`` and ``docs-build``; ``ci.yml``'s
-``suite`` is not required.
+``acceptance``, ``service-gate`` and ``docs-build``; ``ci.yml``'s ``suite`` is not required.
+``cross-repo-harness-tests`` was retired on 2026-12-15: its harness repository stays outside
+open-kitty.
 
 The behavioural tests run the workflows' own ``run:`` scripts, extracted from the YAML,
 so they pin what the runner executes, not a copy of it.
@@ -27,15 +28,14 @@ ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github" / "workflows"
 CI = WORKFLOWS / "ci.yml"
 ACCEPTANCE = WORKFLOWS / "acceptance.yml"
-HARNESS = WORKFLOWS / "cross-repo-harness-tests.yml"
 SERVICE = WORKFLOWS / "service.yml"
 DOCS = WORKFLOWS / "docs-site.yml"
 PAUSE = WORKFLOWS / "pr-pause-ci.yml"
 
-GATE_WORKFLOW_FILES = [CI, ACCEPTANCE, HARNESS, SERVICE, DOCS]
+GATE_WORKFLOW_FILES = [CI, ACCEPTANCE, SERVICE, DOCS]
 # The check names the operator makes required (ADR 0005 D3); pr-pause-ci.yml fails them.
 # `suite` (ci.yml) is deliberately absent: it keeps its squad-label gate and does not report on every PR.
-REQUIRED_CHECKS = {"acceptance", "cross-repo-harness-tests", "service-gate", "docs-build"}
+REQUIRED_CHECKS = {"acceptance", "service-gate", "docs-build"}
 PIN_LINE = re.compile(r"uses: [^@\s]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$")
 PAUSE_GUARD = "!contains(github.event.pull_request.labels.*.name, 'pr:pause-ci')"
 HAS_BASH = shutil.which("bash") is not None
@@ -180,7 +180,7 @@ def test_ci_scripts_read_event_values_from_env_not_interpolation() -> None:
     assert run_env["SHA"] == "${{ steps.t.outputs.sha }}"
 
 
-# --- acceptance and the harness gate ----------------------------------------------------
+# --- acceptance ----------------------------------------------------------------------------
 
 
 def test_single_job_gates_are_pausable_on_prs_only() -> None:
@@ -216,17 +216,6 @@ def test_acceptance_runs_the_scenario_contract_and_the_scenarios_before_pytest()
         assert "setup-java" not in step.get("uses", "")
         run = step.get("run", "")
         assert not any(tool in run for tool in ("gradle", "javac", "mvn", "java", "sdk"))
-
-
-def test_harness_gate_is_pausable_and_skips_fork_prs_only() -> None:
-    # #95: a fork PR has no secrets, so the gate skips (a skipped job satisfies a required
-    # check) and fork-pr-harness-deferred reports it; tests/test_cross_repo_harness_workflow.py
-    # evaluates both conditions over every case.
-    condition = " ".join(_load(HARNESS)["jobs"]["cross-repo-harness-tests"]["if"].split())
-    assert condition == (
-        f"github.event_name != 'pull_request' || ({PAUSE_GUARD} && "
-        "github.event.pull_request.head.repo.full_name == github.repository)"
-    )
 
 
 # --- in-job path detection (service.yml, docs-site.yml) ---------------------------------
@@ -591,7 +580,6 @@ def test_the_docs_gate_has_an_unambiguous_check_name() -> None:
 GATE_WORKFLOWS = [
     "ci.yml",
     "acceptance.yml",
-    "cross-repo-harness-tests.yml",
     "service.yml",
     "docs-site.yml",
 ]

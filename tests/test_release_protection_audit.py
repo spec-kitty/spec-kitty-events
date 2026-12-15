@@ -21,7 +21,7 @@ EXPECTED_PATH = ROOT / "scripts" / "release" / "release-protection-expected.json
 REPO = "spec-kitty/spec-kitty-events"
 PAYLOAD = b"payload"
 PAYLOAD_SHA = hashlib.sha256(PAYLOAD).hexdigest()
-EXPECTED_LEAF_COUNT = 65
+EXPECTED_LEAF_COUNT = 63  # 65 until the harness check left the main ruleset (2026-12-15)
 
 
 def load(name: str) -> Any:
@@ -99,7 +99,6 @@ def test_snapshot_matches_committed_expected_file(expected: dict[str, Any]) -> N
     checks = main_rules["required_status_checks"]["parameters"]["required_status_checks"]
     assert sorted(c["context"] for c in checks) == [
         "acceptance",
-        "cross-repo-harness-tests",
         "docs-build",
         "service-gate",
     ]
