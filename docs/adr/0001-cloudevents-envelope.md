@@ -2,7 +2,7 @@
 title: 'ADR-0001: Adopt CloudEvents 1.0 as the event envelope'
 description: 'Accepted: CloudEvents 1.0 structured JSON is the Spec Kitty event-log envelope; the 3.0.0 envelope and status-diary row are legacy inputs to a read-time upcaster.'
 doc_status: active
-updated: 2026-10-27T00:00:00Z
+updated: 2026-12-15T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -13,6 +13,12 @@ authors:
 # ADR: adopt CloudEvents 1.0 as the event envelope
 
 **Status:** Accepted
+
+**Amended 2026-12-15:** question 4's prefix moves from `ai.spec-kitty` to `org.open-kitty`
+(operator decision: the spec-kitty.ai domain is gone and the project moved to the open-kitty
+organisation). Every `type` is now `org.open-kitty.<name>.v<N>` and the `dataschema` base is
+`urn:org.open-kitty:schema:`. This is a clean swap with no read-time alias for the old prefix. The text
+below keeps the original decision's values.
 
 **Date:** 2026-10-27 (proposed 2026-10-13; accepted in part 2026-10-15)
 

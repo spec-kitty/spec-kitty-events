@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ai.spec-kitty:schema:envelope.read.v1",
+  "$id": "urn:org.open-kitty:schema:envelope.read.v1",
   "title": "CloudEvents envelope, read profile",
   "description": "Attribute rules for a CloudEvents row as a reader may meet it, including the upcast form of a legacy row (ADR 0001, read profile): the id may be a normalized legacy UUID, lamportclock and nodeid are optional because legacy diary and CLI rows carry none, and the 3.0.0 transport envelope's remaining fields are optional extensions. Non-normative until the cutover release.",
   "type": "object",
@@ -20,7 +20,7 @@
     },
     "type": {
       "type": "string",
-      "pattern": "^ai\\.spec-kitty\\.[a-z0-9]+(\\.[a-z0-9]+)*\\.v[0-9]+(?![\\s\\S])"
+      "pattern": "^org\\.open-kitty\\.[a-z0-9]+(\\.[a-z0-9]+)*\\.v[0-9]+(?![\\s\\S])"
     },
     "subject": {
       "type": "string",
@@ -38,7 +38,7 @@
     "dataschema": {
       "type": "string",
       "format": "uri",
-      "pattern": "^urn:ai\\.spec-kitty:schema:[a-z0-9]+(\\.[a-z0-9]+)*\\.v[0-9]+(?![\\s\\S])"
+      "pattern": "^urn:org\\.open-kitty:schema:[a-z0-9]+(\\.[a-z0-9]+)*\\.v[0-9]+(?![\\s\\S])"
     },
     "schemaversion": {
       "type": "string",

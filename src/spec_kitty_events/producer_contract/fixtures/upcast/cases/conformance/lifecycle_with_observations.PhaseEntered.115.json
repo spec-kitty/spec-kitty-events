@@ -9,7 +9,7 @@
     "outcome": "mapped",
     "form": "transport_envelope",
     "codes": [],
-    "golden": "{\"buildid\":\"test-build\",\"correlationid\":\"01M0HTDZEEHBG3RZCS5YV8EKJD\",\"data\":{\"actor\":\"user-1\",\"mission_id\":\"M-R1\",\"phase_name\":\"tasks\",\"previous_phase\":\"plan\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:ai.spec-kitty:schema:mission.phase.entered.v1\",\"datatier\":0,\"id\":\"01M0HTDZEEHBG3RZCS5YV8EKJC\",\"lamportclock\":5,\"nodeid\":\"local-node-001\",\"projectuuid\":\"12345678-1234-5678-1234-567812345678\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/projects/12345678-1234-5678-1234-567812345678\",\"specversion\":\"1.0\",\"subject\":\"mission/M-R1\",\"time\":\"2026-01-01T00:00:05Z\",\"type\":\"ai.spec-kitty.mission.phase.entered.v1\"}",
+    "golden": "{\"buildid\":\"test-build\",\"correlationid\":\"01M0HTDZEEHBG3RZCS5YV8EKJD\",\"data\":{\"actor\":\"user-1\",\"mission_id\":\"M-R1\",\"phase_name\":\"tasks\",\"previous_phase\":\"plan\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:mission.phase.entered.v1\",\"datatier\":0,\"id\":\"01M0HTDZEEHBG3RZCS5YV8EKJC\",\"lamportclock\":5,\"nodeid\":\"local-node-001\",\"projectuuid\":\"12345678-1234-5678-1234-567812345678\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/projects/12345678-1234-5678-1234-567812345678\",\"specversion\":\"1.0\",\"subject\":\"mission/M-R1\",\"time\":\"2026-01-01T00:00:05Z\",\"type\":\"org.open-kitty.mission.phase.entered.v1\"}",
     "valid": true
   }
 }

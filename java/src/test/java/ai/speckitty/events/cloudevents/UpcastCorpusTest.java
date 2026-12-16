@@ -115,10 +115,10 @@ class UpcastCorpusTest {
     @Test
     void validatorNamesTheProblem() throws IOException {
         JsonNode row = Contract.MAPPER.readTree(
-                "{\"specversion\":\"1.0\",\"type\":\"ai.spec-kitty.nope.v1\"}");
+                "{\"specversion\":\"1.0\",\"type\":\"org.open-kitty.nope.v1\"}");
         assertEquals("UNREGISTERED_TYPE", CloudEventValidator.validate(row, CloudEventValidator.Profile.READ).get(0).code());
         assertEquals("NOT_AN_OBJECT",
                 CloudEventValidator.validate(Contract.MAPPER.readTree("[1]"), CloudEventValidator.Profile.READ).get(0).code());
-        assertNull(Contract.entry("ai.spec-kitty.nope.v1"));
+        assertNull(Contract.entry("org.open-kitty.nope.v1"));
     }
 }

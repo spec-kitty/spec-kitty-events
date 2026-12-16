@@ -15,8 +15,8 @@ from typing import Any, Dict
 
 __all__ = ["DIARY_TYPES", "diary_row"]
 
-_LANE = "ai.spec-kitty.lane.transitioned.v1"
-_ANNOTATION = "ai.spec-kitty.wp.innerstate.changed.v1"
+_LANE = "org.open-kitty.lane.transitioned.v1"
+_ANNOTATION = "org.open-kitty.wp.innerstate.changed.v1"
 #: The CloudEvent types that are status-diary rows.
 DIARY_TYPES = (_LANE, _ANNOTATION)
 

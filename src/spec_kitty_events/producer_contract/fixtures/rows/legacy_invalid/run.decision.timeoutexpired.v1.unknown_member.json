@@ -1,7 +1,7 @@
 {
   "class": "producer_row_legacy_invalid",
   "expected": "invalid",
-  "type": "ai.spec-kitty.run.decision.timeoutexpired.v1",
+  "type": "org.open-kitty.run.decision.timeoutexpired.v1",
   "base": "run.decision.timeoutexpired.v1",
   "violation": "unknown_member",
   "expected_error_path": "/payload",

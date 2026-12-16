@@ -22,14 +22,14 @@ from spec_kitty_events.cloudevents import (
 
 MSN = "01J0000000000000000000MSN1"
 PRJ = "5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11"
-URN = "urn:ai.spec-kitty:schema:"
+URN = "urn:org.open-kitty:schema:"
 CTX = UpcastContext(missionid=MSN, missionslug="041-demo")
 
 
 def _constants(name: str) -> Dict[str, Any]:
     return {
         "specversion": "1.0",
-        "type": "ai.spec-kitty." + name,
+        "type": "org.open-kitty." + name,
         "datacontenttype": "application/json",
         "dataschema": URN + name,
         "schemaversion": "4.0.0",
@@ -343,7 +343,7 @@ def test_decision_and_journal_envelopes_need_the_mission_from_context() -> None:
         "payload": {"x": 1},
     }
     assert upcast(decision).codes == (IssueCode.MISSION_ID_MISSING,)
-    assert upcast(decision, CTX).row["type"] == "ai.spec-kitty.decision.opened.v1"
+    assert upcast(decision, CTX).row["type"] == "org.open-kitty.decision.opened.v1"
     journal = {
         "event_id": "01J0000000000000000000F021",
         "row_version": 1,

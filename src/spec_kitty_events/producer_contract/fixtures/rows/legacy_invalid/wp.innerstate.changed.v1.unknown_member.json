@@ -1,7 +1,7 @@
 {
   "class": "producer_row_legacy_invalid",
   "expected": "invalid",
-  "type": "ai.spec-kitty.wp.innerstate.changed.v1",
+  "type": "org.open-kitty.wp.innerstate.changed.v1",
   "base": "wp.innerstate.changed.v1",
   "violation": "unknown_member",
   "expected_error_path": "",

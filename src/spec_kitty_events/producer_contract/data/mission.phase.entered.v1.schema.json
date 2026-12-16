@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ai.spec-kitty:schema:mission.phase.entered.v1",
-  "title": "ai.spec-kitty.mission.phase.entered.v1 data",
+  "$id": "urn:org.open-kitty:schema:mission.phase.entered.v1",
+  "title": "org.open-kitty.mission.phase.entered.v1 data",
   "additionalProperties": false,
   "description": "A Mission entered a phase.",
   "properties": {

@@ -9,7 +9,7 @@
     "outcome": "mapped",
     "form": "transport_envelope",
     "codes": [],
-    "golden": "{\"buildid\":\"build-1\",\"correlationid\":\"01J0000000000000000000C001\",\"data\":{\"actor\":\"cli\",\"initialized_at\":\"2026-01-01T00:00:00Z\",\"project_slug\":\"demo\",\"project_uuid\":\"5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11\",\"runtime_version\":\"4.0.0\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:ai.spec-kitty:schema:project.initialized.v1\",\"datatier\":0,\"id\":\"01J0000000000000000000F006\",\"lamportclock\":6,\"nodeid\":\"0123456789ab\",\"projectslug\":\"demo\",\"projectuuid\":\"5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/projects/5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11\",\"specversion\":\"1.0\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"ai.spec-kitty.project.initialized.v1\"}",
+    "golden": "{\"buildid\":\"build-1\",\"correlationid\":\"01J0000000000000000000C001\",\"data\":{\"actor\":\"cli\",\"initialized_at\":\"2026-01-01T00:00:00Z\",\"project_slug\":\"demo\",\"project_uuid\":\"5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11\",\"runtime_version\":\"4.0.0\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:project.initialized.v1\",\"datatier\":0,\"id\":\"01J0000000000000000000F006\",\"lamportclock\":6,\"nodeid\":\"0123456789ab\",\"projectslug\":\"demo\",\"projectuuid\":\"5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/projects/5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11\",\"specversion\":\"1.0\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"org.open-kitty.project.initialized.v1\"}",
     "valid": true
   }
 }

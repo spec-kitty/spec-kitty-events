@@ -8,7 +8,7 @@
       "row": {
         "id": "01J00000000000000000000ABA",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "data": {
           "x": "g"
@@ -20,7 +20,7 @@
       "row": {
         "id": "01J00000000000000000000ABA",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "data": {
           "y": "h"
@@ -32,7 +32,7 @@
       "row": {
         "id": "01J00000000000000000000ABA",
         "time": "",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -41,7 +41,7 @@
       "row": {
         "time": "2026-10-13T10:30:00Z",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
-        "type": "ai.spec-kitty.lane.transitioned.v1"
+        "type": "org.open-kitty.lane.transitioned.v1"
       }
     },
     {
@@ -49,7 +49,7 @@
       "row": {
         "id": "01J00000000000000000000ABB",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": 2147483648
       }
@@ -59,7 +59,7 @@
       "row": {
         "id": "nope",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -68,7 +68,7 @@
       "row": {
         "id": "01J00000000000000000000ABC",
         "time": "2026-10-13T11:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     }

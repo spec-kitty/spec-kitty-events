@@ -8,7 +8,7 @@
       "row": {
         "id": "01J00000000000000000000AB0",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": 0
       }
@@ -18,7 +18,7 @@
       "row": {
         "id": "01J00000000000000000000AB1",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": 2147483647
       }
@@ -28,7 +28,7 @@
       "row": {
         "id": "01J00000000000000000000AB2",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": null
       }
@@ -38,7 +38,7 @@
       "row": {
         "id": "01J00000000000000000000AB3",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": true
       }
@@ -48,7 +48,7 @@
       "row": {
         "id": "01J00000000000000000000AB4",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": "5"
       }
@@ -58,7 +58,7 @@
       "row": {
         "id": "01J00000000000000000000AB5",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": 5.0
       }
@@ -68,7 +68,7 @@
       "row": {
         "id": "01J00000000000000000000AB6",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": -1
       }
@@ -78,7 +78,7 @@
       "row": {
         "id": "01J00000000000000000000AB7",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": 2147483648
       }

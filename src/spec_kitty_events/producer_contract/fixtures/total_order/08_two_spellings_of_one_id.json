@@ -8,7 +8,7 @@
       "row": {
         "id": "01J00000000000000000000abc",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": 3,
         "data": {
@@ -21,7 +21,7 @@
       "row": {
         "id": "01J00000000000000000000ABC",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": 3,
         "data": {
@@ -34,7 +34,7 @@
       "row": {
         "id": "01J00000000000000000000ABD",
         "time": "2026-10-13T10:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
         "lamportclock": 3,
         "data": {

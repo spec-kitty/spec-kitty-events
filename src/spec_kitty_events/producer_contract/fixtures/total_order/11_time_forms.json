@@ -8,7 +8,7 @@
       "row": {
         "id": "01J00000000000000000000ABA",
         "time": "2026-06-30T23:59:60Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -17,7 +17,7 @@
       "row": {
         "id": "01J00000000000000000000ABB",
         "time": "2026-07-01T00:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -26,7 +26,7 @@
       "row": {
         "id": "01J00000000000000000000ABC",
         "time": "2026-07-01t00:00:00z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -35,7 +35,7 @@
       "row": {
         "id": "01J00000000000000000000ABD",
         "time": "2026-07-01T00:00:00.000000001Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -44,7 +44,7 @@
       "row": {
         "id": "01J00000000000000000000ABE",
         "time": "2026-07-01T00:00:00.0000000001Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -53,7 +53,7 @@
       "row": {
         "id": "01J00000000000000000000ABF",
         "time": "2026-07-01 00:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -62,7 +62,7 @@
       "row": {
         "id": "01J00000000000000000000ABG",
         "time": "2026-07-01T00:00:00",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -71,7 +71,7 @@
       "row": {
         "id": "01J00000000000000000000ABH",
         "time": "2026-07-01",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -80,7 +80,7 @@
       "row": {
         "id": "01J00000000000000000000ABJ",
         "time": "2026-07-01T24:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -89,7 +89,7 @@
       "row": {
         "id": "01J00000000000000000000ABK",
         "time": "2026-07-01T00:00:00Z\n",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     },
@@ -98,7 +98,7 @@
       "row": {
         "id": "01J00000000000000000000ABM",
         "time": "0000-01-01T00:00:00Z",
-        "type": "ai.spec-kitty.lane.transitioned.v1",
+        "type": "org.open-kitty.lane.transitioned.v1",
         "source": "/spec-kitty/missions/01J0000000000000000000MSN1"
       }
     }

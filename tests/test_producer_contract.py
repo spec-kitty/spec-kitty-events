@@ -76,7 +76,7 @@ TRANSPORT_ONLY = {
 }
 EXPECTED_NAMES = EXPECTED_NAMES | TRANSPORT_ONLY
 WITH_LEGACY = EXPECTED_NAMES - TRANSPORT_ONLY
-URN_BASE = "urn:ai.spec-kitty:schema:"
+URN_BASE = "urn:org.open-kitty:schema:"
 
 
 def _validator(schema: Dict[str, Any]) -> Draft202012Validator:
@@ -110,7 +110,7 @@ def test_registry_holds_exactly_the_producer_types() -> None:
 
 def test_registry_header() -> None:
     registry = pc.load_registry()
-    assert registry["type_prefix"] == "ai.spec-kitty"
+    assert registry["type_prefix"] == "org.open-kitty"
     assert registry["specversion"] == "1.0"
     assert registry["schemaversion"] == "4.0.0"
     assert registry["datacontenttype"] == "application/json"
@@ -198,7 +198,7 @@ def test_every_dataschema_is_a_urn_and_equals_the_schema_id() -> None:
 
 def test_lookup_by_name_and_by_type_and_unknown() -> None:
     assert pc.get_entry("lane.transitioned.v1") == pc.get_entry(
-        "ai.spec-kitty.lane.transitioned.v1"
+        "org.open-kitty.lane.transitioned.v1"
     )
     with pytest.raises(pc.RegistryError):
         pc.get_entry("lane.transitioned.v2")
@@ -282,11 +282,27 @@ def test_envelope_schema_rules() -> None:
         assert required in schema["required"]
 
 
+@pytest.mark.parametrize("profile", ["write", "read"])
+def test_envelope_identifier_patterns_follow_the_registry(profile: str) -> None:
+    # The bare envelope profiles are published on their own (site/schemas/), so their
+    # type/dataschema patterns must accept every registered identifier and refuse the
+    # retired ai.spec-kitty prefix (#334: a clean swap, no alias).
+    props = pc.envelope_schema(profile)["properties"]
+    type_pattern = re.compile(props["type"]["pattern"])
+    urn_pattern = re.compile(props["dataschema"]["pattern"])
+    for event_type in pc.registered_types():
+        entry = pc.get_entry(event_type)
+        assert type_pattern.search(entry["type"]), entry["type"]
+        assert urn_pattern.search(entry["dataschema"]), entry["dataschema"]
+    assert not type_pattern.search("ai.spec-kitty.lane.transitioned.v1")
+    assert not urn_pattern.search("urn:ai.spec-kitty:schema:lane.transitioned.v1")
+
+
 _CLOCKLESS_UUID_ROW: Dict[str, Any] = {
     "specversion": "1.0",
     "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
     "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
-    "type": "ai.spec-kitty.lane.transitioned.v1",
+    "type": "org.open-kitty.lane.transitioned.v1",
     "time": "2026-01-01T00:00:00+00:00",
     "datacontenttype": "application/json",
     "dataschema": URN_BASE + "lane.transitioned.v1",

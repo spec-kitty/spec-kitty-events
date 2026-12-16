@@ -1,15 +1,15 @@
 {
   "class": "producer_row_valid",
   "expected": "valid",
-  "type": "ai.spec-kitty.run.step.issued.v1",
+  "type": "org.open-kitty.run.step.issued.v1",
   "input": {
     "specversion": "1.0",
     "id": "01J0000000000000000000F022",
     "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
-    "type": "ai.spec-kitty.run.step.issued.v1",
+    "type": "org.open-kitty.run.step.issued.v1",
     "time": "2026-01-01T00:00:00+00:00",
     "datacontenttype": "application/json",
-    "dataschema": "urn:ai.spec-kitty:schema:run.step.issued.v1",
+    "dataschema": "urn:org.open-kitty:schema:run.step.issued.v1",
     "schemaversion": "4.0.0",
     "lamportclock": 22,
     "nodeid": "0123456789ab",

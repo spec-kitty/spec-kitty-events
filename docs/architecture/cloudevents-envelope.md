@@ -2,7 +2,7 @@
 title: CloudEvents envelope design
 description: 'CloudEvents 1.0 envelope design: field mapping from the 3.0.0 envelope and status-diary row, the upcaster contract, and a phased rollout.'
 doc_status: active
-updated: 2026-11-13T00:00:00Z
+updated: 2026-12-15T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -14,7 +14,7 @@ registry, the read and write envelope profiles, the upcaster and its corpus, the
 non-normative validator and a Java binding. The Phase 4b cutover (`12.0.0`) and the writer
 switch have not. This document supports [ADR-0001](../adr/0001-cloudevents-envelope.md),
 which is Accepted with every question decided (2026-10-27): ordering option C, ULID-only
-ids, the `ai.spec-kitty` prefix, writer timing (3a), the retirement of `3.0.0` (3b) and the
+ids, the `ai.spec-kitty` prefix (`org.open-kitty` since the 2026-12-15 amendment), writer timing (3a), the retirement of `3.0.0` (3b) and the
 choices of section 4 (snake_case inside `data`; `actor` and `executionmode` as extensions).
 Where this document recommends, it says "recommendation"; where it says "proposal", the
 ADR has since confirmed it.
@@ -127,7 +127,7 @@ error in strict use. Fixtures for slug-segment and unprefixed aggregates are par
 Phase 1 mapping exit criterion.
 
 - `missionid` extension = the `<mission_id>` segment.
-- `source` = `/spec-kitty/missions/<mission_id>` (prefix `ai.spec-kitty`, ADR question 4, decided).
+- `source` = `/spec-kitty/missions/<mission_id>` (prefix `org.open-kitty`, ADR question 4, decided).
 - `subject` = the work package id (for example `WP01`), absent for Mission-level events.
 - The registry marks which types are work-package scoped, so the split is reversible.
 - `session/<id>` aggregates, a non-ULID mission segment, and any other prefix: `source` =
@@ -162,7 +162,7 @@ fields, so several attributes are constants or supplied by context (the Mission'
 | `StatusEvent` field | Target | Type | Note | Name check |
 |---|---|---|---|---|
 | `event_id` | `id` | String | Normalized id. | ok |
-| (none) | `type` | String | Constant `ai.spec-kitty.lane.transitioned.v1`. | ok |
+| (none) | `type` | String | Constant `org.open-kitty.lane.transitioned.v1`. | ok |
 | (none) | `specversion`, `datacontenttype`, `dataschema`, `schemaversion` | constants | `1.0`; `application/json`; registry URI; `4.0.0`. | ok |
 | (none) | `source` | URI-ref | `/spec-kitty/missions/<missionid>`. | ok |
 | `mission_slug` (legacy name `feature_slug`, accepted by `StatusEvent.from_dict` today) | `missionslug` | String | Copied. `feature_slug` is a marked legacy name, read as `mission_slug`. | 11: ok |
@@ -231,9 +231,9 @@ question 1 (option C):
 
 ## 7. Type registry and naming
 
-`type` is `<prefix>.<noun>.<verb>.v<N>`, for example `ai.spec-kitty.lane.transitioned.v1`
+`type` is `<prefix>.<noun>.<verb>.v<N>`, for example `org.open-kitty.lane.transitioned.v1`
 (the noun/verb names and the lifted members of section 3 are confirmed in ADR 0001, 2026-10-27).
-`<prefix>` is the reverse-DNS name `ai.spec-kitty` (ADR question 4, decided).
+`<prefix>` is the reverse-DNS name `org.open-kitty` (ADR question 4, decided).
 
 - The registry is a committed table: legacy `event_type` (A) and diary shape (B) to `type`,
   `dataschema` and payload model. It must cover every type in `STRICT_EVENT_TYPES` (26
@@ -256,9 +256,9 @@ question 1 (option C):
 ## 8. `dataschema` and schema versioning
 
 `dataschema` is a URI naming the committed JSON Schema for `data`, one per registered
-type, for example `urn:ai.spec-kitty:schema:lane.transitioned.v1`
+type, for example `urn:org.open-kitty:schema:lane.transitioned.v1`
 (an absolute https URI; the spec only requires a non-empty URI, and a `.vN` suffix changes
-the URI on an incompatible schema change). The base is `urn:ai.spec-kitty:schema:` (decided
+the URI on an incompatible schema change). The base is `urn:org.open-kitty:schema:` (decided
 2026-10-27): an identifier with no hosting assumption that bindings resolve to the packaged files.
 Five version numbers stay separate:
 
@@ -399,11 +399,11 @@ shown pretty-printed (the log line would be one line):
   "specversion": "1.0",
   "id": "01JAAAA0000000000000000002",
   "source": "/spec-kitty/missions/01JAAAA00000000000000MSN01",
-  "type": "ai.spec-kitty.lane.transitioned.v1",
+  "type": "org.open-kitty.lane.transitioned.v1",
   "subject": "WP01",
   "time": "2026-08-26T10:05:00+00:00",
   "datacontenttype": "application/json",
-  "dataschema": "urn:ai.spec-kitty:schema:lane.transitioned.v1",
+  "dataschema": "urn:org.open-kitty:schema:lane.transitioned.v1",
   "schemaversion": "4.0.0",
   "missionid": "01JAAAA00000000000000MSN01",
   "missionslug": "041-reducer-unification",
@@ -588,7 +588,7 @@ the maintainer-reviewed amendment flagged in the ADR before Phase 1 begins in th
   violates the spec; reused documented-extension names (`correlationid`, `causationid`,
   `partitionkey`) have no official standing. Mitigated by a name-check test and by
   defining them in our own schemas.
-- **Prefix baked in.** Every `type` and `dataschema` carries the `ai.spec-kitty` prefix
+- **Prefix baked in.** Every `type` and `dataschema` carries the `org.open-kitty` prefix
   (decided, ADR question 4); changing it later is a breaking change.
 - **Merge-driver failure modes.** If writers emit CloudEvents before the core driver is
   adopted, an unchanged driver rejects the rows (`event_id` missing) and every mixed merge

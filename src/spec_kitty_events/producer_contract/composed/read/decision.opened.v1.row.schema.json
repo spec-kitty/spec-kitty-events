@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ai.spec-kitty:schema:decision.opened.v1.row.read",
-  "title": "ai.spec-kitty.decision.opened.v1 row (read profile)",
+  "$id": "urn:org.open-kitty:schema:decision.opened.v1.row.read",
+  "title": "org.open-kitty.decision.opened.v1 row (read profile)",
   "description": "Attribute rules for a CloudEvents row as a reader may meet it, including the upcast form of a legacy row (ADR 0001, read profile): the id may be a normalized legacy UUID, lamportclock and nodeid are optional because legacy diary and CLI rows carry none, and the 3.0.0 transport envelope's remaining fields are optional extensions. Non-normative until the cutover release.",
   "type": "object",
   "properties": {
@@ -20,7 +20,7 @@
     },
     "type": {
       "type": "string",
-      "const": "ai.spec-kitty.decision.opened.v1"
+      "const": "org.open-kitty.decision.opened.v1"
     },
     "subject": {
       "type": "string",
@@ -37,7 +37,7 @@
     },
     "dataschema": {
       "type": "string",
-      "const": "urn:ai.spec-kitty:schema:decision.opened.v1"
+      "const": "urn:org.open-kitty:schema:decision.opened.v1"
     },
     "schemaversion": {
       "type": "string",
