@@ -80,7 +80,7 @@ to cut an empty section unless you pass `--allow-empty`. Write or adjust the sec
 opening paragraph in the same pull request; a service section names the package version it was
 built and tested against (ADR 0004, decision 2) and links its dated notes page.
 
-Tag the release pull request's **merge commit**, not a later `main`: `publish-pypi.yml` runs
+Tag the release pull request's **merge commit**, not a later `main`: `publish-release.yml` runs
 `scripts/changelog.py release-check --version X.Y.Z` before it builds, which refuses a
 pending fragment (one that merged after the release pull request belongs to the next
 release) and a version without its section. A `workflow_dispatch` run checks pyproject's

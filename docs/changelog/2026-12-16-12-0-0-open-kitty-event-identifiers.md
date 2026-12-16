@@ -51,6 +51,9 @@ is in `COMPATIBILITY.md`, under `12.0.0` and `11.5.1`. Read both if you move fro
   `dataschema` prefix before reading them with `12.0.0`.
 - **A writer of rows with a non-string `wp_id`, a non-boolean `release_runtime_claim` or a JSON
   float** fixes its writer; a log that holds such a row is repaired before the upgrade.
+- **Anyone installing from PyPI**: `12.0.0` is not on PyPI. It is published only as the GitHub
+  release `v12.0.0` (wheel, sdist, `SHA256SUMS`, build provenance; #339). Core's move to `12`
+  replaces its PyPI range with the release's wheel URL or a git SHA pin.
 
 ## Services
 

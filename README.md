@@ -21,7 +21,7 @@ Spec Kitty events **orthogonally**, without coupling to the CLI's internals.
 flowchart LR
   cli["spec-kitty CLI / runtime<br/>(producer)"]
   subgraph repo["This repository — two release lines"]
-    pkg["Contract package<br/>(PyPI v*)"]
+    pkg["Contract package<br/>(GitHub releases v*)"]
     contracts["contracts/<br/>OpenAPI bundles"]
     read["mission-status-api<br/>read service"]
     write["command-cli<br/>write service"]
@@ -136,13 +136,15 @@ Pin a **released version** (a `v<version>` tag), not a mainline commit — a pac
 is frozen only when it is tagged, so `main` may still move an unreleased version
 ([versioning policy](contracts/versioning-and-compatibility.md)).
 
-From PyPI (pin an explicit version — see [`COMPATIBILITY.md`](COMPATIBILITY.md) for the
-current release and what a major bump means):
+From a GitHub release (pin an explicit version — see [`COMPATIBILITY.md`](COMPATIBILITY.md)
+for the current release and what a major bump means). The package is no longer published to
+PyPI (#339); each `v<version>` release carries the wheel and sdist, a `SHA256SUMS` and build
+provenance:
 
 ```bash
-pip install "spec-kitty-events==12.0.0"
+pip install "spec-kitty-events @ https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl"
 # with conformance-validation support:
-pip install "spec-kitty-events[conformance]==12.0.0"
+pip install "spec-kitty-events[conformance] @ https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl"
 ```
 
 With [uv](https://docs.astral.sh/uv/), install the exact versions pinned by the committed
@@ -209,7 +211,7 @@ More, including reducing a stream into state, is in
 
 The repository releases on **two independent lines**:
 
-- The **package line** — `v*` tags on PyPI — carries the Python contract package (current
+- The **package line** — `v*` tags, published as GitHub releases — carries the Python contract package (current
   version at the top of this file). Two version numbers move independently on it: the
   **package version** (contract behaviour) and the on-wire envelope `schema_version`
   (`3.0.0`, held stable across package majors).

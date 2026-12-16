@@ -4,7 +4,7 @@
 # table in ADR 0003 is the contract), attests their build provenance and creates the GitHub release.
 #
 # If the checkout has no service/ the `gate` fails loudly, so nothing is built or
-# published. The tag pattern is disjoint from the package line's v* (publish-pypi.yml): GitHub's glob
+# published. The tag pattern is disjoint from the package line's v* (publish-release.yml): GitHub's glob
 # v* does not match service-v1.0.0 (tests/test_service_workflows.py checks both).
 #
 # A manual run (workflow_dispatch) is a rehearsal: it builds and assembles the assets under the tag it

@@ -5,7 +5,7 @@ The former `EXPERIMENTAL-spec-kitty-events` fork is fully merged here and archiv
 read-only; its issue and PR numbers cited in the changelog, docs, and docstrings still
 refer to that archive. The repo also hosts the events-domain Java services
 (`service/` and `contracts/`, from cutover), released on a `service-v*` line separate
-from the PyPI `v*` line ([ADR-0002](./docs/adr/0002-events-domain-owns-its-services.md)).
+from the package `v*` line ([ADR-0002](./docs/adr/0002-events-domain-owns-its-services.md)).
 The repo follows the `EXPERIMENTAL-spec-kitty-*` programme
 process. There is no pre-programme
 branch ladder here: **`main` IS the integration branch** — every PR targets `main`,
@@ -25,8 +25,8 @@ repository stays outside open-kitty
 acceptance check (`acceptance.yml`)
 and the daily CI canary (`ci-pr-lane-canary.yml`) and the daily read-only release-protection audit
 (`release-protection-audit.yml`), build and deploy the docs site, and
-publish to PyPI on `v*` tags (`publish-pypi.yml`) or to TestPyPI on manual dispatch
-(`publish-testpypi.yml`). `service.yml` runs the Gradle build (`./gradlew verifyAll`: the Java
+publish the package as a GitHub release on `v*` tags (`publish-release.yml`; no longer
+to PyPI, #339). `service.yml` runs the Gradle build (`./gradlew verifyAll`: the Java
 binding with its Cucumber-JVM `@jvm` scenarios, the services under `service/` and the contracts)
 on `main` pushes that touch the Java, Gradle, service, contract, producer-contract or
 `tests/scenarios/` paths, and on every pull request, where its `detect` job

@@ -1,0 +1,149 @@
+# Publishes a package release (ADR 0004, amended 2026-12-16, #339): a tag vX.Y.Z on a commit of main
+# builds the sdist and wheel, attests their build provenance and creates the GitHub release vX.Y.Z with
+# the version's CHANGELOG.md section as notes. The package is no longer published to PyPI. A
+# workflow_dispatch run builds and checks only; nothing is published.
+name: Publish package release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    uses: ./.github/workflows/acceptance.yml
+    with:
+      verification_profile: release
+
+  build:
+    needs: acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      # A release is cut from main only: a tag on any other commit is refused before anything is built.
+      - name: Check the tag names a commit of main
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::$GITHUB_REF_NAME names $GITHUB_SHA, which is not on main"
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Validate tag matches pyproject version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          python - <<'PY'
+          import os
+          import tomllib
+
+          ref_name = os.environ["GITHUB_REF_NAME"]  # e.g. v0.5.0
+          tag_version = ref_name[1:] if ref_name.startswith("v") else ref_name
+
+          with open("pyproject.toml", "rb") as f:
+              data = tomllib.load(f)
+
+          project_version = data["project"]["version"]
+          if tag_version != project_version:
+              raise SystemExit(
+                  f"Tag/version mismatch: tag={tag_version}, pyproject={project_version}"
+              )
+          print(f"Tag/version validated: {tag_version}")
+          PY
+
+      # ADR 0005: the release PR folds docs/changelog/unreleased/ into CHANGELOG.md with
+      # `scripts/changelog.py collect --version`. Refuse to publish while a fragment is
+      # pending or the version has no `## [X.Y.Z]` section: the tag's version on a tag
+      # push, pyproject's on a workflow_dispatch (which has no tag to read).
+      - name: Validate the changelog is collected for the version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          fi
+          python scripts/changelog.py release-check --version "$version"
+
+      - name: Build distribution artifacts
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --upgrade build twine
+          python -m build
+          twine check dist/*
+
+      - name: Validate distribution metadata
+        run: python scripts/release/validate_distribution_metadata.py --package spec-kitty-events
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist/*
+
+  publish:
+    name: Publish the GitHub release
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist
+
+      - name: Write checksums
+        working-directory: dist
+        run: sha256sum -- *.whl *.tar.gz > SHA256SUMS
+
+      # Verify a download with: gh attestation verify <asset> --repo <owner>/spec-kitty-events \
+      #   --signer-workflow <owner>/spec-kitty-events/.github/workflows/publish-release.yml --source-ref refs/tags/<tag>
+      - name: Attest the build provenance of the distributions
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+
+      # The notes are the version's CHANGELOG.md section (collected by the release PR; the build job's
+      # release-check refused a missing one). --verify-tag refuses a tag missing on the remote, and an
+      # existing release of the tag fails the step, so a release is never replaced.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          awk -v h="## [${version}]" 'index($0, h) == 1 {f = 1; next} /^## \[/ {f = 0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          {
+            echo
+            echo "Install: pip install https://github.com/${REPO}/releases/download/${TAG}/<wheel>"
+            echo "Check a download with: sha256sum --check --ignore-missing SHA256SUMS"
+            echo "Check its provenance with: gh attestation verify <asset> --repo ${REPO} --signer-workflow ${REPO}/.github/workflows/publish-release.yml --source-ref refs/tags/${TAG}"
+          } >> "$RUNNER_TEMP/notes.md"
+          if [ "$(wc -c < "$RUNNER_TEMP/notes.md")" -gt 125000 ]; then
+            echo "::error::the release notes exceed GitHub's 125000-character limit"
+            exit 1
+          fi
+          gh release create "$TAG" --repo "$REPO" --verify-tag --latest --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" dist/*.whl dist/*.tar.gz dist/SHA256SUMS
