@@ -242,4 +242,4 @@ See [`AGENTS.md`](AGENTS.md) for the programme process and
 
 ## License
 
-[MIT](LICENSE) © 2026 Spec Kitty, Inc. and contributors.
+[MIT](LICENSE) © 2026 Open Kitty Community and contributors.

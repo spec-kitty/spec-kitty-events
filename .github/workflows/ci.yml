@@ -91,7 +91,7 @@ jobs:
           # HOME (pip pulling the private spec-kitty-events git dependency), so a per-user helper is invisible
           # to them. exe VMs get the same effect from /etc/gitconfig's insteadOf rewrite onto the proxy.
           sudo git config --system credential.helper '!gh auth git-credential'
-          sudo git config --system user.name sk-agent; sudo git config --system user.email sk-agent@spec-kitty.ai
+          sudo git config --system user.name sk-agent; sudo git config --system user.email sk-agent@users.noreply.github.com
           gh auth setup-git
           echo "GIT_TERMINAL_PROMPT=0" >> "$GITHUB_ENV"
       - name: Resolve target

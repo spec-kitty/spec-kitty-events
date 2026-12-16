@@ -9,6 +9,7 @@ checked-out revision; the workflow never downloads another run's artefacts.
 from __future__ import annotations
 
 import re
+import subprocess
 from fnmatch import fnmatch
 import sys
 from pathlib import Path, PurePosixPath
@@ -221,7 +222,7 @@ def test_failed_step_summary_receives_outcomes_through_environment() -> None:
 def test_sonar_project_identity() -> None:
     properties = _properties()
     assert properties["sonar.projectKey"] == "spec-kitty_spec-kitty-events"
-    assert properties["sonar.organization"] == "spec-kitty"
+    assert properties["sonar.organization"] == "open-kitty"
     assert "src" in properties["sonar.sources"].split(",")
     assert "java/src/main/java" in properties["sonar.sources"].split(",")
     assert "service/src/main/java" in properties["sonar.sources"].split(",")
@@ -288,3 +289,51 @@ def test_every_derived_java_module_uses_the_shared_jacoco_xml_wiring() -> None:
             encoding="utf-8"
         )
         assert 'id("events.jacoco-xml")' in convention_script
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def _run_version_step(tmp_path: Path, version: str, tags: tuple[str, ...]) -> str:
+    """Run the workflow's own version step in a throwaway repository; return its output."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "ci@example.invalid")
+    _git(repo, "config", "user.name", "ci")
+    (repo / "pyproject.toml").write_text(
+        f'[project]\nname = "x"\nversion = "{version}"\n', encoding="utf-8"
+    )
+    _git(repo, "add", "pyproject.toml")
+    _git(repo, "commit", "-q", "-m", "init")
+    for tag in tags:
+        _git(repo, "tag", tag)
+    output = tmp_path / "github_output"
+    subprocess.run(
+        ["bash", "-c", _step("version")["run"]],
+        cwd=repo,
+        env={"PATH": "/usr/bin:/bin", "GITHUB_OUTPUT": str(output)},
+        check=True,
+        capture_output=True,
+    )
+    return output.read_text(encoding="utf-8")
+
+
+def test_version_step_runs_once_the_checkout_has_the_tags() -> None:
+    ids = [s.get("id") for s in _steps()]
+    checkout = next(i for i, s in enumerate(_steps()) if "actions/checkout@" in s.get("uses", ""))
+    assert _steps()[checkout]["with"]["fetch-depth"] == "0"
+    assert ids.index("version") > checkout
+    assert _step("version")["if"] == TOKEN_OUTPUT
+    assert _step("coverage")["env"]["PROJECT_VERSION"] == "${{ steps.version.outputs.version }}"
+
+
+def test_version_step_prefers_the_release_tag_on_head(tmp_path: Path) -> None:
+    out = _run_version_step(tmp_path, "11.6.0.dev0", ("v11.6.0", "service-v0.2.0"))
+    assert out == "version=11.6.0\n"
+
+
+def test_version_step_falls_back_to_pyproject_without_a_release_tag(tmp_path: Path) -> None:
+    out = _run_version_step(tmp_path, "11.5.1", ("service-v0.1.0-rc.4",))
+    assert out == "version=11.5.1\n"
