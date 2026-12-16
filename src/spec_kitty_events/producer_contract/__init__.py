@@ -83,7 +83,8 @@ def get_entry(type_or_name: str) -> Dict[str, Any]:
     """
     for entry in _registry()["types"]:
         if type_or_name in (entry["type"], entry["name"]):
-            return copy.deepcopy(entry)
+            found: Dict[str, Any] = copy.deepcopy(entry)
+            return found
     raise RegistryError(f"type is not registered: {type_or_name!r}")
 
 
