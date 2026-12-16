@@ -43,7 +43,7 @@ def test_astro_config_declares_both_service_specs_unreleased() -> None:
 
 
 def test_package_json_exact_pins_the_openapi_renderer_peers() -> None:
-    # The doc-toolkit 0.6.0 peer contract for the openapi option; do not widen these ranges.
+    # The doc-toolkit 0.8.2 peer contract for the openapi option; do not widen these ranges.
     dependencies = json.loads(_PACKAGE_JSON.read_text(encoding="utf-8"))["dependencies"]
     assert dependencies["starlight-openapi"] == "0.27.0"
     assert dependencies["@astrojs/markdown-satteri"] == "0.4.4"

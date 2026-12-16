@@ -43,7 +43,7 @@ jobs:
     # The required check's name; `build` alone also names jobs in the tag-only release workflows.
     name: docs-build
     runs-on: ubuntu-24.04
-    # Diagrams render at build time (DocKitty 0.6.0): Mermaid through Chromium, PlantUML through the
+    # Diagrams render at build time (DocKitty 0.8.2): Mermaid through Chromium, PlantUML through the
     # service below. The Playwright image carries Chromium and its OS libraries, so there is
     # no `playwright install` step. Pinned by the multi-arch index digest, resolved on 2026-11-03 with
     #   docker buildx imagetools inspect mcr.microsoft.com/playwright:v1.62.1-noble
@@ -69,7 +69,7 @@ jobs:
           _JAVA_OPTIONS: -Djetty.httpConfig.requestHeaderSize=1048576
     permissions:
       contents: read
-      # @spec-kitty/doc-toolkit is installed from GitHub Packages.
+      # @open-kitty/doc-toolkit is installed from GitHub Packages.
       packages: read
     defaults:
       run:
@@ -126,10 +126,10 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          # doc-toolkit 0.6.0 (Astro 7) requires Node 22.22+.
+          # doc-toolkit 0.8.2 (Astro 7) requires Node 22.22+.
           node-version: '22.22'
           registry-url: https://npm.pkg.github.com
-          scope: '@spec-kitty'
+          scope: '@open-kitty'
           cache: npm
           cache-dependency-path: site/package-lock.json
       - name: Install
@@ -187,10 +187,10 @@ jobs:
         with:
           # A container job's workspace is /__w/..., not the host path; the cache action maps it itself.
           path: .dk-diagram-cache
-          # Bump the 0.6.0 in the key and restore-keys together with the @spec-kitty/doc-toolkit pin in site/package.json.
-          key: dk-diagram-0.6.0-${{ hashFiles('docs/**/*.md') }}
+          # Bump the 0.8.2 in the key and restore-keys together with the @open-kitty/doc-toolkit pin in site/package.json.
+          key: dk-diagram-0.8.2-${{ hashFiles('docs/**/*.md') }}
           restore-keys: |
-            dk-diagram-0.6.0-
+            dk-diagram-0.8.2-
       - name: Generate the changelog and ADR indexes
         if: steps.changes.outputs.run == 'true'
         # The hubs commit an empty generated block; no pull request edits them (ADR 0005 D2).

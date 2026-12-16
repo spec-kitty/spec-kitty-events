@@ -128,7 +128,7 @@ then, the text is held here verbatim:
 | Java build and tests, every Gradle module (binding, services, contracts), with the contract bundle — part of `make test-full` | `make test-gradle` |
 | The same by hand: export `CONTRACT_BUNDLE` and `CONTRACT_BUNDLE_SHA256` first ([runbook §5](./docs/guides/service-cutover-runbook.md#5-verification)) | `./gradlew verifyAll` |
 | Java binding check alone, through the JDK 25 helper | `make test-java` |
-| Docs frontmatter and source links (doc-toolkit 0.6.0, natively excluding the changelog fragments) | `cd site && npm run validate` |
+| Docs frontmatter and source links (doc-toolkit 0.8.2, natively excluding the changelog fragments) | `cd site && npm run validate` |
 
 The conformance gate is the packaged contract other repos consume; the in-repo suite does
 not collect it, so run it explicitly on every PR.
@@ -138,7 +138,7 @@ not collect it, so run it explicitly on every PR.
 `docs/` follows the DocKitty convention; start at [`docs/README.md`](./docs/README.md).
 Each section's `README.md` is its index and carries frontmatter (`title`, `description`
 ≤ 180 chars, `doc_status`, `updated`, plus `type`/`kind`). Validate locally from `site/`
-with `npm run validate`, which runs the published doc-toolkit 0.6.0's
+with `npm run validate`, which runs the published doc-toolkit 0.8.2's
 `validate-frontmatter` and `check-links` against `../docs` with
 `--exclude ../docs/changelog/unreleased --exclude ../docs/changelog/unreleased-service`; the site
 build excludes the same folders through `exclude:` in `site/astro.config.mjs`. Both hold changelog

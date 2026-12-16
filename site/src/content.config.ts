@@ -2,7 +2,7 @@ import { defineCollection } from 'astro:content';
 import {
   docKittyDocsSchema,
   docKittyDocsLoader,
-} from '@spec-kitty/doc-toolkit/schema';
+} from '@open-kitty/doc-toolkit/schema';
 
 export const collections = {
   docs: defineCollection({
