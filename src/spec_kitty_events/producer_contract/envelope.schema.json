@@ -20,7 +20,7 @@
     },
     "type": {
       "type": "string",
-      "pattern": "^ai\\.spec-kitty\\.[a-z0-9]+(\\.[a-z0-9]+)*\\.v[0-9]+(?![\\s\\S])"
+      "pattern": "^org\\.open-kitty\\.[a-z0-9]+(\\.[a-z0-9]+)*\\.v[0-9]+(?![\\s\\S])"
     },
     "subject": {
       "type": "string",
@@ -38,7 +38,7 @@
     "dataschema": {
       "type": "string",
       "format": "uri",
-      "pattern": "^urn:ai\\.spec-kitty:schema:[a-z0-9]+(\\.[a-z0-9]+)*\\.v[0-9]+(?![\\s\\S])"
+      "pattern": "^urn:org\\.open-kitty:schema:[a-z0-9]+(\\.[a-z0-9]+)*\\.v[0-9]+(?![\\s\\S])"
     },
     "schemaversion": {
       "type": "string",
