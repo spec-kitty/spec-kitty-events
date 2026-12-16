@@ -5,7 +5,7 @@
     "service-release",
     "testpypi"
   ],
-  "repository": "spec-kitty/spec-kitty-events",
+  "repository": "open-kitty/spec-kitty-events",
   "rulesets": {
     "main": {
       "conditions": {
