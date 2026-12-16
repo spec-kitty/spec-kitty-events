@@ -43,7 +43,7 @@ jobs:
     # The required check's name; `build` alone also names jobs in the tag-only release workflows.
     name: docs-build
     runs-on: ubuntu-24.04
-    # Diagrams render at build time (DocKitty 0.6.0): Mermaid through Chromium, PlantUML through the
+    # Diagrams render at build time (DocKitty 0.8.2): Mermaid through Chromium, PlantUML through the
     # service below. The Playwright image carries Chromium and its OS libraries, so there is
     # no `playwright install` step. Pinned by the multi-arch index digest, resolved on 2026-11-03 with
     #   docker buildx imagetools inspect mcr.microsoft.com/playwright:v1.62.1-noble
