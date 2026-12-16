@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the two release lines, the service-v* assets and tarball layouts, how core pins a release, and how to cut one.'
 doc_status: active
-updated: 2026-12-15T00:00:00Z
+updated: 2026-12-16T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -272,8 +272,10 @@ three were applied on 2026-11-07. Keep the environment in place: a run that name
 environment makes GitHub create it with no protection.
 
 1. **The `service-release` environment** (Settings → Environments → New environment):
-   - *Required reviewers*: `stijn-dejongh` and the `admins` team, with *Prevent self-review* on,
-     so whoever starts a release cannot approve it. Administrators cannot bypass the rule.
+   - *Required reviewers*: `stijn-dejongh` and the `admins` team. While there is a single
+     maintainer, *Prevent self-review* is off and *Allow administrators to bypass configured
+     protection rules* is on, so the maintainer who pushes the tag can approve the release
+     (accepted risk D9 under [Release-protection posture](#release-protection-posture); #329).
    - *Deployment branches and tags*: *Selected branches and tags*, with one tag rule, `service-v*`.
      A run from any other ref cannot enter the environment, so `publish` never runs there. The
      environment guards only `publish`: another workflow that asks for `contents: write` (for
@@ -310,6 +312,7 @@ and what covers it. The audit (`release-protection-audit.yml`, daily and read-on
 | A `service-v*` tag is moved or deleted after release. | The `service-release-tags` ruleset (item 2 above) plus `publish`'s re-check that the tag still names the built commit. | Controlled. | The ruleset list in the check commands above. |
 | The `main` ruleset needs 0 approving reviews and `stijn-dejongh` can bypass it, so the `gate`'s ancestor-of-`main` check is only as strong as what reaches `main`. | Compensating control: the audit. | **Accepted risk, D5.** Signed off by `stijn-dejongh` on 2026-11-09 (#239). Revisit when a second maintainer exists. | `gh api repos/spec-kitty/spec-kitty-events/rulesets/26558116 --jq '.rules'` (the `pull_request` rule's `required_approving_review_count`), plus the bypass check in the last row. |
 | The PR-lane canary (`ci-pr-lane-canary.yml`) mints a `spec-kitty-factory-ci` App token for every repository the org-wide installation reaches. | None in this repository. The workflow stays as is. | **Accepted risk, D7.** Signed off by `stijn-dejongh` on 2026-11-11 (#239; decision record `DM-01M755JB9N018XSX5VJ39HQRXP`). Revisit when the App installation is narrowed or the canary moves to the planning repo. | The App installation's scope, by hand. |
+| The `service-release` environment lets the maintainer who pushes a `service-v*` tag approve its `publish`, and lets administrators bypass the approval, so the approval is not a second person's check. | The `service-v*` tag ruleset restricts tag creation to `stijn-dejongh` and the `admins` team; its bypass list is checked by hand only (D6). The `gate` job's ancestor-of-`main` check is only as strong as D5. The audit expects exactly this posture and reports any change to it. | **Accepted risk, D9.** Signed off by `stijn-dejongh` on 2026-12-12 (#329). With one maintainer, *Prevent self-review* made every release unapprovable (it blocked rc.3). Combined with D5, one account controls the whole path from `main` through the tag and the approval to `publish`. Revisit when a second maintainer exists: turn *Prevent self-review* on and admin bypass off, then regenerate the expected file. | `gh api repos/spec-kitty/spec-kitty-events/environments/service-release --jq '{can_admins_bypass, prevent_self_review: [.protection_rules[] \| select(.type=="required_reviewers") \| .prevent_self_review]}'` |
 | The rulesets' bypass lists. The audit's read-only token cannot read them (`bypass_actors` comes back null), so adding a bypass actor is not detected. | None in the audit. | **Accepted risk, D6.** Signed off by `stijn-dejongh` on 2026-11-11 (#239; decision record `DM-01M755J5E9J11CFV1JEA9T2X1A`). Revisit if GitHub exposes the lists to read tokens. | Run by hand with an admin login: `gh api repos/spec-kitty/spec-kitty-events/rulesets/<id> --jq '.bypass_actors'` for `26558116` and `26752412`. Expected: `main` → the user `stijn-dejongh` (always); `service-release-tags` → the `admins` team and `stijn-dejongh` (always). |
 | A published release's assets are replaced, or assets are added to it later. | The audit re-verifies every asset's digest and attestation each day. | **Detected daily, not prevented.** *Immutable releases* (Settings → General → Releases) would prevent it; it is off today. | The audit run. |
 | The audit itself is silenced: the workflow is disabled, its scheduled run is cancelled, or someone dispatches it from a branch with an edited script. | Trust only `schedule` runs and dispatch runs on `main`. A missing or cancelled daily run on `main` is itself a red signal. | **Residual risk, not yet signed off** (anyone with write access can do this; the audit cannot stop it; #254). | Actions → release-protection-audit, filtered to `main`. |

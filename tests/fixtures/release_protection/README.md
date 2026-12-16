@@ -1,7 +1,9 @@
 # Release-protection audit fixtures
 
 Offline fixtures for `tests/test_release_protection_audit.py`. They are raw responses captured from the
-GitHub REST API on 2026-11-11 for `spec-kitty/spec-kitty-events`.
+GitHub REST API on 2026-11-11 for `spec-kitty/spec-kitty-events`. `env_service_release.json` was refreshed on
+2026-12-13 for the sole-maintainer posture (#329); only `can_admins_bypass` and `prevent_self_review` changed, so
+its ids and timestamps stay sanitised as before.
 
 | File (under `live/`) | Endpoint |
 |---|---|

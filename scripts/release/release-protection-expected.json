@@ -99,7 +99,7 @@
     }
   },
   "service_release": {
-    "can_admins_bypass": false,
+    "can_admins_bypass": true,
     "deployment_branch_policy": {
       "custom_branch_policies": true,
       "protected_branches": false
@@ -110,7 +110,7 @@
         "type": "tag"
       }
     ],
-    "prevent_self_review": true,
+    "prevent_self_review": false,
     "protection_rules": [
       "branch_policy",
       "required_reviewers"
