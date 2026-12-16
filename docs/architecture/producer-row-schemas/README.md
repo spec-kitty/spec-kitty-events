@@ -18,7 +18,8 @@ related:
 `11.3.0` (see the blockquote below); the schemas it describes are the shipped contract,
 each with a generated schema page in the list this page stands on. The note records
 [ADR-0001](/adr/0001-cloudevents-envelope/) (Accepted 2026-10-15) and
-[the envelope design](/architecture/cloudevents-envelope/): the `org.open-kitty` prefix,
+[the envelope design](/architecture/cloudevents-envelope/): the `ai.spec-kitty` prefix
+(`org.open-kitty` since the 2026-12-15 amendment),
 ordering option C, ULID-only new ids, the `source` tie-break and the interim data-model
 choices from spec-kitty/spec-kitty#6185.
 
@@ -26,7 +27,8 @@ choices from spec-kitty/spec-kitty#6185.
 author of the Java producer in spec-kitty#6185, which consumes the released artifact.
 
 > **Status after #92 (release `11.3.0`).** The INTERIM choices below are confirmed (ADR 0001,
-> 2026-10-27); the `dataschema` base is `urn:org.open-kitty:schema:`; the envelope subset is the
+> 2026-10-27); the `dataschema` base is `urn:ai.spec-kitty:schema:`
+> (`urn:org.open-kitty:schema:` since the 2026-12-15 amendment); the envelope subset is the
 > write profile beside a read profile; the registry covers every strict type; the upcaster,
 > its corpus and a Java binding have shipped (`docs/architecture/cloudevents-envelope.md`,
 > section 9). This document keeps the record of the `10.5.0` slice.
@@ -64,7 +66,7 @@ All are inputs from #6185. Items marked INTERIM are the ADR's "further
 choices", adopted by the operator and confirmed on 2026-10-27.
 
 - Type string: `org.open-kitty.<name>.v<N>`. The prefix is decided by ADR 0001 question 4
-  (maintainer, 2026-10-15). Registry key `type_prefix` holds it once; changing it later is breaking.
+  (maintainer, 2026-10-15; `ai.spec-kitty` until the 2026-12-15 amendment). Registry key `type_prefix` holds it once; changing it later is breaking.
 - `dataschema` base: the design's placeholder `https://schemas.example.invalid/spec-kitty/`
   is kept, in one registry field (`dataschema_base`). The URI is an identifier, not a
   fetch target.

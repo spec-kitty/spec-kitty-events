@@ -14,7 +14,7 @@ registry, the read and write envelope profiles, the upcaster and its corpus, the
 non-normative validator and a Java binding. The Phase 4b cutover (`12.0.0`) and the writer
 switch have not. This document supports [ADR-0001](../adr/0001-cloudevents-envelope.md),
 which is Accepted with every question decided (2026-10-27): ordering option C, ULID-only
-ids, the `org.open-kitty` prefix, writer timing (3a), the retirement of `3.0.0` (3b) and the
+ids, the `ai.spec-kitty` prefix (`org.open-kitty` since the 2026-12-15 amendment), writer timing (3a), the retirement of `3.0.0` (3b) and the
 choices of section 4 (snake_case inside `data`; `actor` and `executionmode` as extensions).
 Where this document recommends, it says "recommendation"; where it says "proposal", the
 ADR has since confirmed it.
