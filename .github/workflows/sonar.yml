@@ -55,9 +55,33 @@ jobs:
         if: steps.sonar_token.outputs.enabled == 'true'
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
-          # Full history for Sonar's SCM blame.
+          # Full history for Sonar's SCM blame, and the tags the version step reads.
           fetch-depth: 0
           persist-credentials: false
+
+      # sonar.projectVersion: the package release tag (v*) on the scanned commit, without
+      # its leading v, so it matches pyproject.toml's spelling; else pyproject.toml's
+      # version. service-v* tags name the separate service line and are not used here.
+      - name: Derive sonar.projectVersion (release tag, else pyproject.toml)
+        id: version
+        if: steps.sonar_token.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(git tag --points-at HEAD --list 'v*' --sort=-version:refname | head -n 1)"
+          if [ -n "$tag" ]; then
+            version="${tag#v}"
+            source="tag $tag"
+          else
+            version="$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n 1)"
+            source="pyproject.toml"
+          fi
+          if [ -z "$version" ]; then
+            echo "::error::sonar.projectVersion could not be derived (no v* tag on HEAD, no version in pyproject.toml)" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sonar.projectVersion=$version (from $source)"
 
       - name: Set up uv
         if: steps.sonar_token.outputs.enabled == 'true'
@@ -129,6 +153,7 @@ jobs:
         env:
           # A partly written classpath (the task failed midway) must not be used.
           CLASSPATHS_OUTCOME: ${{ steps.classpaths.outcome }}
+          PROJECT_VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           sha="$(git rev-parse HEAD)"
@@ -207,15 +232,11 @@ jobs:
             echo "::warning::sonar: no complete test-libraries.txt files (classpaths step: $CLASSPATHS_OUTCOME); using the modules-2 cache fallback for sonar.java.test.libraries."
           fi
 
-          version="$(python3 - <<'PY'
-          import re
-          text = open('pyproject.toml', encoding='utf-8').read()
-          match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', text)
-          if not match:
-              raise SystemExit('sonar.projectVersion could not be derived: no version= in pyproject.toml')
-          print(match.group(1))
-          PY
-          )"
+          version="$PROJECT_VERSION"
+          if [ -z "$version" ]; then
+            echo "::error::sonar.projectVersion is empty: the version step did not run or failed" >&2
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
           args=("-Dsonar.projectVersion=$version")
