@@ -10,6 +10,78 @@ This is the package line's changelog (PyPI `v*`, with the Java binding). The ser
 
 ## [Unreleased]
 
+## [12.0.0] - 2026-12-16
+
+Major release. It ships:
+- the move of the CloudEvents identifiers to `org.open-kitty`: event `type`s, the `dataschema`
+  base and the registry's `type_prefix`, with no alias for the old values (see Breaking; #334);
+- `diary.reduce`'s refusal of rows the contract does not type (`wp_id`, `release_runtime_claim`,
+  JSON floats), set on `main` as `11.5.1` (#298);
+- the organisational move to Open Kitty: the copyright holder, the Java binding's Gradle group
+  and the docs toolkit (#332, #335), and repository process changes (#326, #333).
+
+`11.5.1` was set on `main` (#298) but never tagged, so its changes first ship here.
+`COMPATIBILITY.md` keeps the `11.5.1` and `12.0.0` entries apart, and a consumer moving from
+`11.5.0` reads both. The envelope `schema_version` stays `3.0.0`. No `service-v*` release is
+built against this version yet; the services carry no event identifiers. Notes:
+`docs/changelog/2026-12-16-12-0-0-open-kitty-event-identifiers.md`.
+
+### Breaking
+
+- **Event `type`s and the `dataschema` base move to `org.open-kitty`** (#334). Every
+  CloudEvents `type` `ai.spec-kitty.<name>.v<N>` is now `org.open-kitty.<name>.v<N>`, the
+  `dataschema` base `urn:ai.spec-kitty:schema:` is now `urn:org.open-kitty:schema:`, and the
+  registry's `type_prefix` is `org.open-kitty`. There is no alias for the old values: an event
+  carrying an `ai.spec-kitty.*` type no longer decodes. Producers, core included, and consumers
+  move in the same release. ADR-0001 records the amendment. This is a contract break, so it
+  ships in a major release: core's `spec-kitty-events>=11.5.0,<12` range must not pick it up in
+  an 11.x. Event logs persisted with the old prefix fail closed and need rewriting before this
+  version reads them.
+
+### Added
+
+- An architecture page for the BDD scenario suite, `docs/architecture/bdd-scenario-suite.md`
+  (#122, epic #121). It covers what the suite proves, its layout, the closed tag vocabulary, the
+  pytest-bdd and Cucumber-JVM bindings (`jvm-runners.json`, the `events.scenarios` plugin), where
+  the required `acceptance` and `service-gate` checks run it, and how to add an area or a JVM
+  runner. The architecture index, the section registry and the contributing guide link to it.
+  Docs only: nothing changes in the package or its contract.
+
+### Changed
+
+- `spec_kitty_events.diary.reduce` refuses a JSON float in a transition's `event_id`, `wp_id` or `at`, or an annotation's `wp_id` or `at`, with `DiaryError` (#298, operator ruling 2026-11-29). Python's `str(float)` (`1e+16`, `1e-05`, `10000000.0`) has no spelling the write service's fold reproduces, so neither reads such a log. Before, a float transition `event_id`, `wp_id` or `at` reduced (a lone row), and a float annotation `wp_id` or `at` was keyed or sorted by its `str`. No conformance fixture carried one; the fold-differential corpus now holds a refused case for each field.
+- `spec_kitty_events.diary.reduce` follows the Events contract for `wp_id` and `release_runtime_claim` (#298, operator re-ruling 2026-12-01). Core's decoder coerces both; the package reader no longer does.
+  - A transition or annotation whose `wp_id` is not a string (a number, boolean, `null`, list or object) raises `DiaryError`. Before, a transition kept the raw value as its key and an annotation was keyed by `str(wp_id)`, so `wp_id: 1` on both kinds reduced to two work packages, `1` and `'1'`.
+  - An annotation whose `delta.release_runtime_claim` is not a boolean (`1`, `"yes"`, `0`, `""`) raises `DiaryError` instead of being read with `bool()`. `true` releases the claim; `false`, and `null` (read as absent), do not.
+  - A writer that emits such rows breaks the contract and fixes its writer. No conformance fixture carries one.
+- The agent guidance (`AGENTS.md`, which `CLAUDE.md` links to) adopts the binding
+  "Purpose before proxy" engineering directive. The directive's text is held there until
+  the foundation pack carries it. The local review rule changes from "exactly one
+  adversarial-squad review per PR" to a review proportionate to risk, and a PR must now say
+  how independent its review was. `docs/guides/contributing.md` follows. Required checks,
+  the conformance gate and release gates are unchanged. Repository process only, with no
+  effect on the package (#326).
+- **The copyright holder is now Open Kitty Community** (#332). Spec Kitty, Inc. is shutting
+  down and the Open Kitty community takes the project over. `LICENSE` and the package's
+  `authors` name Open Kitty Community. The licence stays MIT, and contributors keep their own
+  copyright.
+- **The Java binding's Gradle group is `org.open-kitty`** (#332), so its coordinates are
+  `org.open-kitty:spec-kitty-events-java`, previously `ai.spec-kitty`. The binding is not
+  published to a registry, so nothing resolves the old coordinates. Its Java package names
+  are unchanged.
+- **The docs site builds on `@open-kitty/doc-toolkit` 0.8.2** (#335), previously `@spec-kitty/doc-toolkit`
+  0.6.0. doc-kitty moved to the `open-kitty` organization, and GitHub Packages ties an npm scope to
+  its owner, so `site/package.json`, `site/.npmrc`, the site's imports and the docs-site workflow use
+  `@open-kitty`. The toolkit moves two minors as well: the 0.7.0 and 0.8.x behavior (sidebar child
+  cap, paged hub listings, print mode, PlantUML rendered by the toolkit) applies to the site.
+
+### Removed
+
+- **The `cross-repo-harness-tests` required check is retired** (#333). Its harness repository
+  stays outside the open-kitty organisation, so the check can no longer run. Pull requests,
+  forks included, now need `acceptance`, `service-gate` and `docs-build`, and the fork-PR
+  harness re-run of #95 is gone. ADR-0005 carries the amendment.
+
 ## [11.5.0] - 2026-11-30
 
 Minor release. It ships:

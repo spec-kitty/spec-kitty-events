@@ -1369,7 +1369,7 @@ wheels = [
 
 [[package]]
 name = "spec-kitty-events"
-version = "11.5.1"
+version = "12.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic" },

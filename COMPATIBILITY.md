@@ -1,6 +1,6 @@
 # Compatibility Guide
 
-**Current package version**: `11.5.1`
+**Current package version**: `12.0.0`
 
 The on-wire envelope schema version is `3.0.0` and has been unchanged since
 the cutover. The package version and the envelope schema version move
@@ -23,6 +23,57 @@ This document is the public compatibility policy for consumers of:
 - `spec-kitty-saas`
 - `spec-kitty`
 
+
+## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
+
+`12.0.0` (spec-kitty-events#334; operator decision 2026-12-15) is a SemVer major. The
+`spec-kitty.ai` domain is gone and the project moved to the Open Kitty organisation, so the two
+domain-derived identifiers of the CloudEvents contract move to `org.open-kitty`. The envelope
+`schema_version` is unchanged (`3.0.0`). The release also ships `11.5.1` (#298), which was set on
+`main` but never tagged: read the `11.5.1` section below as well if you move from `11.5.0`.
+
+### What changed
+
+Breaking:
+
+- **Event `type`s.** Every registered CloudEvents `type` `ai.spec-kitty.<name>.v<N>` is now
+  `org.open-kitty.<name>.v<N>`, and the registry's `type_prefix` is `org.open-kitty`.
+- **The `dataschema` base.** `urn:ai.spec-kitty:schema:` is now `urn:org.open-kitty:schema:`, in
+  the registry, the composed row schemas and the `type`/`dataschema` patterns of the write and
+  read envelope profiles (`envelope.schema.json`, `envelope.read.schema.json`).
+- **No alias.** The decoder and validators refuse an event carrying an `ai.spec-kitty.*` type:
+  `validate_cloudevent` reports `UNREGISTERED_TYPE`, and the Java binding's `Contract.entry`
+  finds no entry. The bare envelope profiles reject the old `type` and `dataschema` by pattern.
+- **The legacy `3.0.0` upcast** now produces `org.open-kitty.*` types and
+  `urn:org.open-kitty:schema:` URNs; its input lines carry no prefix, so they upcast unchanged.
+
+Unchanged: the payload (`data`) contracts and their field names, the event names and versions
+after the prefix, the envelope `schema_version`, the legacy `3.0.0` row format that core's local
+ledgers hold, and the Java package names.
+
+### Why major
+
+The `type` and `dataschema` values are the contract's identity: a consumer routes and validates
+by them. Every producer and every consumer of the CloudEvents profile moves its accept/reject
+boundary, and an event that `11.5.0` accepted is refused by `12.0.0`. The operator chose a clean
+swap for this release, with no read-time alias or upcaster for the old values.
+
+### Migration
+
+- **Producers** emit `org.open-kitty.<name>.v<N>` and `urn:org.open-kitty:schema:<name>.v<N>` in
+  the same release as their move to `12.0.0`.
+- **Consumers** pinned below `12` (core pins `spec-kitty-events>=11.5.0,<12`) are not moved by
+  this release; moving the pin is a deliberate change, made together with the producers it reads.
+- **Stored CloudEvents** carrying the old identifiers fail closed under `12.0.0`. Rewrite each
+  stored event's `type` and `dataschema` prefix before reading it with this version. Core's local
+  ledgers hold legacy `3.0.0` rows without a prefix and need no rewrite.
+- **Validators of the bare envelope profiles** take the new files from this release.
+
+### Unaffected
+
+Code that reads core's legacy `3.0.0` ledger rows through `diary.reduce`, `status.reduce` or the
+upcaster's input side; the payload models and their schemas; and the services, whose assets
+carry no event identifiers (`service-v0.1.0-rc.4` is consistent with this release).
 
 ## `11.5.1` — `diary.reduce` reads only contract-typed `wp_id`, `release_runtime_claim` and scalars (patch by operator ruling)
 
