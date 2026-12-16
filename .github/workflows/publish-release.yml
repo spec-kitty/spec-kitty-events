@@ -1,4 +1,8 @@
-name: Publish to PyPI
+# Publishes a package release (ADR 0004, amended 2026-12-16, #339): a tag vX.Y.Z on a commit of main
+# builds the sdist and wheel, attests their build provenance and creates the GitHub release vX.Y.Z with
+# the version's CHANGELOG.md section as notes. The package is no longer published to PyPI. A
+# workflow_dispatch run builds and checks only; nothing is published.
+name: Publish package release
 
 on:
   push:
@@ -75,18 +79,56 @@ jobs:
           path: dist/*
 
   publish:
-    name: Publish package to PyPI
+    name: Publish the GitHub release
     needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    environment: pypi
     permissions:
+      contents: write
       id-token: write
+      attestations: write
     steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
       - name: Download build artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: dist
           path: dist
 
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+      - name: Write checksums
+        working-directory: dist
+        run: sha256sum -- *.whl *.tar.gz > SHA256SUMS
+
+      # Verify a download with: gh attestation verify <asset> --repo <owner>/spec-kitty-events \
+      #   --signer-workflow <owner>/spec-kitty-events/.github/workflows/publish-release.yml --source-ref refs/tags/<tag>
+      - name: Attest the build provenance of the distributions
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+
+      # The notes are the version's CHANGELOG.md section (collected by the release PR; the build job's
+      # release-check refused a missing one). --verify-tag refuses a tag missing on the remote, and an
+      # existing release of the tag fails the step, so a release is never replaced.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          awk -v h="## [${version}]" 'index($0, h) == 1 {f = 1; next} /^## \[/ {f = 0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          {
+            echo
+            echo "Install: pip install https://github.com/${REPO}/releases/download/${TAG}/<wheel>"
+            echo "Check a download with: sha256sum --check --ignore-missing SHA256SUMS"
+            echo "Check its provenance with: gh attestation verify <asset> --repo ${REPO} --signer-workflow ${REPO}/.github/workflows/publish-release.yml --source-ref refs/tags/${TAG}"
+          } >> "$RUNNER_TEMP/notes.md"
+          if [ "$(wc -c < "$RUNNER_TEMP/notes.md")" -gt 125000 ]; then
+            echo "::error::the release notes exceed GitHub's 125000-character limit"
+            exit 1
+          fi
+          gh release create "$TAG" --repo "$REPO" --verify-tag --latest --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" dist/*.whl dist/*.tar.gz dist/SHA256SUMS

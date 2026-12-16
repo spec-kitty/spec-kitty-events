@@ -2,7 +2,7 @@
 title: 'ADR-0004: two independent release lines, the PyPI package and the services'
 description: 'Accepted: the PyPI package (v*) and the services (service-v*) are versioned independently; the Java binding follows the package; core pins each line separately.'
 doc_status: active
-updated: 2026-12-15T00:00:00Z
+updated: 2026-12-16T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -239,6 +239,18 @@ the PR that lands this amendment lists every move.
 has a section that names its package version. A pull request picks a folder by Decision A2. A
 misfiled fragment ships its change in the wrong release's notes, so the review of a fragment
 includes its folder.
+
+## Amendment of 2026-12-16: the package ships as GitHub releases only
+
+Operator decision of 2026-12-16 (#339). The package line is no longer published to PyPI. A
+`vX.Y.Z` tag on a commit of `main` runs `publish-release.yml`, which keeps the release checks
+(acceptance, tag against `pyproject`, `changelog.py release-check`, distribution metadata),
+attests the wheel and sdist, and creates the GitHub release `vX.Y.Z` with the version's
+`CHANGELOG.md` section as its notes. `publish-pypi.yml` and `publish-testpypi.yml` are retired.
+Where this record says "PyPI" for the package line, read "the GitHub release". Both lines now
+ship as GitHub releases; they stay versioned independently, and only the package release is
+marked latest. Consumers install the release's wheel by URL or pin a git SHA, as core already
+does under the programme exception. Earlier PyPI releases stay on PyPI unchanged.
 
 ## Alternatives considered
 

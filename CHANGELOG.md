@@ -18,7 +18,11 @@ Major release. It ships:
 - `diary.reduce`'s refusal of rows the contract does not type (`wp_id`, `release_runtime_claim`,
   JSON floats), set on `main` as `11.5.1` (#298);
 - the organisational move to Open Kitty: the copyright holder, the Java binding's Gradle group
-  and the docs toolkit (#332, #335), and repository process changes (#326, #333).
+  and the docs toolkit (#332, #335), and repository process changes (#326, #333);
+- distribution as a **GitHub release only**: from this version the package is no longer published
+  to PyPI. The release `v12.0.0` carries the wheel, the sdist, a `SHA256SUMS` and build
+  provenance; install it by the wheel's URL (README) or pin a git SHA. Earlier versions stay on
+  PyPI (#339).
 
 `11.5.1` was set on `main` (#298) but never tagged, so its changes first ship here.
 `COMPATIBILITY.md` keeps the `11.5.1` and `12.0.0` entries apart, and a consumer moving from

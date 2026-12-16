@@ -16,7 +16,7 @@ and never edits ``[Unreleased]`` by hand.
 The repository has two release lines (ADR 0004), and each has its own fragment folder and
 changelog (ADR 0004, amendment of 2026-11-29; #196):
 
-- the package line (PyPI ``v*``, the Java binding): ``docs/changelog/unreleased/`` folds into
+- the package line (GitHub releases ``v*``, the Java binding): ``docs/changelog/unreleased/`` folds into
   ``CHANGELOG.md``;
 - the service line (``service-v*``): ``docs/changelog/unreleased-service/`` folds into
   ``service/CHANGELOG.md``.
@@ -41,7 +41,7 @@ Commands:
     ``[Unreleased]`` and no section is cut. Run in the release pull request.
 ``release-check --version X.Y.Z | --service-version service-vX.Y.Z``
     Fail if that line's fragments are still pending or its changelog has no section for the
-    version. Run by ``publish-pypi.yml`` before it builds (``--version``).
+    version. Run by ``publish-release.yml`` before it builds (``--version``).
 
 The released history is never rewritten: ``collect`` only touches ``[Unreleased]``.
 """

@@ -90,7 +90,7 @@ without it for a `service-v*` release, which keeps recording itself under `[Unre
 fragment folder and changelog (`docs/changelog/unreleased-service/` into `service/CHANGELOG.md`,
 cut with `collect --service-version`), and `check`, `guard` and `release-check` cover both
 ([ADR-0004, amendment of 2026-11-29](./0004-dual-artifact-line.md#amendment-of-2026-11-29-a-changelog-per-line);
-#196). The rest of this record applies to each line unchanged. `make lint` runs `check` and `guard`. `publish-pypi.yml` runs `release-check`
+#196). The rest of this record applies to each line unchanged. `make lint` runs `check` and `guard`. `publish-release.yml` (formerly `publish-pypi.yml`) runs `release-check`
 before it builds, so no tag publishes with a fragment still pending.
 
 The released history and the file's shape are unchanged. `collect` writes only
@@ -143,7 +143,7 @@ branches to be up to date before merging" off:
   is the version declaration, which the first `src/` change after a tag must bump
   (`scripts/check_version_not_amended.py`). That is a follow-up
   ([#180](https://github.com/spec-kitty/spec-kitty-events/issues/180)), not decided here.
-- A release pull request has one more step (`collect`), and `publish-pypi.yml` refuses a
+- A release pull request has one more step (`collect`), and `publish-release.yml` (formerly `publish-pypi.yml`) refuses a
   tag that skipped it.
 - An entry is reviewed as its own file, and it can no longer be misfiled under another
   release's heading by a rebase.

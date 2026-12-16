@@ -2,7 +2,7 @@
 title: Contributing
 description: How a change lands in spec-kitty-events — the one-issue-one-branch-one-PR flow, the tests and conformance gate to run, and a review proportionate to risk.
 doc_status: active
-updated: 2026-12-15T00:00:00Z
+updated: 2026-12-16T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -135,7 +135,7 @@ entries to `[Unreleased]` in `CHANGELOG.md` or `service/CHANGELOG.md`. The fragm
 folder of the release line the change ships on
 ([ADR 0004](../adr/0004-dual-artifact-line.md), amendment of 2026-11-29):
 
-- `docs/changelog/unreleased/<issue>-<slug>.md` for the package line (PyPI `v*`: `src/`, the
+- `docs/changelog/unreleased/<issue>-<slug>.md` for the package line (`v*`: `src/`, the
   schemas, the fixtures, the Java binding), folded into `CHANGELOG.md`;
 - `docs/changelog/unreleased-service/<issue>-<slug>.md` for the service line (`service-v*`:
   `service/`, `contracts/`, the service release), folded into `service/CHANGELOG.md`.
@@ -156,7 +156,7 @@ Security or Compatibility; the body is one or more `- ` bullets with no headings
 `scripts/changelog.py check` (the fragments of both folders are well formed) and `guard` (nobody
 edited either changelog's `[Unreleased]` subsections by hand; the opening paragraph is free text,
 so a pull request that bumps the version may correct it). The release pull request runs
-`scripts/changelog.py collect` with `--version X.Y.Z --date YYYY-MM-DD` for a PyPI `v*` release,
+`scripts/changelog.py collect` with `--version X.Y.Z --date YYYY-MM-DD` for a package `v*` release,
 or with `--service-version service-vX.Y.Z --date YYYY-MM-DD` for a `service-v*` release. Each
 folds only its own line's fragments into its changelog and deletes them; `preview` (with
 `--line service` for the service line) shows the result first. Parallel pull requests

@@ -429,19 +429,19 @@ def test_the_repository_changelog_renders() -> None:
 
 # --- the release workflow ------------------------------------------------------------
 
-_PYPI = _REPO_ROOT / ".github" / "workflows" / "publish-pypi.yml"
+_PACKAGE_RELEASE = _REPO_ROOT / ".github" / "workflows" / "publish-release.yml"
 _SHA_PIN = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 _PIN_LINE = re.compile(r"uses: [^@\s]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$")
 
 
-def _pypi_build_steps() -> list[dict[str, object]]:
-    workflow = yaml.safe_load(_PYPI.read_text(encoding="utf-8"))
+def _release_build_steps() -> list[dict[str, object]]:
+    workflow = yaml.safe_load(_PACKAGE_RELEASE.read_text(encoding="utf-8"))
     steps: list[dict[str, object]] = workflow["jobs"]["build"]["steps"]
     return steps
 
 
-def test_publish_pypi_runs_the_release_check_before_it_builds() -> None:
-    steps = _pypi_build_steps()
+def test_publish_release_runs_the_release_check_before_it_builds() -> None:
+    steps = _release_build_steps()
     runs = [str(step.get("run", "")) for step in steps]
     check = next(i for i, run in enumerate(runs) if "scripts/changelog.py release-check" in run)
     build = next(i for i, run in enumerate(runs) if "python -m build" in run)
@@ -451,9 +451,9 @@ def test_publish_pypi_runs_the_release_check_before_it_builds() -> None:
     assert '"${GITHUB_REF_NAME#v}"' in runs[check] and "pyproject.toml" in runs[check]
 
 
-def test_publish_pypi_pins_every_action_by_commit_sha() -> None:
+def test_publish_release_pins_every_action_by_commit_sha() -> None:
     # Charter, Quality Gates: a workflow changed after the 2026-10-29 amendment pins every action.
-    text = _PYPI.read_text(encoding="utf-8")
+    text = _PACKAGE_RELEASE.read_text(encoding="utf-8")
     workflow = yaml.safe_load(text)
     uses = [
         step["uses"]
@@ -465,6 +465,23 @@ def test_publish_pypi_pins_every_action_by_commit_sha() -> None:
     assert all(_SHA_PIN.match(u) for u in uses), uses
     pin_lines = [line.strip() for line in text.splitlines() if re.search(r"uses: [^.]", line)]
     assert all(_PIN_LINE.search(line) for line in pin_lines), pin_lines
+
+
+def test_publish_release_creates_a_github_release_and_never_publishes_to_pypi() -> None:
+    # Operator decision 2026-12-16 (#339): the package line ships as GitHub releases only.
+    workflow = yaml.safe_load(_PACKAGE_RELEASE.read_text(encoding="utf-8"))
+    publish = workflow["jobs"]["publish"]
+    assert "startsWith(github.ref, 'refs/tags/v')" in publish["if"]
+    assert "github.event_name == 'push'" in publish["if"]
+    runs = " ".join(str(step.get("run", "")) for step in publish["steps"])
+    assert "gh release create" in runs and "--verify-tag" in runs
+    uses = [
+        str(step.get("uses", ""))
+        for job in workflow["jobs"].values()
+        for step in job.get("steps", [])
+    ]
+    assert not any("pypi" in u for u in uses), uses
+    assert "environment" not in publish
 
 
 # --- pre-PR squad findings: guard against the merge-base, not main's tip ------------

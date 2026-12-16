@@ -129,7 +129,7 @@ are in [write-service protocol](../architecture/services/write-service-protocol.
 
 | Line | Tag | Workflow | Carries |
 |---|---|---|---|
-| Package | `vX.Y.Z` | `publish-pypi.yml` | the Python package; the Java binding is versioned with it |
+| Package | `vX.Y.Z` | `publish-release.yml` | the Python package as a GitHub release (no longer PyPI, #339); the Java binding is versioned with it |
 | Services | `service-vX.Y.Z[-pre]` | `service-release.yml` | the service binaries and jar, the contract bundles and tools, the conformance fixtures |
 
 The patterns are disjoint: a `v*` tag never starts the service workflow, and the reverse.
@@ -196,7 +196,7 @@ only by a reviewed PR. It never fetches by a moving reference (no `latest`, no b
 
 - **The binary.** On first run core downloads the native binary for the host (the jar is
   the JVM fallback), checks its sha256 against the pin before it runs it, and refuses on a
-  mismatch. The PyPI wheel carries no binary. This fetch is core's launcher work (#6676);
+  mismatch. The package wheel carries no binary. This fetch is core's launcher work (#6676);
   until it lands, the read service is the only one core pins.
 - **CI.** The read service is pinned for core's CI only.
 - **`acceptance-jvm`.** Core's acceptance runner uses `contracts/tools/install_tools.py` and

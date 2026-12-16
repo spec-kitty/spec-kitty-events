@@ -32,7 +32,7 @@ answers:
     normal CLI and SaaS event volumes.
   deployment_constraints: >-
     Package must ship as a Python library with committed schemas and fixtures
-    (PyPI, tag v*; pinned by SHA under the programme exception, see Package
+    (GitHub releases, tag v*, no longer PyPI since 2026-12-16 (#339); pinned by SHA under the programme exception, see Package
     Boundary), and the Java binding is versioned with it (see Language
     Bindings). The services ship on a separate service-v* line of GitHub
     releases carrying per-OS native binaries, a JVM jar, contract bundles,

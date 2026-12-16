@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 SERVICE = WORKFLOWS / "service.yml"
 RELEASE = WORKFLOWS / "service-release.yml"
-PYPI = WORKFLOWS / "publish-pypi.yml"
+PACKAGE_RELEASE = WORKFLOWS / "publish-release.yml"
 SCRIPT = ROOT / "scripts" / "release" / "service-release-assets.sh"
 ADR = ROOT / "docs" / "adr" / "0003-gradle-build-and-service-release-line.md"
 
@@ -122,9 +122,9 @@ def test_release_triggers_only_on_service_tags() -> None:
 
 
 def test_package_release_tags_do_not_match_service_tags() -> None:
-    # GitHub's tag filter is a glob anchored at the start of the ref name, so publish-pypi's `v*`
+    # GitHub's tag filter is a glob anchored at the start of the ref name, so publish-release's `v*`
     # does not match service-v1.0.0; fnmatch has the same anchoring for these patterns.
-    tags = _on(_load(PYPI))["push"]["tags"]
+    tags = _on(_load(PACKAGE_RELEASE))["push"]["tags"]
     assert tags
     for pattern in tags:
         assert not fnmatch.fnmatchcase("service-v1.0.0", pattern), pattern
