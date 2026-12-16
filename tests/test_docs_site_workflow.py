@@ -95,10 +95,10 @@ def test_the_build_step_renders_build_mode_and_guards_it() -> None:
 
 def test_the_diagram_cache_key_follows_the_toolkit_pin() -> None:
     cache = _step("Restore the diagram render cache")
-    # Bump the 0.6.0 prefix with the @spec-kitty/doc-toolkit pin in site/package.json.
-    assert cache["with"]["key"].startswith("dk-diagram-0.6.0-")
+    # Bump the 0.8.2 prefix with the @open-kitty/doc-toolkit pin in site/package.json.
+    assert cache["with"]["key"].startswith("dk-diagram-0.8.2-")
     assert cache["with"]["path"] == ".dk-diagram-cache"
-    assert "dk-diagram-0.6.0-" in cache["with"]["restore-keys"]
+    assert "dk-diagram-0.8.2-" in cache["with"]["restore-keys"]
 
 
 def test_the_readiness_probe_stays_within_the_nfr_002_bound() -> None:

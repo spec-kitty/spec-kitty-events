@@ -11,8 +11,8 @@ related:
 
 # Building the docsite
 
-The `docs/` tree is rendered by [doc-kitty](https://github.com/spec-kitty/doc-kitty)'s
-published toolkit, `@spec-kitty/doc-toolkit` (pinned to the latest release, `0.6.0`, on Astro 7 and Starlight 0.42). The
+The `docs/` tree is rendered by [doc-kitty](https://github.com/open-kitty/doc-kitty)'s
+published toolkit, `@open-kitty/doc-toolkit` (pinned to the latest release, `0.8.2`, on Astro 7 and Starlight 0.42). The
 Astro project that renders it lives in `site/`; it owns no content and reads `../docs`
 directly. The docs tree lives at the **repository root**, not under `site/`.
 
@@ -83,7 +83,7 @@ with the consequences noted above.
 Every build also writes the agent API (`api/index.json`, version 3), a content graph
 (`api/content-graph.json`) and an OKF bundle (`okf/`).
 
-`site/.npmrc` maps the `@spec-kitty` scope to GitHub Packages and everything else to the
+`site/.npmrc` maps the `@open-kitty` scope to GitHub Packages and everything else to the
 public npm registry; it holds no secret.
 
 ## The Build Kitty theme

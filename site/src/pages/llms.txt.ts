@@ -1,4 +1,4 @@
-import { llmsTxtRoute } from '@spec-kitty/doc-toolkit/routes';
+import { llmsTxtRoute } from '@open-kitty/doc-toolkit/routes';
 
 export const GET = llmsTxtRoute({
   title: 'spec-kitty-events',
