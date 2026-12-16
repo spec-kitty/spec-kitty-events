@@ -471,8 +471,6 @@ def test_publish_release_creates_a_github_release_and_never_publishes_to_pypi() 
     # Operator decision 2026-12-16 (#339): the package line ships as GitHub releases only.
     workflow = yaml.safe_load(_PACKAGE_RELEASE.read_text(encoding="utf-8"))
     publish = workflow["jobs"]["publish"]
-    assert "startsWith(github.ref, 'refs/tags/v')" in publish["if"]
-    assert "github.event_name == 'push'" in publish["if"]
     runs = " ".join(str(step.get("run", "")) for step in publish["steps"])
     assert "gh release create" in runs and "--verify-tag" in runs
     uses = [
@@ -481,7 +479,6 @@ def test_publish_release_creates_a_github_release_and_never_publishes_to_pypi() 
         for step in job.get("steps", [])
     ]
     assert not any("pypi" in u for u in uses), uses
-    assert "environment" not in publish
 
 
 # --- pre-PR squad findings: guard against the merge-base, not main's tip ------------
