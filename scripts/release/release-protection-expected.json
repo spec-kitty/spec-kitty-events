@@ -27,7 +27,6 @@
         {
           "parameters": {
             "allowed_merge_methods": [
-              "merge",
               "rebase",
               "squash"
             ],

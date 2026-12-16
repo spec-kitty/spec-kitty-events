@@ -21,7 +21,7 @@ EXPECTED_PATH = ROOT / "scripts" / "release" / "release-protection-expected.json
 REPO = "open-kitty/spec-kitty-events"
 PAYLOAD = b"payload"
 PAYLOAD_SHA = hashlib.sha256(PAYLOAD).hexdigest()
-EXPECTED_LEAF_COUNT = 63  # 65 until the harness check left the main ruleset (2026-12-15)
+EXPECTED_LEAF_COUNT = 62  # 65 until the harness check and the merge-commit method left the main ruleset (2026-12-15/16)
 
 
 def load(name: str) -> Any:
