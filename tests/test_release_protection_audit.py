@@ -18,10 +18,10 @@ import release_protection_audit as audit  # noqa: E402
 
 LIVE = ROOT / "tests" / "fixtures" / "release_protection" / "live"
 EXPECTED_PATH = ROOT / "scripts" / "release" / "release-protection-expected.json"
-REPO = "spec-kitty/spec-kitty-events"
+REPO = "open-kitty/spec-kitty-events"
 PAYLOAD = b"payload"
 PAYLOAD_SHA = hashlib.sha256(PAYLOAD).hexdigest()
-EXPECTED_LEAF_COUNT = 65
+EXPECTED_LEAF_COUNT = 62  # 65 until the harness check and the merge-commit method left the main ruleset (2026-12-15/16)
 
 
 def load(name: str) -> Any:
@@ -99,7 +99,6 @@ def test_snapshot_matches_committed_expected_file(expected: dict[str, Any]) -> N
     checks = main_rules["required_status_checks"]["parameters"]["required_status_checks"]
     assert sorted(c["context"] for c in checks) == [
         "acceptance",
-        "cross-repo-harness-tests",
         "docs-build",
         "service-gate",
     ]
@@ -493,7 +492,7 @@ def test_verifier_success_builds_the_exact_attestation_argv(tmp_path: Path) -> N
         "--repo",
         REPO,
         "--cert-identity",
-        "https://github.com/spec-kitty/spec-kitty-events/.github/workflows/service-release.yml"
+        "https://github.com/open-kitty/spec-kitty-events/.github/workflows/service-release.yml"
         "@refs/tags/service-v0.1.0-rc.2",
         "--source-ref",
         "refs/tags/service-v0.1.0-rc.2",

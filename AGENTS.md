@@ -15,15 +15,14 @@ a push to `main` that touches `docs/**`, `site/**`, `contracts/**`,
 `scripts/schema_pages.py`, `scripts/schema_pages_map.json`, `scripts/docs/requirements.txt`,
 `scripts/docs_index.py` or the workflow itself; changelog fragments never count), and nothing on GitHub enforces
 anything beyond the operator's ruleset on `main`: required checks only (`acceptance`,
-`cross-repo-harness-tests`, `service-gate`, `docs-build`), "up to date before merging" off,
+`service-gate`, `docs-build`), "up to date before merging" off,
 no merge queue. `ci.yml`'s `suite` is not required, and a `pr:pause-ci` label pauses a PR's CI
-(`pr-pause-ci.yml`; ADR 0005 D3, amended 2026-11-02, #177). On a fork PR, which gets no
-secrets, the `cross-repo-harness-tests` gate job is skipped (a pass to the required check) and
-a maintainer reviews the fork diff, then re-runs the harness on an upstream branch at the
-same head before merge (#95,
-[contributing guide](./docs/guides/contributing.md#pull-requests-from-forks)). The deterministic CI suite is
+(`pr-pause-ci.yml`; ADR 0005 D3, amended 2026-11-02, #177). The `cross-repo-harness-tests`
+check, and with it the fork-PR harness re-run of #95, was retired on 2026-12-15: its harness
+repository stays outside open-kitty
+([contributing guide](./docs/guides/contributing.md#pull-requests-from-forks)). The deterministic CI suite is
 `.github/workflows/ci.yml` (Blacksmith, per `planning#274`); the other workflows run the
-acceptance and cross-repo harness checks (`acceptance.yml`, `cross-repo-harness-tests.yml`)
+acceptance check (`acceptance.yml`)
 and the daily CI canary (`ci-pr-lane-canary.yml`) and the daily read-only release-protection audit
 (`release-protection-audit.yml`), build and deploy the docs site, and
 publish to PyPI on `v*` tags (`publish-pypi.yml`) or to TestPyPI on manual dispatch

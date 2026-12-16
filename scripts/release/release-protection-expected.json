@@ -5,7 +5,7 @@
     "service-release",
     "testpypi"
   ],
-  "repository": "spec-kitty/spec-kitty-events",
+  "repository": "open-kitty/spec-kitty-events",
   "rulesets": {
     "main": {
       "conditions": {
@@ -27,7 +27,6 @@
         {
           "parameters": {
             "allowed_merge_methods": [
-              "merge",
               "rebase",
               "squash"
             ],
@@ -54,10 +53,6 @@
             "required_status_checks": [
               {
                 "context": "acceptance",
-                "integration_id": 15368
-              },
-              {
-                "context": "cross-repo-harness-tests",
                 "integration_id": 15368
               },
               {
