@@ -31,10 +31,11 @@ on:
 permissions:
   contents: read
 
-# One Pages publish at a time; never cancel one in flight.
+# One Pages publish at a time; never cancel one in flight. A pull request's group is its own
+# ref (refs/pull/<n>/merge), so a newer push cancels only that PR's superseded build (#341).
 concurrency:
   group: docs-site-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
