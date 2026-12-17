@@ -2,7 +2,7 @@
 title: The Python package
 description: The spec_kitty_events import surface — emitting an envelope, validating a payload, gating with the strict profile, reducing a stream, and loading schemas and fixtures.
 doc_status: active
-updated: 2026-10-18T00:00:00Z
+updated: 2026-12-17T00:00:00Z
 type: API
 kind: Reference
 related:
@@ -20,9 +20,13 @@ and `total_order` sub-surfaces are reached by their own module paths.
 
 ## Install
 
+The package is published as GitHub release assets, not to PyPI (#339). Install the wheel of
+an explicit version from its `v<version>` release:
+
 ```bash
-pip install "spec-kitty-events==10.6.0"
-pip install "spec-kitty-events[conformance]==10.6.0"   # with validation support
+pip install "spec-kitty-events @ https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl"
+# with validation support:
+pip install "spec-kitty-events[conformance] @ https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl"
 ```
 
 Pin an explicit version and read

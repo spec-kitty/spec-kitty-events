@@ -2,7 +2,7 @@
 title: Running the Mission Status Read API
 description: 'How to run the Mission Status Read API from a service-v* release or from source: verify the download, start it, configure it, and which routes it serves.'
 doc_status: active
-updated: 2026-11-30T00:00:00Z
+updated: 2026-12-17T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -17,8 +17,8 @@ related:
 > ([ADR-0002](../adr/0002-events-domain-owns-its-services.md)). The native binaries and the
 > jar are built, attested and published by `service-release.yml` on `service-v*` tags;
 > the current pre-release is `service-v0.1.0-rc.3`. Every property and route below is quoted from the
-> service here ([README](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/README.md),
-> [`application.properties`](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/src/main/resources/application.properties)).
+> service here ([README](https://github.com/open-kitty/spec-kitty-events/blob/main/service/README.md),
+> [`application.properties`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/src/main/resources/application.properties)).
 
 The Mission Status Read API reads the Missions of one project directory and serves their
 status over HTTP. It is read-only and loopback-only. What it is and why it is shaped this way
@@ -46,7 +46,7 @@ Pick one:
    ```bash
    ver=0.1.0-rc.3        # the tag without the service-v prefix
    asset=mission-status-api-${ver}-linux-x64
-   gh release download "service-v${ver}" --repo spec-kitty/spec-kitty-events \
+   gh release download "service-v${ver}" --repo open-kitty/spec-kitty-events \
      --pattern "$asset" --pattern "$asset.sha256"
    ```
 
@@ -57,14 +57,21 @@ Pick one:
 
    ```bash
    sha256sum -c "$asset.sha256"
-   gh attestation verify "$asset" --repo spec-kitty/spec-kitty-events \
-     --signer-workflow spec-kitty/spec-kitty-events/.github/workflows/service-release.yml \
+   gh attestation verify "$asset" --repo open-kitty/spec-kitty-events \
+     --signer-workflow open-kitty/spec-kitty-events/.github/workflows/service-release.yml \
      --source-ref "refs/tags/service-v$ver"
    ```
 
    Expected: `<asset>: OK`, then a verification that names this repository and the
    `service-release` workflow. The checksum shows the download matches what the build
    produced; the attestation shows where it was built. Stop if either fails.
+
+   The `service-v0.1.0-rc.1` to `rc.4` prereleases were built before this repository moved from
+   the `spec-kitty` organization to `open-kitty` (2026-12-15). Their attestations are not found
+   under `open-kitty/spec-kitty-events` (the release-protection audit reports every one of their
+   assets as having none), so this command fails for them. Check those downloads by their sha256
+   only. The loss cannot be repaired retroactively (#341); releases built after the move verify
+   as shown.
 
 3. **Start** it against a project. A release asset carries no file mode, so on Linux and
    macOS make it executable first. The binaries are unsigned, so macOS Gatekeeper and
@@ -135,7 +142,7 @@ allow, since the cap is per read.
 ## Routes
 
 The service answers these routes, and every other path is `404`
-(the contract is [`contracts/mission-status`](https://github.com/spec-kitty/spec-kitty-events/tree/main/contracts/mission-status);
+(the contract is [`contracts/mission-status`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-status);
 a running service serves it at `/api/v1/openapi.yaml`, and the
 [mission-status API reference](/reference/api/mission-status/) renders it; the
 [service APIs hub](../api/services.md) introduces both services):
