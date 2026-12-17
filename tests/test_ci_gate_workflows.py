@@ -14,6 +14,7 @@ so they pin what the runner executes, not a copy of it.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -360,6 +361,41 @@ def test_service_jobs_skip_through_detect_and_the_gate_still_always_reports() ->
     ):
         assert "needs.detect.outputs.run == 'true'" in jobs[name]["if"], name
     assert jobs["service-gate"]["if"] == "always()"
+
+
+PIN_STEP = (SERVICE, "detect", "Detect the imported services and the core pin")
+
+
+@pytest.mark.skipif(not HAS_BASH, reason="bash not available")
+@pytest.mark.parametrize(
+    ("repository", "ok"),
+    [("open-kitty/spec-kitty", True), ("", False), ("spec-kitty", False), ("a/b; rm -rf /", False)],
+)
+def test_core_peer_repository_comes_from_the_pin(tmp_path: Path, repository: str, ok: bool) -> None:
+    # #341: the peer checkouts read the repository from service/core-pin.json, the one place a
+    # transfer or rename is recorded; a malformed value fails detect instead of a later checkout.
+    (tmp_path / "service").mkdir()
+    (tmp_path / "service" / "build.gradle.kts").write_text("", encoding="utf-8")
+    pin = {"repository": repository, "sha": "a" * 40}
+    (tmp_path / "service" / "core-pin.json").write_text(json.dumps(pin), encoding="utf-8")
+    out = _run_step(_step(*PIN_STEP), {}, tmp_path, tmp_path)
+    if ok:
+        assert out["__rc__"] == "0", out["__stderr__"]
+        assert (out["core-repository"], out["core-sha"]) == (repository, "a" * 40)
+    else:
+        assert out["__rc__"] != "0" and "core-repository" not in out
+
+
+def test_core_peer_checkouts_use_the_pinned_repository() -> None:
+    jobs = _load(SERVICE)["jobs"]
+    assert jobs["detect"]["outputs"]["core-repository"] == (
+        "${{ steps.detect.outputs.core-repository }}"
+    )
+    for name in ("lock-interop", "write-core-parity", "nightly-corpus"):
+        peers = [s for s in jobs[name]["steps"] if s.get("with", {}).get("path") == "core"]
+        assert [s["with"]["repository"] for s in peers] == [
+            "${{ needs.detect.outputs.core-repository }}"
+        ], name
 
 
 def test_docs_build_steps_after_detect_skip_when_nothing_changed() -> None:
