@@ -32,6 +32,11 @@ import org.speckitty.missionstatus.domain.model.StatusEvent;
  * unknown {@code kind}) is {@link MalformedReason#UNUSABLE_ROW}: Python's {@code poll_once} raises only on invalid JSON and on a non-object
  * and hands every other object on, so a stream skips such a row and a request route refuses it like any malformed line. Nothing here
  * keeps text of the row in a diagnostic.
+ *
+ * <p>The scalars the Events contract types are read as it types them (spec-kitty-events #298, operator re-ruling of 2026-12-01; read
+ * side #328, operator ruling "Read side follows"; core's status reader applies the same rules): a {@code wp_id} must be text on a
+ * transition and on an annotation, an annotation's {@code at} must not be a JSON float, and {@code delta.release_runtime_claim} must be
+ * a boolean or null. Each refusal makes the row {@link MalformedReason#UNUSABLE_ROW}.
  */
 final class RowClassifier {
 
@@ -168,22 +173,15 @@ final class RowClassifier {
     if (!(row.get("event_id") instanceof String eventId) || !ULID.matcher(eventId).find()) {
       return UNUSABLE_ROW;
     }
-    String wpId = pythonStr(row.get("wp_id"));
-    if (wpId == null || !validActor(row.get("actor")) || !validDelta(row.get("delta"))) {
+    // #298: the wp_id is text, as the contract types it (a number, boolean, null, list or object is refused, not str()-coerced); an at
+    // that is a JSON float is refused. Any other at is str()-coerced by Python and not read here.
+    if (!(row.get("wp_id") instanceof String wpId) || row.get("at") instanceof Double) {
+      return UNUSABLE_ROW;
+    }
+    if (!validActor(row.get("actor")) || !validDelta(row.get("delta"))) {
       return UNUSABLE_ROW;
     }
     return new LineKind.Annotation(wpId);
-  }
-
-  /** {@code str(value)} for the values whose Python text is simple; null for a float, list or object (their repr is not reproduced). */
-  private static String pythonStr(Object value) {
-    return switch (value) {
-      case null -> "None";
-      case String string -> string;
-      case BigInteger integer -> integer.toString();
-      case Boolean flag -> flag ? "True" : "False";
-      default -> null;
-    };
   }
 
   private static boolean validDelta(Object delta) {
@@ -194,7 +192,13 @@ final class RowClassifier {
         && validOverride(map.get("review"))
         && validPythonInt(map.get("shell_pid"))
         && validList(map.get("tracker_refs"))
-        && validList(map.get("tracker_refs_replace"));
+        && validList(map.get("tracker_refs_replace"))
+        && validReleaseFlag(map.get("release_runtime_claim"));
+  }
+
+  /** {@code release_runtime_claim} is a boolean; null reads as absent; anything else is refused, not {@code bool()}-coerced (#298). */
+  private static boolean validReleaseFlag(Object value) {
+    return value == null || value instanceof Boolean;
   }
 
   private static boolean validSubtasks(Object subtasks) {

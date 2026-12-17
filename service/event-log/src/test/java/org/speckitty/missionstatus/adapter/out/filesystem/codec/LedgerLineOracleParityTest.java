@@ -27,15 +27,13 @@ class LedgerLineOracleParityTest {
 
   private static Map<String, String> divergences() {
     java.util.HashMap<String, String> map = new java.util.HashMap<>();
-    // D1. Required text members must be text: the reducer orders by (at, event_id) as text and the domain records are typed, while
-    // Python accepts any JSON value and only fails later, if two different types are ever compared. The codec refuses the line.
-    for (String name : List.of("status-event-id-int", "status-event-id-null", "status-at-int", "status-at-null", "status-wp-id-int", "status-wp-id-null")) {
+    // D1. A transition's event_id and at must be text: the reducer orders by (at, event_id) as text and the domain records are typed, while
+    // Python accepts any JSON value but a float and only fails later, if two different types are ever compared. The codec refuses the
+    // line. (A transition's wp_id is no longer a divergence: since #298 and #328 Python refuses a non-string wp_id too.)
+    for (String name : List.of("status-event-id-int", "status-event-id-null", "status-at-int", "status-at-null")) {
       map.put(name, "malformed:unusable_row");
     }
-    // D2. An annotation's wp_id is str()-coerced by Python (a float or a list gets its repr); the codec coerces text, integers,
-    // booleans and null the way Python does and refuses the rest rather than reproduce Python's float and container repr.
-    map.put("annotation-wp-id-float", "malformed:unusable_row");
-    map.put("annotation-wp-id-list", "malformed:unusable_row");
+    // D2 is retired (#328): Python no longer str()-coerces an annotation's wp_id, so the codec and the oracle both refuse a non-string one.
     // D3. A lifecycle row the contract could not forward (no text event_id or no text timestamp) is ignored; Python's partition
     // accepts it and the oracle would forward a null id.
     for (String name :

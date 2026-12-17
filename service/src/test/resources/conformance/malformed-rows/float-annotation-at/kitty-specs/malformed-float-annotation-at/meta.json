@@ -1,0 +1,10 @@
+{
+  "created_at": "2026-12-17T10:00:00+00:00",
+  "friendly_name": "Fixture malformed-float-annotation-at",
+  "mission_id": "01J5600000000000000000001W",
+  "mission_number": null,
+  "mission_slug": "malformed-float-annotation-at",
+  "mission_type": "software-dev",
+  "slug": "malformed-float-annotation-at",
+  "target_branch": "main"
+}
