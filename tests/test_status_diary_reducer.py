@@ -1635,6 +1635,7 @@ _GOLDEN_REPLAYS = (
     "status-diary-replay-skipped-subtask",
     "status-diary-replay-with-profile-source",
     "status-diary-replay-claim-release-order",
+    "status-diary-replay-terminal-lane-holds",
 )
 
 
@@ -2409,8 +2410,10 @@ _ARRIVING: dict[str, _Case] = {
         ],
         ("in_progress", "changes_requested", "impl2"),
     ),
-    "FR008-real-reviewer-twin-still-rolls-back": (
-        # The done-then-seed fixture with a REAL reviewer as the rollback: it applies.
+    "FR008-real-reviewer-twin-needs-force-to-leave-done": (
+        # The done-then-seed fixture with a REAL reviewer as the rollback. Since
+        # spec-kitty#8177 only force leaves a terminal lane, so unforced it is
+        # dropped on continuity like the seed ...
         [
             *_SEED_PRE,
             _SEED_APPROVE,
@@ -2421,6 +2424,25 @@ _ARRIVING: dict[str, _Case] = {
                 to_lane="in_progress",
                 at=_hm("11:00:00"),
                 actor="rev",
+                review_result=_SEED_CR,
+            ),
+        ],
+        ("done", "approved"),
+    ),
+    "FR008-real-reviewer-twin-forced-rolls-back": (
+        # ... and forced, the break-glass override, it still reopens the WP.
+        [
+            *_SEED_PRE,
+            _SEED_APPROVE,
+            _SEED_DONE,
+            _row(
+                _ulid(90),
+                from_lane="in_review",
+                to_lane="in_progress",
+                at=_hm("11:00:00"),
+                actor="rev",
+                force=True,
+                reason="reopen after merge",
                 review_result=_SEED_CR,
             ),
         ],
@@ -2964,10 +2986,11 @@ class TestClaimTripleReplantOrdering:
 
 
 class TestUnforcedRejectionCannotReopenCompletedWork:
-    """spec-kitty/spec-kitty#8177: a rejection back to ``planned`` that arrives after
-    the WP was completed is stale. Written unforced it must be dropped; written
-    forced it is applied, because ``force`` skips continuity. That difference is
-    why the contract no longer asks an ordinary rejection to be forced."""
+    """spec-kitty/spec-kitty#8177: a rejection that arrives after the WP was
+    completed is stale. Written unforced it must be dropped, including the review
+    rollbacks out of ``in_review`` that otherwise win on rollback precedence; written
+    forced it is applied, because only ``force`` leaves a terminal lane. That
+    difference is why the contract no longer asks an ordinary rejection to be forced."""
 
     def _done_log(self) -> list[dict[str, Any]]:
         return [
@@ -2998,6 +3021,15 @@ class TestUnforcedRejectionCannotReopenCompletedWork:
         [
             pytest.param("approved", {"review_ref": "feedback://WP01/late"}, id="approved"),
             pytest.param("in_progress", {"reason": "rework"}, id="in_progress"),
+            pytest.param(
+                "in_review",
+                {
+                    "review_ref": "feedback://WP01/late",
+                    "review_result": _REVIEW_RESULT_CHANGES_REQUESTED,
+                },
+                id="in_review",
+            ),
+            pytest.param("for_review", {"review_ref": "feedback://WP01/late"}, id="for_review"),
         ],
     )
     def test_a_late_unforced_rejection_leaves_the_wp_done(
@@ -3028,3 +3060,82 @@ class TestUnforcedRejectionCannotReopenCompletedWork:
         state = reduce([*self._done_log(), late])
 
         assert state.work_packages["WP01"]["lane"] == "planned"
+
+    def test_a_late_unforced_review_rollback_to_in_progress_leaves_the_wp_done(self) -> None:
+        """The legacy ``in_review -> in_progress`` rejection is valid unforced and was
+        exempt from continuity as a rollback; against a done WP it is stale too."""
+        late = _row(
+            _ulid(7),
+            from_lane="in_review",
+            to_lane="in_progress",
+            at=_t(7),
+            actor="reviewer-b",
+            review_ref="feedback://WP01/late",
+            review_result=_REVIEW_RESULT_CHANGES_REQUESTED,
+        )
+
+        assert reduce([*self._done_log(), late]).work_packages["WP01"]["lane"] == "done"
+
+    def test_a_late_unforced_rejection_leaves_a_canceled_wp_canceled(self) -> None:
+        rows = [
+            *self._done_log()[:4],
+            _row(_ulid(5), from_lane="in_review", to_lane="canceled", at=_t(5), actor="lead"),
+            _row(
+                _ulid(6),
+                from_lane="in_review",
+                to_lane="planned",
+                at=_t(6),
+                actor="reviewer-b",
+                review_ref="feedback://WP01/late",
+                review_result=_REVIEW_RESULT_CHANGES_REQUESTED,
+            ),
+        ]
+
+        assert reduce(rows).work_packages["WP01"]["lane"] == "canceled"
+
+    def test_a_rejection_still_beats_a_concurrent_approval_short_of_done(self) -> None:
+        """#69 is untouched below the terminal lanes: a rejection arriving after a
+        sibling approval it branched beside still wins the lane."""
+        rows = [
+            *self._done_log()[:5],
+            _row(
+                _ulid(7),
+                from_lane="in_review",
+                to_lane="planned",
+                at=_t(7),
+                actor="reviewer-b",
+                review_ref="feedback://WP01/changes",
+                review_result=_REVIEW_RESULT_CHANGES_REQUESTED,
+            ),
+        ]
+
+        assert reduce(rows).work_packages["WP01"]["lane"] == "planned"
+
+    def test_an_unforced_for_review_to_planned_is_no_rollback(self) -> None:
+        """``for_review -> planned`` is the force-only family member. Unforced it does
+        not win rollback precedence over a same-``at`` approval from ``in_review``; the
+        fold agrees with ``validate_transition``, which rejects it."""
+        approve = _row(
+            _ulid(6),
+            from_lane="in_review",
+            to_lane="approved",
+            at=_t(6),
+            actor="reviewer-a",
+            review_result=_REVIEW_RESULT,
+        )
+        stale = _row(
+            _ulid(5),
+            from_lane="for_review",
+            to_lane="planned",
+            at=_t(6),
+            actor="reviewer-b",
+            review_ref="feedback://WP01/late",
+        )
+        rows = [*self._done_log()[:4], approve, stale]
+
+        assert reduce(rows).work_packages["WP01"]["lane"] == "approved"
+        forced = {**stale, "force": True, "reason": "backward rewind: for_review -> planned"}
+        assert (
+            reduce([*self._done_log()[:4], approve, forced]).work_packages["WP01"]["lane"]
+            == "planned"
+        )

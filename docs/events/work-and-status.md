@@ -2,7 +2,7 @@
 title: Work and Status Events
 description: The work-package lane-transition family and the append-only status diary reducer that together track where every work package sits on the kanban board.
 doc_status: active
-updated: 2026-12-13T00:00:00Z
+updated: 2026-12-17T00:00:00Z
 type: Integration
 kind: Reference
 related:
@@ -116,6 +116,8 @@ counts — which serializes via `to_dict()` to the exact `status.json` shape
 An annotation's claim-triple writes are the exception to the annotations-after-transitions order. A `release_runtime_claim` never clears claim slots that a claim transition ordered after it by `(at, event_id)` wrote, and an `agent`, `shell_pid` or `shell_pid_created_at` replant never overwrites them: that later claim owns the whole triple, and the annotation's triple replants are skipped (a slot the claim did not write keeps the value the transitions left). An annotation ordered after the claim, or with no later claim, clears or replants as before. The annotation's other slots always fold after the transitions.
 
 The fold reads only contract-typed scalars. A `wp_id` must be a JSON string on a transition and on an annotation. A `delta.release_runtime_claim` must be a JSON boolean or `null`: `true` releases the claim, and `false` or `null` does not. A JSON float in an `event_id`, `wp_id` or `at` is refused. Any other value makes the whole log unreducible (`DiaryError`) (#298).
+
+Only `force` leaves a terminal lane. A review rollback (`in_review` back to `planned`, `claimed` or `in_progress`, or a `for_review` rollback carrying a `review_ref`) normally wins the lane even when it does not continue it (#69). An unforced one that arrives after the work package reached `done` or `canceled` is dropped as stale instead, and an unforced `for_review` → `planned` is no rollback at all, as the validator requires force for it (13.0.0, spec-kitty#8177). This is an interim operational arrangement, not a ruling that Events holds the authority over Mission transitions.
 
 **Durability.** The diary is the durable, append-only source of truth for
 work-package state; it is never rewritten, and rows for event types the reducer

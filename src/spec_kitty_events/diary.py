@@ -69,6 +69,13 @@ real lifecycle: arriving, it must continue the lane in force (a loser still
 folds its payload); applied, it yields to a real event; and it never uses the
 forward-seed-setter exemption. Its one authority is over its bare sibling
 approval (spec-kitty-events#81), in either order and at an equal ``at``.
+
+Terminal lanes (spec-kitty#8177, 13.0.0). Only ``force`` leaves ``done`` or
+``canceled``: an unforced rollback whose ``from_lane`` does not continue a terminal
+lane loses on continuity, ahead of both arms of ``_arbitrate_event``. An unforced
+``for_review -> planned`` is no rollback, as ``status.validate_transition`` requires
+force for it. This is an interim operational arrangement, not a ruling that Events
+holds the authority over Mission transitions.
 """
 
 from __future__ import annotations
@@ -1199,6 +1206,9 @@ _REJECTION_ROLLBACK_TARGETS: frozenset[Lane] = frozenset(
     {Lane.PLANNED, Lane.CLAIMED, Lane.IN_PROGRESS}
 )
 
+#: Lanes only ``force`` leaves: an unforced rollback never reopens them (spec-kitty#8177).
+_TERMINAL_LANE_VALUES: frozenset[str] = frozenset({Lane.DONE.value, Lane.CANCELED.value})
+
 
 #: Claim slots :func:`_claim_sidecar_writes` writes whenever the sidecar value
 #: is present (not ``None``). ``agent`` is the odd one out: it needs truthiness.
@@ -1235,6 +1245,11 @@ def _is_rollback_event(event: StatusEvent) -> bool:
     if event.from_lane == Lane.IN_REVIEW:
         return event.to_lane in _REJECTION_ROLLBACK_TARGETS
     if event.from_lane == Lane.FOR_REVIEW and event.review_ref is not None:
+        # ``for_review -> planned`` is the force-only member of the review-rejection
+        # family (``status.validate_transition``); unforced it is no rollback here
+        # either, so the fold and the validator agree (spec-kitty#8177).
+        if event.to_lane == Lane.PLANNED and not event.force:
+            return False
         return event.to_lane in _REJECTION_ROLLBACK_TARGETS
     return False
 
@@ -1616,7 +1631,8 @@ def _continuity_exempt(
 ) -> bool:
     """Arm (ii) exemptions: whether *new_event* may break ``from_lane`` continuity.
 
-    * A real rollback is authoritative and always applies.
+    * A real rollback is authoritative and always applies (short of a terminal
+      lane, which :func:`_arbitrate_event` checks first).
     * A rollback SEED is authoritative only against its bare sibling approval
       or against an earlier rollback seed (R1); against any other setter it
       must continue the lane in force.
@@ -1686,6 +1702,19 @@ def _arbitrate_event(
     current_timestamp = current_state.get("last_transition_at")
     current_lane = current_state.get("lane")
     current_setter = _find_event_by_id(current_event_id, all_events)
+
+    # Only ``force`` leaves a terminal lane (spec-kitty#8177). An unforced rollback
+    # that does not continue a ``done``/``canceled`` lane is stale, whatever its
+    # ``at``: it loses on continuity, ahead of both arms. Every non-terminal race
+    # keeps the rollback precedence below (#69).
+    if (
+        current_setter is not None
+        and not new_event.force
+        and current_lane in _TERMINAL_LANE_VALUES
+        and str(new_event.from_lane) != current_lane
+        and _is_rollback_event(new_event)
+    ):
+        return _Arbitration.LOST_ON_CONTINUITY
 
     if current_timestamp == new_event.at:
         verdict = _same_timestamp_verdict(new_event, current_setter, all_events)
