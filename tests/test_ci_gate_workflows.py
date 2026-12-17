@@ -114,6 +114,14 @@ def test_ci_pull_request_types_are_the_label_driven_ones() -> None:
     assert _load(CI)["on"]["pull_request"]["types"] == ["labeled", "synchronize", "reopened"]
 
 
+def test_docs_cancels_only_superseded_pull_request_builds() -> None:
+    # #341: a newer push to a PR supersedes its docs build; a Pages publish (push, dispatch) is
+    # never cancelled, and a PR's group (its own ref) never contains one.
+    concurrency = _load(DOCS)["concurrency"]
+    assert concurrency["group"] == "docs-site-${{ github.ref }}"
+    assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+
+
 def test_ci_concurrency_keys_a_pr_by_number_and_main_runs_together() -> None:
     group = _load(CI)["concurrency"]["group"]
     assert group == "ci-${{ github.event.pull_request.number || inputs.pr || 'main' }}"
