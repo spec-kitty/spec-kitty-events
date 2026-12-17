@@ -61,7 +61,7 @@ flowchart LR
 
 The documentation site follows the [doc-kitty](https://github.com/spec-kitty/doc-kitty)
 convention and is published from `main` to
-<https://spec-kitty.github.io/spec-kitty-events/>. Start at
+<https://open-kitty.github.io/spec-kitty-events/>. Start at
 [`docs/README.md`](docs/README.md):
 
 - [Context](docs/context/README.md) — what the package is and how it is produced and consumed.
@@ -92,14 +92,14 @@ ship on their own `service-v*` release line, versioned and released apart from t
   `GET /api/v1/missions`, the `GET /api/v1/events` change stream and two artifact reads).
   No spec-kitty command starts it; run it yourself. From a checkout, after building the jar
   against the contract bundle
-  ([run from source](https://spec-kitty.github.io/spec-kitty-events/guides/running-the-service/#run-from-source)):
+  ([run from source](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/#run-from-source)):
 
   ```bash
   java -jar service/build/libs/mission-status-api.jar --mission-status.project-root=<project root> --mission-status.port=8787
   ```
 
   How to run it from a release or from source:
-  [Running the Mission Status Read API](https://spec-kitty.github.io/spec-kitty-events/guides/running-the-service/);
+  [Running the Mission Status Read API](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/);
   details in [`service/README.md`](service/README.md).
 
 - **Write: `command-cli`** — the canonical event writer the CLI's launcher starts, checks
@@ -115,7 +115,7 @@ ship on their own `service-v*` release line, versioned and released apart from t
   ```
 
   Details in [`service/command-cli/README.md`](service/command-cli/README.md) and the
-  [write-service protocol](https://spec-kitty.github.io/spec-kitty-events/architecture/services/write-service-protocol/).
+  [write-service protocol](https://open-kitty.github.io/spec-kitty-events/architecture/services/write-service-protocol/).
 
 ## Contracts and API reference
 
@@ -125,10 +125,10 @@ The normative contracts for both services live under `contracts/`
 each module to a single self-contained OpenAPI file, and the docs site renders them with the
 raw bundle and its sha256 alongside:
 
-- [mission-status API reference](https://spec-kitty.github.io/spec-kitty-events/reference/api/mission-status/) — the read contract, which is wider than the routes the service serves today ([which routes](https://spec-kitty.github.io/spec-kitty-events/guides/running-the-service/#routes)).
-- [mission-write API reference](https://spec-kitty.github.io/spec-kitty-events/reference/api/mission-write/) — the write service's endpoints.
-- [Service APIs](https://spec-kitty.github.io/spec-kitty-events/api/services/) — the hub for both.
-- [Event envelope schema](https://spec-kitty.github.io/spec-kitty-events/api/envelope/event-envelope/) — the normative envelope the Python payloads ride in.
+- [mission-status API reference](https://open-kitty.github.io/spec-kitty-events/reference/api/mission-status/) — the read contract, which is wider than the routes the service serves today ([which routes](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/#routes)).
+- [mission-write API reference](https://open-kitty.github.io/spec-kitty-events/reference/api/mission-write/) — the write service's endpoints.
+- [Service APIs](https://open-kitty.github.io/spec-kitty-events/api/services/) — the hub for both.
+- [Event envelope schema](https://open-kitty.github.io/spec-kitty-events/api/envelope/event-envelope/) — the normative envelope the Python payloads ride in.
 
 ## Installation
 

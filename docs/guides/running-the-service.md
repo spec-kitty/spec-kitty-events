@@ -165,7 +165,7 @@ the exact paths each read opens (the read allowlist and the artifact read allowl
 ## Who runs it
 
 - **External UIs.** The dashboard in `spec-kitty-mission-ui` and Kitty Desktop start and
-  read it. No spec-kitty command starts it, and it is not in the PyPI wheel.
+  read it. No spec-kitty command starts it, and it is not in the package's wheel.
 - **Core CI only.** Core pins a `service-v*` release by tag and sha256 for its own CI
   ([ADR-0002](../adr/0002-events-domain-owns-its-services.md), decision 3); see
   [service protocol and releases](./service-protocol-and-releases.md).
