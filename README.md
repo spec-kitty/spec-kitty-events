@@ -228,7 +228,7 @@ rules and the required artifacts on a bump are in
 
 ```bash
 make test-fast     # implementer blast-radius baseline
-make test-full     # whole suite with coverage (CI agent)
+make test-full     # whole suite with coverage (ci.yml's `suite` runs it)
 uv run pytest --pyargs spec_kitty_events.conformance   # packaged conformance gate — every PR
 ruff check . && ruff format --check .                  # lint
 make test-java     # the Java binding check alone (JDK 25, provisioned if absent)

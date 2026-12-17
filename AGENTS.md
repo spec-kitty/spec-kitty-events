@@ -43,7 +43,7 @@ The binding process is the programme constitution —
   mission's spec or research record).
 - Run every test you write or change plus your blast radius, and record in the PR the
   commands, their results, and what they leave unverified (§6, extended by #326). Do **not**
-  run a whole-repo suite before opening the PR — that is the CI agent's job (`make test-full`).
+  run a whole-repo suite before opening the PR — that is ci.yml's `suite` job (`make test-full`).
 - Record the change as a fragment in the folder of the line it ships on:
   `docs/changelog/unreleased/<issue>-<slug>.md` for the package (`v*`: `src/`, schemas, fixtures,
   `java/`), `docs/changelog/unreleased-service/<issue>-<slug>.md` for the services (`service-v*`:
@@ -121,7 +121,7 @@ then, the text is held here verbatim:
 | Purpose | Command |
 |---|---|
 | Implementer blast-radius baseline | `make test-fast` |
-| Whole suite with coverage — CI agent only | `make test-full` |
+| Whole suite with coverage — ci.yml's `suite` runs it | `make test-full` |
 | Packaged conformance gate — every PR | `uv run pytest --pyargs spec_kitty_events.conformance` |
 | Lint (whole repo, part of "Tests run") | `ruff check . && ruff format --check .` |
 | Changelog fragments of both lines well formed, neither `[Unreleased]` hand-edited (both in `make lint`) | `uv run python scripts/changelog.py check && uv run python scripts/changelog.py guard` |
