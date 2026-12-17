@@ -11,6 +11,7 @@ mission slug, the row-partition contract, plus the packaged golden replays.
 from __future__ import annotations
 
 import json
+import logging
 import random
 from typing import Any, ClassVar
 
@@ -3060,6 +3061,46 @@ class TestUnforcedRejectionCannotReopenCompletedWork:
         state = reduce([*self._done_log(), late])
 
         assert state.work_packages["WP01"]["lane"] == "planned"
+
+    def test_a_dropped_late_rejection_is_logged(self, caplog: pytest.LogCaptureFixture) -> None:
+        """The drop is not silent: the operator sees a warning naming the event, the WP
+        and the reason. State's shape is unchanged."""
+        late = _row(
+            _ulid(7),
+            from_lane="in_review",
+            to_lane="planned",
+            at=_t(7),
+            actor="reviewer-b",
+            review_ref="feedback://WP01/late",
+            review_result=_REVIEW_RESULT_CHANGES_REQUESTED,
+        )
+
+        with caplog.at_level(logging.WARNING, logger="spec_kitty_events.diary"):
+            reduce([*self._done_log(), late])
+
+        dropped = [r for r in caplog.records if "dropped stale rejection" in r.getMessage()]
+        assert len(dropped) == 1
+        message = dropped[0].getMessage()
+        assert _ulid(7) in message and "WP01" in message and "done" in message
+        assert dropped[0].levelno == logging.WARNING
+
+    def test_a_forced_reopen_is_not_logged_as_dropped(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        late = _row(
+            _ulid(7),
+            from_lane="approved",
+            to_lane="planned",
+            at=_t(7),
+            actor="reviewer-b",
+            force=True,
+            reason="backward rewind: approved -> planned",
+        )
+
+        with caplog.at_level(logging.WARNING, logger="spec_kitty_events.diary"):
+            reduce([*self._done_log(), late])
+
+        assert not [r for r in caplog.records if "dropped stale rejection" in r.getMessage()]
 
     def test_a_late_unforced_review_rollback_to_in_progress_leaves_the_wp_done(self) -> None:
         """The legacy ``in_review -> in_progress`` rejection is valid unforced and was
