@@ -17,6 +17,11 @@
 #                a re-run is the only resume this token can trigger. A re-run replays the original,
 #                label-free payload. A gate with no run from before the pause (a push made under
 #                the label) is reported, not guessed: push again once the label is off.
+#                Before re-running, it renames each failing check the pause posted (and every copy
+#                of one) to `pr:pause-ci (resumed): <gate>` with a neutral conclusion (#341).
+#                GitHub posts those checks into one of the gates' own check suites, and re-running
+#                that suite copies them into the new attempt AFTER its jobs finish, so an unrenamed
+#                copy outranks the gate's real result and keeps the PR blocked.
 #
 # Trigger: `pull_request`, not `pull_request_target` (#341). From 2026-12-06 every
 # `pull_request_target` run of this workflow ended in startup_failure before any job started, and
@@ -88,12 +93,34 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write
+      checks: write
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
     steps:
+      - name: Retire the failing checks the pause posted for the head commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Collect first: renaming while paging would shift the pages.
+          posted="$(for page in 1 2 3 4 5; do
+            gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?filter=all&per_page=100&page=$page" \
+              | jq -r '.check_runs[]
+                  | select(.app.slug == "github-actions"
+                      and .output.title == "CI is paused by the pr:pause-ci label"
+                      and (.name == "acceptance" or .name == "service-gate" or .name == "docs-build"))
+                  | "\(.id) \(.name)"'
+          done)"
+          [ -n "$posted" ] || exit 0
+          while read -r id gate; do
+            gh api "repos/$REPO/check-runs/$id" -X PATCH \
+              -f name="pr:pause-ci (resumed): $gate" -f conclusion=neutral \
+              -f 'output[title]=CI was resumed' \
+              -f "output[summary]=The pr:pause-ci label was removed; the $gate check reports again." >/dev/null
+            echo "retired paused check $id ($gate)"
+          done <<< "$posted"
       - name: Re-run every gate from before the pause for the head commit
         shell: bash
         run: |

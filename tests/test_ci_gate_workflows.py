@@ -600,6 +600,15 @@ def _fake_gh(tmp_path: Path, runs: dict[str, list[dict[str, Any]]], label_at: st
         f"log = open({str(log)!r}, 'a')\n"
         "if args[0] == 'api' and args[1].endswith('/check-runs'):\n"
         "    log.write('check-run ' + ' '.join(args[2:]) + '\\n'); sys.exit(0)\n"
+        "if args[0] == 'api' and '/commits/' in args[1]:\n"
+        f"    page = json.load(open({str(data)!r})).get('__check_runs__', [])\n"
+        "    print(json.dumps({'check_runs': page if args[1].endswith('page=1') else []}))\n"
+        "    sys.exit(0)\n"
+        "if args[0] == 'api' and '/check-runs/' in args[1] and 'PATCH' in args:\n"
+        "    name = next(a for a in args if a.startswith('name='))\n"
+        "    concl = next(a for a in args if a.startswith('conclusion='))\n"
+        "    log.write('patch ' + args[1].rsplit('/', 1)[1] + ' ' + name + ' ' + concl + '\\n')\n"
+        "    sys.exit(0)\n"
         "if args[:2] == ['run', 'rerun']:\n"
         "    log.write('rerun ' + args[2] + '\\n'); sys.exit(0)\n"
         "if args[0] == 'api' and '/events' in args[1]:\n"
@@ -645,6 +654,47 @@ def test_resume_reruns_each_gate_workflows_latest_run_from_before_the_pause(
     ]
     # service.yml has no run from before the pause; the step says so instead of guessing.
     assert "service.yml" in out["__stderr__"]
+
+
+PAUSED_TITLE = "CI is paused by the pr:pause-ci label"
+
+
+def _check_run(run_id: int, name: str, title: str, app: str = "github-actions") -> dict[str, Any]:
+    return {"id": run_id, "name": name, "app": {"slug": app}, "output": {"title": title}}
+
+
+@pytest.mark.skipif(not HAS_BASH or shutil.which("jq") is None, reason="bash or jq missing")
+def test_resume_retires_every_posted_pause_failure_before_the_reruns(tmp_path: Path) -> None:
+    # #341: GitHub posts the pause's failing checks into a gate's check suite, and a re-run of that
+    # suite copies them in after its jobs finish, so a copy would outrank the real result. Resume
+    # renames each one (copies included) out of the required names, neutral, before re-running.
+    runs = {
+        "__check_runs__": [
+            _check_run(1, "acceptance", PAUSED_TITLE),
+            _check_run(2, "acceptance", PAUSED_TITLE),  # a copy made by an earlier re-run
+            _check_run(3, "docs-build", PAUSED_TITLE),
+            _check_run(4, "acceptance", "Tests passed"),  # a real result stays untouched
+            _check_run(5, "service-gate", PAUSED_TITLE, app="someone-else"),
+            _check_run(6, "suite", PAUSED_TITLE),  # not a required gate
+        ],
+        "acceptance.yml": [{"databaseId": 10, "createdAt": "2026-11-01T09:00:00Z"}],
+    }
+    bindir = _fake_gh(tmp_path, runs, "2026-11-01T10:00:00Z")
+    env = {
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "REPO": "open-kitty/spec-kitty-events",
+        "HEAD_SHA": "a" * 40,
+        "PR_NUMBER": "178",
+    }
+    for step in _load(PAUSE)["jobs"]["resume"]["steps"]:
+        out = _run_step(step, env, tmp_path, tmp_path)
+        assert out["__rc__"] == "0", out["__stderr__"]
+    assert (tmp_path / "gh.log").read_text(encoding="utf-8").splitlines() == [
+        "patch 1 name=pr:pause-ci (resumed): acceptance conclusion=neutral",
+        "patch 2 name=pr:pause-ci (resumed): acceptance conclusion=neutral",
+        "patch 3 name=pr:pause-ci (resumed): docs-build conclusion=neutral",
+        "rerun 10",
+    ]
 
 
 def test_resume_covers_exactly_the_gate_workflows() -> None:
