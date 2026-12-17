@@ -6,54 +6,8 @@ on:
   push:
     branches: [main, develop]
   workflow_dispatch:
-    inputs:
-      candidate_package:
-        description: Optional candidate package under verification
-        required: false
-        default: ""
-        type: string
-      candidate_version:
-        description: Optional candidate version under verification
-        required: false
-        default: ""
-        type: string
-      candidate_source:
-        description: Optional candidate source descriptor
-        required: false
-        default: ""
-        type: string
-      candidate_ref:
-        description: Optional candidate git ref or artifact identifier
-        required: false
-        default: ""
-        type: string
-      verification_profile:
-        description: Verification profile name
-        required: false
-        default: default
-        type: string
+  # publish-release.yml runs this check before it builds a release.
   workflow_call:
-    inputs:
-      candidate_package:
-        required: false
-        type: string
-        default: ""
-      candidate_version:
-        required: false
-        type: string
-        default: ""
-      candidate_source:
-        required: false
-        type: string
-        default: ""
-      candidate_ref:
-        required: false
-        type: string
-        default: ""
-      verification_profile:
-        required: false
-        type: string
-        default: default
 
 concurrency:
   group: acceptance-${{ github.workflow }}-${{ github.ref }}
@@ -74,15 +28,16 @@ jobs:
           # tests/test_version_not_amended.py walks origin/main's full history
           fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      # The locked environment (#341): uv.lock pins every test and lint tool, so a new release on
+      # the package index cannot change what this check runs (mypy 2.5.0 drifted in that way, #337).
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
+          version: "0.13.6"
           python-version: "3.12"
+          activate-environment: true
 
       - name: Install test and build tooling
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,conformance]" build
+        run: uv sync --frozen --extra dev --extra conformance
 
       # #197: the BDD scenarios and their contract check, as named steps of this required,
       # ungated, JDK-free check (ci.yml's `suite` is label-gated and not required). The full
@@ -101,4 +56,4 @@ jobs:
         run: mypy src/spec_kitty_events --strict
 
       - name: Build package artifacts
-        run: python -m build --sdist --wheel
+        run: uv build --sdist --wheel

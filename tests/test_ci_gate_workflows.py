@@ -184,6 +184,13 @@ def test_acceptance_runs_the_scenario_contract_and_the_scenarios_before_pytest()
         assert not any(tool in run for tool in ("gradle", "javac", "mvn", "java", "sdk"))
 
 
+def test_acceptance_installs_the_locked_environment() -> None:
+    # #341: the required check runs the tools uv.lock pins, not whatever the index serves today.
+    install = _step(ACCEPTANCE, "acceptance", "Install test and build tooling")
+    assert install["run"].split()[:3] == ["uv", "sync", "--frozen"]
+    assert "pip install" not in ACCEPTANCE.read_text(encoding="utf-8")
+
+
 # --- in-job path detection (service.yml, docs-site.yml) ---------------------------------
 
 
