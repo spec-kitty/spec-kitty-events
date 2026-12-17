@@ -2,7 +2,7 @@
 title: Contributing
 description: How a change lands in spec-kitty-events — the one-issue-one-branch-one-PR flow, the tests and conformance gate to run, and a review proportionate to risk.
 doc_status: active
-updated: 2026-12-16T00:00:00Z
+updated: 2026-12-17T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -24,7 +24,8 @@ running workflows and marks its required checks (`acceptance`, `service-gate`, `
 failed, and removing it re-runs what was cancelled. A push made
 under the label re-posts the failures for the new head; the gates that would have run have no
 run from before the pause, so push again once the label is off. `suite` (`ci.yml`) is not a
-required check and is skipped under the label.
+required check and is skipped under the label. On a PR from a fork the pause workflow's token is read-only,
+so it cannot cancel runs or post the failing gates there (#341): do not merge a paused fork PR.
 
 The ruleset on `main` requires those three checks, with "require branches to be up to date
 before merging" off, and there is no merge queue (ADR 0005 D3, amended 2026-11-02). A PR
