@@ -21,7 +21,7 @@ context fields and leaves the `payload` to the family's own model. The generated
 [schema page](/api/envelope/event-envelope/) renders the normative envelope schema with
 diagram, properties and source.
 
-**Source:** [`src/spec_kitty_events/models.py`](https://github.com/spec-kitty/spec-kitty-events/blob/main/src/spec_kitty_events/models.py).
+**Source:** [`src/spec_kitty_events/models.py`](https://github.com/open-kitty/spec-kitty-events/blob/main/src/spec_kitty_events/models.py).
 
 ## Fields
 

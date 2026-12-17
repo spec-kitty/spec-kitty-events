@@ -18,7 +18,7 @@ journal and TeamSpace ingress. It is layered over the envelope and payload contr
 intentionally separate from `validate_event`: the default validator checks a payload against
 its type, while the strict profile admits or rejects a whole envelope for the durable record.
 
-**Source:** [`src/spec_kitty_events/strict.py`](https://github.com/spec-kitty/spec-kitty-events/blob/main/src/spec_kitty_events/strict.py).
+**Source:** [`src/spec_kitty_events/strict.py`](https://github.com/open-kitty/spec-kitty-events/blob/main/src/spec_kitty_events/strict.py).
 Profile id: `STRICT_PROFILE_ID = "journal/v1"`.
 
 ```python

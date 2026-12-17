@@ -1,6 +1,6 @@
-# Agent Guide: spec-kitty/spec-kitty-events
+# Agent Guide: open-kitty/spec-kitty-events
 
-This repo is `spec-kitty/spec-kitty-events`, the only development line for the package.
+This repo is `open-kitty/spec-kitty-events` (formerly `spec-kitty/spec-kitty-events`), the only development line for the package.
 The former `EXPERIMENTAL-spec-kitty-events` fork is fully merged here and archived
 read-only; its issue and PR numbers cited in the changelog, docs, and docstrings still
 refer to that archive. The repo also hosts the events-domain Java services
@@ -33,8 +33,11 @@ on `main` pushes that touch the Java, Gradle, service, contract, producer-contra
 skips the build unless the change touches those paths; through the same workflow,
 `service-release.yml` (`service-v*` tags) builds, attests and publishes the service releases
 ([ADR-0003](./docs/adr/0003-gradle-build-and-service-release-line.md)).
-The binding process is the programme constitution —
-[`EXPERIMENTAL-spec-kitty-planning/PROGRAM.md`](https://github.com/spec-kitty/EXPERIMENTAL-spec-kitty-planning/blob/main/PROGRAM.md) §5–§9:
+The binding process is the rules below. They restate, as this repository applies them, the
+programme constitution's §5–§9 (`EXPERIMENTAL-spec-kitty-planning/PROGRAM.md`). That repository
+is not readable from open-kitty sessions, so treat the `PROGRAM.md` section numbers cited here and
+elsewhere in this repository as historical references. Apply the rules as restated here; where
+a question turns on a part of `PROGRAM.md` they do not carry, ask a maintainer rather than infer it.
 
 - One issue → one branch (`issue-<n>-<slug>`, cut from `main`) → one PR targeting `main`.
   Never push to `main`; implementers never merge (§9).
@@ -69,7 +72,7 @@ The binding process is the programme constitution —
   on a PR only once it carries `squad:passed` or `squad:exhausted`; a PR reviewed without the
   squad may add the label by hand or rely on the required checks.
 - On exe.dev VMs use `gh api repos/<owner>/<repo>/...`, not `gh pr` / `gh issue`
-  (`bin/GH-API.md` in the planning repo).
+  (the planning repo's `bin/GH-API.md` gave the details; it is not readable from open-kitty sessions).
 
 ## Engineering directive: Purpose before proxy
 

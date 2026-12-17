@@ -71,7 +71,7 @@ reduced state carries `reopened_from_deferred`. An Overridden is legal only afte
 effective resolve; one placed before it reports `invalid_transition`. Any other
 multi-Resolved set reports `unfoldable_terminal_combination` for each extra, and the first
 Resolved by the canonical ordering key stands
-([#120](https://github.com/spec-kitty/spec-kitty-events/issues/120)).
+([#120](https://github.com/open-kitty/spec-kitty-events/issues/120)).
 
 **Ledger fold.** `reduce_decision_point_records(records, *, strict=True)` folds the records
 `persistence.append_event` writes: it validates each fail-closed, skips non-DecisionPoint

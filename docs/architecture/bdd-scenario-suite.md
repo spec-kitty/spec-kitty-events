@@ -17,7 +17,7 @@ related:
 language binding**, independent of the Python reference implementation (epic #121, documented
 by #122). This page explains the design. The rules that the contract check enforces, and the
 available steps of each area, live next to the scenarios in
-[`tests/scenarios/README.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/tests/scenarios/README.md)
+[`tests/scenarios/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/tests/scenarios/README.md)
 and in each area's `README.md`. When this page and that file disagree, that file is right.
 
 ## What the suite proves
@@ -77,7 +77,7 @@ outline.
   and it runs on its own as `acceptance` runs it:
   `uv run pytest --no-cov -W error::pytest.PytestUnknownMarkWarning tests/scenarios`.
 - **Cucumber-JVM binds the `@jvm` and `@jvm-only` subset**, on the same feature files, read in
-  place. [`jvm-runners.json`](https://github.com/spec-kitty/spec-kitty-events/blob/main/tests/scenarios/jvm-runners.json)
+  place. [`jvm-runners.json`](https://github.com/open-kitty/spec-kitty-events/blob/main/tests/scenarios/jvm-runners.json)
   names each runner: the Gradle project, its test sources, its glue package and its areas.
   An area belongs to at most one runner.
 

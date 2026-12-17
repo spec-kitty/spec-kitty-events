@@ -27,7 +27,7 @@ kind: Explanation
 > Everything below is the research as written before those rulings, including its then-current
 > plan that the write operations answer a fail-closed refusal in PR 1. It is history, not
 > current behaviour. The current documentation is
-> [`service/command-cli/README.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
+> [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
 > and [write-service protocol](./write-service-protocol.md).
 
 Read-only research done before the `command-cli` mission. The local paths are in this repository. The core paths are in `spec-kitty/spec-kitty` at `d75e0bc5fe`.

@@ -13,9 +13,11 @@ related:
 
 `spec-kitty-events` follows the Spec Kitty programme process. `main` is the integration
 branch: every PR targets `main`, nothing deploys on merge, and implementers never merge their
-own work. The binding process is the programme constitution; see
-[`AGENTS.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/AGENTS.md) and
-[`PROGRAM.md`](https://github.com/spec-kitty/EXPERIMENTAL-spec-kitty-planning/blob/main/PROGRAM.md).
+own work. The binding process is set out in
+[`AGENTS.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/AGENTS.md), which restates
+the rules of the programme constitution (`EXPERIMENTAL-spec-kitty-planning/PROGRAM.md`) this
+repository applies; that repository is not readable from open-kitty, so its section numbers cited
+here are historical references.
 
 ## Pausing CI
 
@@ -56,7 +58,7 @@ open-kitty, and the re-run went with it.
   change's risk and say in the PR who reviewed and how independent that review was; the merging
   maintainer may ask for a fuller review. Fix blocking findings (must-fix, conventionally
   `[MAJOR]`) before merge and file the rest as issues. The binding rule is the "Purpose before proxy" directive in
-  [`AGENTS.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/AGENTS.md) (#326).
+  [`AGENTS.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/AGENTS.md) (#326).
 
 ## Commands
 

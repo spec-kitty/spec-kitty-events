@@ -10,8 +10,8 @@ kind: Explanation
 # The read-write split
 
 > **Where this code lives.** The code described here lives in this repository, under
-> [`service/`](https://github.com/spec-kitty/spec-kitty-events/tree/main/service) and
-> [`contracts/`](https://github.com/spec-kitty/spec-kitty-events/tree/main/contracts),
+> [`service/`](https://github.com/open-kitty/spec-kitty-events/tree/main/service) and
+> [`contracts/`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts),
 > imported from core at `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with its history
 > ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md)). Citations of those files
 > point here; citations of what stays in core (its ADRs, the CLI, the Python appenders) point
@@ -20,16 +20,16 @@ kind: Explanation
 The events domain splits commands from queries. One service reads the event logs and never
 writes them; one service will write them and is the only writer. Both share the
 `domain-model` library ([overview](./overview.md)). Core
-[ADR 2026-10-22-1](https://github.com/spec-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md)
+[ADR 2026-10-22-1](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md)
 calls the write service "the command side of a CQRS split; the read API is the query side"
 (quoting #6117).
 
 ## The read side: the Mission Status Read API
 
 Core
-[ADR 2026-10-01-2](https://github.com/spec-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md)
+[ADR 2026-10-01-2](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md)
 replaced the CLI-bundled dashboard with this API. What it decides, and what ships
-([`service/README.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/README.md)):
+([`service/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/README.md)):
 
 - **Two granularities** (D-2): an overview of many Missions and the detail of one. The
   service serves `GET /api/v1/project`, `GET /api/v1/missions` (the overview page),
@@ -57,7 +57,7 @@ No spec-kitty command starts the service. Core pins its release for CI only
 ## The write side: one canonical writer
 
 Core
-[ADR 2026-10-14-1](https://github.com/spec-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-14-1-event-native-core-one-canonical-event-writer.md)
+[ADR 2026-10-14-1](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-14-1-event-native-core-one-canonical-event-writer.md)
 decides that one module creates and persists every event, behind an EventBridge port the
 domain calls (D-1, D-2). Core ADR 2026-10-22-1 makes that module a Java service:
 
@@ -77,7 +77,7 @@ domain calls (D-1, D-2). Core ADR 2026-10-22-1 makes that module a Java service:
 **Status: the write service runs, and its write core serves `checkout_append`.**
 - **The service.** `service/command-cli` (#156) is the write-service deployable. It
   implements the launcher contract, the protocol surface and the write core of its contract,
-  [`contracts/mission-write`](https://github.com/spec-kitty/spec-kitty-events/tree/main/contracts/mission-write)
+  [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write)
   (#6675, PR #6729; see [write-service protocol](./write-service-protocol.md)).
   - A write that passes every check is appended and synced, or replayed, and answered `201`;
     `coordination_ref_commit` is refused until migration step 4.

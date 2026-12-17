@@ -7,7 +7,7 @@
 The **event contracts** of Spec Kitty: the canonical vocabulary the Spec Kitty CLI and
 runtime emit as a Mission moves through its lifecycle — **and the home of the events-domain
 services** that read and write those events. This repository is the
-event-contract surface of the [Build Kitty](https://github.com/spec-kitty/spec-kitty)
+event-contract surface of the [Build Kitty](https://github.com/open-kitty/spec-kitty)
 product line — the free CLI and its extension surface.
 
 `spec-kitty-events` owns the CloudEvents-shaped **envelope**, the **payload schemas** for
@@ -59,7 +59,7 @@ flowchart LR
 
 ## Documentation
 
-The documentation site follows the [doc-kitty](https://github.com/spec-kitty/doc-kitty)
+The documentation site follows the [doc-kitty](https://github.com/open-kitty/doc-kitty)
 convention and is published from `main` to
 <https://open-kitty.github.io/spec-kitty-events/>. Start at
 [`docs/README.md`](docs/README.md):
@@ -105,8 +105,8 @@ ship on their own `service-v*` release line, versioned and released apart from t
 - **Write: `command-cli`** — the canonical event writer the CLI's launcher starts, checks
   ready and drives per git common dir; it publishes its port and bearer token in
   `endpoint.json` for the launcher alone. Until the write core lands
-  ([#160](https://github.com/spec-kitty/spec-kitty-events/issues/160),
-  [#161](https://github.com/spec-kitty/spec-kitty-events/issues/161)) every write **refuses
+  ([#160](https://github.com/open-kitty/spec-kitty-events/issues/160),
+  [#161](https://github.com/open-kitty/spec-kitty-events/issues/161)) every write **refuses
   fail-closed**. From a checkout, after building the jar the same way
   (`./gradlew :command-cli:bootJar`):
 
@@ -145,6 +145,14 @@ provenance:
 pip install "spec-kitty-events @ https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl"
 # with conformance-validation support:
 pip install "spec-kitty-events[conformance] @ https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl"
+```
+
+The same release files are also served from the open-kitty package index. Its dependencies
+(pydantic and the like) still come from PyPI, so add the index rather than replace PyPI, and keep
+the exact pin: PyPI still holds the earlier releases under the same name.
+
+```bash
+pip install --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ "spec-kitty-events==12.0.0"
 ```
 
 With [uv](https://docs.astral.sh/uv/), install the exact versions pinned by the committed
