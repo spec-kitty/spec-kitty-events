@@ -72,7 +72,8 @@ approval (spec-kitty-events#81), in either order and at an equal ``at``.
 
 Terminal lanes (spec-kitty#8177, 13.0.0). Only ``force`` leaves ``done`` or
 ``canceled``: an unforced rollback whose ``from_lane`` does not continue a terminal
-lane loses on continuity, ahead of both arms of ``_arbitrate_event``. An unforced
+lane loses on continuity, ahead of both arms of ``_arbitrate_event``, and the
+module logger warns of the drop (``State`` is unchanged in shape). An unforced
 ``for_review -> planned`` is no rollback, as ``status.validate_transition`` requires
 force for it. This is an interim operational arrangement, not a ruling that Events
 holds the authority over Mission transitions.
@@ -1714,6 +1715,16 @@ def _arbitrate_event(
         and str(new_event.from_lane) != current_lane
         and _is_rollback_event(new_event)
     ):
+        # The operator-visible half of this verdict; State's shape is unchanged.
+        logger.warning(
+            "status diary: dropped stale rejection %s of %s (%s -> %s): the WP is %s, "
+            "which only force leaves",
+            new_event.event_id,
+            new_event.wp_id,
+            new_event.from_lane,
+            new_event.to_lane,
+            current_lane,
+        )
         return _Arbitration.LOST_ON_CONTINUITY
 
     if current_timestamp == new_event.at:

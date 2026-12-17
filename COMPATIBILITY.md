@@ -56,7 +56,8 @@ uses):
   `from_lane` does not continue a `done` or `canceled` lane now loses on `from_lane`
   continuity, at any `at`. Up to `12.0.0` a rollback was exempt from continuity whatever its
   `force`, so a stale rejection reopened completed or canceled work. The dropped row stays in the
-  log; `diary.reduce` does not surface dropped rows, as before. Rollback precedence (#69) is
+  log, and the `spec_kitty_events.diary` logger emits a `WARNING` naming its `event_id`, its WP
+  and the terminal lane. `State`'s shape is unchanged. Rollback precedence (#69) is
   unchanged for every race short of a terminal lane.
 - **`for_review -> planned` is a rollback only when forced**, matching the validator. Unforced, it
   no longer wins rollback precedence; it is judged by continuity like any other transition.
@@ -94,9 +95,9 @@ unforced rollback after a `done` or `canceled` row of its WP, or an unforced
   `for_review -> planned` as a fourth, force-only, family member. `for_review -> in_progress` and
   `for_review -> claimed` with a `review_ref` remain rollbacks in the fold whether forced or not.
   Reconciling these is left to the separate undertaking.
-- `diary.reduce` does not surface the rows it drops: a stale rejection stays in the log and loses
-  with the existing continuity verdict, but no report of it is produced. Left to the separate
-  undertaking.
+- A dropped stale rejection is logged, not surfaced in `State`: no field of the reduced state
+  reports it, and other continuity drops stay unlogged as before. A surfaced anomaly report is left
+  to the separate undertaking.
 - Until a later service release candidate ports the rule, the Events services' read side
   (`StatusReducer`) still reopens a terminal lane on an unforced rollback, so it and
   `diary.reduce` disagree on that case.
