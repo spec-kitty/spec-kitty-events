@@ -18,13 +18,20 @@
 #                label-free payload. A gate with no run from before the pause (a push made under
 #                the label) is reported, not guessed: push again once the label is off.
 #
-# SECURITY: `pull_request_target` runs with a write-capable token in the base repository's
-# context, so this workflow never checks out or executes PR code. It uses only the runner's
-# preinstalled `gh` CLI and passes event values through `env:`, never interpolated into a script.
+# Trigger: `pull_request`, not `pull_request_target` (#341). From 2026-12-06 every
+# `pull_request_target` run of this workflow ended in startup_failure before any job started, and
+# a fix to a `pull_request_target` workflow cannot be exercised on its own PR (that trigger runs
+# the base branch's copy). On a same-repository PR, `pull_request` grants the job permissions below,
+# and every PR here is cut from a branch of this repository (one issue, one branch). On a PR from a
+# fork the token is read-only, so `pause` cannot cancel runs or post the failing gates there; it
+# fails visibly instead, and the gates still skip under the label. Do not merge a paused fork PR.
+#
+# The jobs never check out or execute PR code: they use only the runner's preinstalled `gh` CLI and
+# pass event values through `env:`, never interpolated into a script.
 name: PR Pause CI
 
 on:
-  pull_request_target:
+  pull_request:
     types: [labeled, unlabeled, synchronize]
 
 concurrency:

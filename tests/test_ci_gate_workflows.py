@@ -387,9 +387,7 @@ def test_docs_never_uploads_or_deploys_from_a_pr() -> None:
 def test_pause_workflow_reacts_only_to_its_label() -> None:
     workflow = _load(PAUSE)
     # `synchronize`: a push under the label re-posts the failures, else a skipped gate reads green.
-    assert workflow["on"] == {
-        "pull_request_target": {"types": ["labeled", "unlabeled", "synchronize"]}
-    }
+    assert workflow["on"] == {"pull_request": {"types": ["labeled", "unlabeled", "synchronize"]}}
     assert workflow["permissions"] == {}
     pause = " ".join(workflow["jobs"]["pause"]["if"].split())
     resume = " ".join(workflow["jobs"]["resume"]["if"].split())
@@ -409,7 +407,7 @@ def test_pause_workflow_reacts_only_to_its_label() -> None:
 
 
 def test_pause_workflow_never_checks_out_or_runs_pr_code() -> None:
-    # pull_request_target runs with a write token in the base repository's context.
+    # The pause jobs hold actions/checks write: they act on the PR, never on its code.
     text = PAUSE.read_text(encoding="utf-8")
     workflow = _load(PAUSE)
     for job in workflow["jobs"].values():
