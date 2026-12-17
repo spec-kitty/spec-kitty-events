@@ -7,7 +7,7 @@
 # service/ skips them with no edit to this file.
 #
 # Jobs:
-#   detect          service/ present? and the core SHA from service/core-pin.json (test-only peers)
+#   detect          service/ present? and the core repository and SHA from service/core-pin.json (test-only peers)
 #   contract-bundle the contract bundle/ tree, built once by contracts/tools/bundle.py   [guarded]
 #   gradle          ./gradlew verifyAll, including the bootJar (the JVM fallback asset)
 #   native          GraalVM native image on four targets, golden replay, size             [guarded]
@@ -85,6 +85,7 @@ jobs:
       # nothing.
       run: ${{ steps.changes.outputs.run }}
       core-sha: ${{ steps.detect.outputs.core-sha }}
+      core-repository: ${{ steps.detect.outputs.core-repository }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -110,6 +111,13 @@ jobs:
               exit 1
             fi
             echo "core-sha=$sha" >> "$GITHUB_OUTPUT"
+            # The pin names the peer repository too (#341), so a transfer or rename is one edit there.
+            repo="$(jq -r '.repository' service/core-pin.json)"
+            if ! printf '%s' "$repo" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
+              echo "::error::service/core-pin.json .repository must be <owner>/<name>, but is '$repo'"
+              exit 1
+            fi
+            echo "core-repository=$repo" >> "$GITHUB_OUTPUT"
           fi
       - name: Decide whether the change touches the Gradle build
         id: changes
@@ -280,6 +288,11 @@ jobs:
           java-version: "25.0.2"
           distribution: "graalvm-community"
           github-token: ${{ github.token }}
+      # The Gradle cache, as the gradle job has it: without it every leg resolved cold from Maven
+      # Central and drew its 429s (#337, #341). A release run neither restores nor saves it.
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-disabled: ${{ inputs.release-version != '' }}
       # The contract-document test shells out to `python3 contracts/tools/bundle.py`, which imports
       # PyYAML; the macOS and Windows images lack it (and Windows lacks a `python3` name). As in core:
       # PyYAML 6.0.3, hash-verified. The hashes are uv.lock's own (cp312 manylinux x86_64, manylinux
@@ -422,6 +435,11 @@ jobs:
           java-version: "25.0.2"
           distribution: "graalvm-community"
           github-token: ${{ github.token }}
+      # The Gradle cache, as the gradle job has it: without it every leg resolved cold from Maven
+      # Central and drew its 429s (#337, #341). A release run neither restores nor saves it.
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-disabled: ${{ inputs.release-version != '' }}
       - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
         with:
           python-version: "3.12"
@@ -526,7 +544,7 @@ jobs:
       # CI-only, SHA-pinned, test-only peer (charter Package Boundary exception; ADR 0002).
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
-          repository: spec-kitty/spec-kitty
+          repository: ${{ needs.detect.outputs.core-repository }}
           ref: ${{ needs.detect.outputs.core-sha }}
           path: core
           persist-credentials: false
@@ -618,7 +636,7 @@ jobs:
       # CI-only, SHA-pinned, test-only peer (charter Package Boundary exception; ADR 0002).
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
-          repository: spec-kitty/spec-kitty
+          repository: ${{ needs.detect.outputs.core-repository }}
           ref: ${{ needs.detect.outputs.core-sha }}
           path: core
           persist-credentials: false
@@ -669,7 +687,7 @@ jobs:
       # A real .git is required: the oracle reads the worktree registry and the corpus is `git ls-files`.
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
-          repository: spec-kitty/spec-kitty
+          repository: ${{ needs.detect.outputs.core-repository }}
           ref: ${{ needs.detect.outputs.core-sha }}
           path: core
           fetch-depth: 0
