@@ -1,8 +1,8 @@
 ---
 title: "Consumer contract: mission dossier events (v2.4.0)"
-description: "Archived 2.4.0 dossier event contract (sections 1-6), plus the current normative review-rejection backward-transition family (section 7)."
+description: "Archived 2.4.0 dossier event contract (sections 1-6), plus the current review-rejection backward-transition family (section 7)."
 doc_status: active
-updated: 2026-12-13T00:00:00Z
+updated: 2026-12-17T00:00:00Z
 type: API
 kind: Reference
 tags: [dossier, contract, backward-transitions]
@@ -237,21 +237,25 @@ rejection carried the override: a stale `approved → planned` arriving after
 is dropped. Core's write authority has always accepted the three edges
 unforced, and the status-transition parity corpus acknowledges them.
 
-### Violation routing and consumers
+### What `validate_transition` reports
 
-- An unforced `for_review → planned` produces a violation naming
-  ``force=True`` and the family name ``review-rejection``. Consumers MAY
-  route on either substring.
-- An unforced edge member without its evidence produces
+This section describes what the package's validator accepts and rejects. It
+does not direct core or any consumer: under the Operation Event Horizon
+allocation (2026-12-17), core executes transitions and adjudicates their
+legality, and this validation is an interim remnant due for retirement (see
+`COMPATIBILITY.md`, `13.0.0`).
+
+- An unforced `for_review → planned` is rejected with a violation naming
+  ``force=True`` and the family name ``review-rejection``; both substrings
+  are stable parts of the violation text.
+- An unforced edge member without its evidence is rejected with
   ``requires review_ref`` or ``requires reason``.
+- The three edge members are accepted unforced with their evidence, so
+  `conformance.validate_event` and `reduce_status_events` accept them too.
+  Up to `12.0.0` the validator rejected them.
 - Bootstrap-planned events (`from_lane = None`, `to_lane = planned`,
-  `force = True`) are NOT part of the review-rejection family; see the
+  `force = True`) are not part of the review-rejection family; see the
   bootstrap-planned section below.
-- Consumers MUST accept the three edge members unforced. A consumer that
-  rejected them as graph violations on the earlier contract must stop
-  doing so.
-- The CLI emit path in `spec-kitty` MAY write the three edge members
-  unforced. It MUST NOT write an unforced `for_review → planned`.
 
 ### Relationship to `ReviewRollback`
 
@@ -266,9 +270,9 @@ in the family. The two are complementary records:
 - `WPStatusChanged` per affected WP = "WP-A moved from
   `in_review` to `planned` as part of that rollback".
 
-Consumers projecting state should reduce both event streams. Emitters MAY
-emit only the per-WP `WPStatusChanged` events when no mission-level
-rollback occurred (e.g. a single reviewer rejecting a single WP).
+A projection that wants both views reduces both event streams. A log can
+hold only the per-WP `WPStatusChanged` events when no mission-level rollback
+occurred (e.g. a single reviewer rejecting a single WP).
 
 ### Distinction from bootstrap-planned events
 
@@ -284,16 +288,16 @@ distinguishes them:
   `to_lane = planned`; forced or, for the three core edges, unforced with
   its evidence.
 
-A consumer must not classify a bootstrap-planned event as a review
-rejection or vice versa.
+`is_bootstrap_planned_event()` tells the two apart; the package never
+classifies one as the other.
 
 ### Forward-transition guards unaffected
 
 Forward-transition guard semantics — including but not limited to
 `planned → claimed`, `in_progress → for_review`, `in_review → approved` —
-are unchanged by this contract section. `force = True` is reserved for
-documented backward families and terminal-lane exits. It MUST NOT be used
-to bypass forward guards or evidence requirements.
+are unchanged by this contract section. `force = True` bypasses only the
+edge check: `validate_transition` still applies the guards and evidence
+requirements to a forced event.
 
 ### Conformance fixtures
 
@@ -302,7 +306,7 @@ to bypass forward guards or evidence requirements.
 | `wp-review-rejection-cycle-replay` | `src/spec_kitty_events/conformance/fixtures/edge_cases/replay/wp_review_rejection_cycle.jsonl` | Full lifecycle replay stream including one review-rejection round-trip (`planned → claimed → in_progress → for_review → in_review → planned → claimed → in_progress → for_review → in_review → approved`). |
 | `wp-status-changed-approved-rewind-valid` | `src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_approved_rewind.json` | Positive single-event `approved → planned` with `force=True` + reason and no `review_ref`; the forced family treats `review_ref` as optional/recommended. |
 | `wp-status-changed-unforced-in-review-to-planned-valid` | `src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json` | Positive single-event `in_review → planned` with `force=False` and a `review_ref`. Siblings exist for `in_progress` and `approved`. |
-| `wp-status-changed-unforced-for-review-to-planned-invalid` | `src/spec_kitty_events/conformance/fixtures/edge_cases/invalid/wp_status_changed_unforced_for_review_to_planned.json` | Negative single-event `for_review → planned` with `force=False`. Validator MUST reject. |
+| `wp-status-changed-unforced-for-review-to-planned-invalid` | `src/spec_kitty_events/conformance/fixtures/edge_cases/invalid/wp_status_changed_unforced_for_review_to_planned.json` | Negative single-event `for_review → planned` with `force=False`. The validator rejects it. |
 
 Sibling missions cite these by manifest id when authoring regression
 tests.

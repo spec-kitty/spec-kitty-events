@@ -62,15 +62,18 @@ rejection out of ``in_review`` against a ``done``/``canceled`` WP: only
 arrangement, not a ruling that Events holds the authority over Mission
 transitions (spec-kitty#8177).
 
-### Violation routing
+### What validate_transition reports
 
-An unforced ``for_review -> planned`` produces a violation naming
-``force=True`` and the family name (``review-rejection``). Consumers MAY
-route on either substring. An unforced edge member without its evidence
-produces ``requires review_ref`` or ``requires reason``.
+This describes what the package's validator accepts and rejects; it does not
+direct core or any consumer. Under the Operation Event Horizon allocation
+(2026-12-17) core executes transitions and adjudicates their legality, and
+this validation is an interim remnant due for retirement.
 
-The CLI emit path in spec-kitty MAY write the three edge members unforced.
-It MUST NOT write an unforced ``for_review -> planned``.
+An unforced ``for_review -> planned`` is rejected with a violation naming
+``force=True`` and the family name (``review-rejection``); both substrings
+are stable parts of the violation text. An unforced edge member without its
+evidence is rejected with ``requires review_ref`` or ``requires reason``.
+The three edge members are accepted unforced with their evidence.
 
 ### Relationship to ReviewRollback
 
@@ -86,9 +89,9 @@ in the family -- the two are complementary records:
 * ``WPStatusChanged(force=True, ...)`` per affected WP = "WP-A moved from
   ``in_review`` to ``planned`` as part of that rollback".
 
-Consumers projecting state should reduce both event streams. Emitters MAY
-emit only the per-WP WPStatusChanged events when no mission-level
-rollback occurred (e.g. a single reviewer rejecting a single WP).
+A projection that wants both views reduces both event streams. A log can
+hold only the per-WP WPStatusChanged events when no mission-level rollback
+occurred (e.g. a single reviewer rejecting a single WP).
 
 ### Distinction from bootstrap-planned events
 
@@ -104,17 +107,16 @@ distinguishes them:
   ``to_lane = planned``; forced or, for the three core edges, unforced
   with its evidence.
 
-A consumer must not classify a bootstrap-planned event as a review
-rejection or vice versa.
+``is_bootstrap_planned_event()`` tells the two apart; the package never
+classifies one as the other.
 
 ### Forward-transition guards unaffected
 
 Forward-transition guard semantics -- including but not limited to
 ``planned -> claimed``, ``in_progress -> for_review``,
 ``in_review -> approved`` -- are unchanged by this contract section.
-``force = True`` is reserved for documented backward families and
-terminal-lane exits. It MUST NOT be used to bypass forward guards or
-evidence requirements.
+``force = True`` bypasses only the edge check: ``validate_transition``
+still applies the guards and evidence requirements to a forced event.
 
 ### Conformance fixtures
 
@@ -131,7 +133,7 @@ The conformance fixture set under
 * ids ``wp-status-changed-unforced-{in-progress,in-review,approved}-to-planned-valid`` --
   the three edge members, unforced with their evidence.
 * id ``wp-status-changed-unforced-for-review-to-planned-invalid`` --
-  the one member that still needs ``force``; validator MUST reject.
+  the one member that still needs ``force``; the validator rejects it.
 
 Sibling missions cite these by manifest id when authoring regression
 tests.
@@ -167,8 +169,9 @@ mirrors it.
 
 ### Wire requirements
 
-* ``review_ref`` MUST be a non-empty string, whether the event is forced or
-  not. A missing or blank ``review_ref`` is invalid even when ``force=True``.
+* ``validate_transition`` requires a non-empty ``review_ref``, whether the
+  event is forced or not: a missing or blank one is rejected even when
+  ``force=True``.
 * ``force`` is NOT required for ``in_review -> in_progress`` and
   ``approved -> in_progress`` (core edges). For ``for_review -> in_progress``
   an unforced event is rejected with ``Transition ... is not allowed``; the
@@ -178,7 +181,8 @@ mirrors it.
 ### Violation routing
 
 A missing ``review_ref`` produces a violation containing
-``requires review_ref``. Consumers MAY route on that substring.
+``requires review_ref``; the substring is a stable part of the violation
+text.
 
 ### Rationale
 
