@@ -11,9 +11,8 @@ help: ## Show available targets
 test-fast: ## Run the whole suite without coverage (~50s) — the implementer blast-radius run
 	uv run pytest --no-cov -q $(ARGS)
 
-# GitHub Actions are off programme-wide (PROGRAM.md §2), so the .github/workflows/ci.yml
-# 3.10/3.11/3.12 matrix never runs anywhere. test-floor is the one lane that actually
-# exercises the `requires-python = ">=3.10"` floor pyproject.toml promises — without it,
+# test-floor is the one lane that exercises the `requires-python = ">=3.10"` floor
+# pyproject.toml promises (ci.yml's `suite` runs it through test-full) — without it,
 # a version-sensitive guard (e.g. a trailing-Z datetime normalization that 3.12 accepts
 # unaided) can pass on the default interpreter while being dead code on 3.10
 # (spec-kitty-events#123). `uv run --python 3.10` downloads and caches the interpreter
@@ -24,7 +23,7 @@ test-fast: ## Run the whole suite without coverage (~50s) — the implementer bl
 test-floor: ## Run the whole suite on the declared support floor (Python 3.10)
 	UV_PROJECT_ENVIRONMENT=.venv-floor uv run --python 3.10.21 pytest --no-cov -q $(ARGS)
 
-test-full: test-floor lint test-gradle ## Run the whole suite with the configured coverage report — what the CI agent runs
+test-full: test-floor lint test-gradle ## Run the whole suite with the configured coverage report — what ci.yml's suite runs
 	uv run pytest $(ARGS)
 
 lint: ## Run the pinned ruff check gate, the formatter check, the version-amendment guard, the changelog fragment checks and the generated-index check

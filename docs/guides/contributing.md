@@ -49,7 +49,7 @@ open-kitty, and the re-run went with it.
   `main`. Never push to `main`.
 - **Run what you touched, plus the blast radius.** Run every test you write or change and the
   tests around it, and record in the PR the commands, their results, and what they leave
-  unverified. Do not run a whole-repo suite before opening the PR — that is the CI agent's job.
+  unverified. Do not run a whole-repo suite before opening the PR — that is ci.yml's `suite` job.
 - **Review in proportion to risk.** A change to envelopes, payload fields, schema versioning or
   conformance fixtures still needs a deliberate compatibility review (charter). The
   adversarial squad is a recommended way to carry out a review, not a mandated one. State the
@@ -63,7 +63,7 @@ open-kitty, and the re-run went with it.
 | Purpose | Command |
 |---|---|
 | Implementer blast-radius baseline | `make test-fast` |
-| Whole suite with coverage (CI agent only) | `make test-full` |
+| Whole suite with coverage (ci.yml's `suite` runs it) | `make test-full` |
 | Packaged conformance gate — **every PR** | `uv run pytest --pyargs spec_kitty_events.conformance` |
 | Lint (ruff, the version guard, the changelog fragment checks) | `make lint` |
 
