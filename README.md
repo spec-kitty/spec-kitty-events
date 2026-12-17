@@ -1,4 +1,4 @@
-<p align="center"><img src="site/src/assets/build-kitty.png" alt="Build Kitty" width="160"></p>
+<p align="center"><img src=".github/assets/readme-banner.png" alt="Events: a trustworthy record of what happened. Two bespectacled cats read the paper tape of a brass recording machine." width="100%"></p>
 
 # spec-kitty-events
 
