@@ -97,6 +97,9 @@ class GoldenSuiteTest {
     expectedMissions.put("malformed-rows/non-utf8-meta", DiagnosticCode.META_UNPARSEABLE);
     expectedMissions.put("malformed-rows/profile-source-null-mismatch", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/profile-source-unknown", DiagnosticCode.LEDGER_UNPARSEABLE);
+    expectedMissions.put("malformed-rows/non-string-annotation-wp-id", DiagnosticCode.LEDGER_UNPARSEABLE);
+    expectedMissions.put("malformed-rows/non-boolean-release-claim", DiagnosticCode.LEDGER_UNPARSEABLE);
+    expectedMissions.put("malformed-rows/float-annotation-at", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/invalid-json-line", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/invalid-utf8-ledger", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/missing-required-key", DiagnosticCode.LEDGER_UNPARSEABLE);

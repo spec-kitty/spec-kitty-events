@@ -8,6 +8,9 @@ import java.util.List;
  * ({@code specify_cli.status.store._partition_event_stream_from_text}) fed the single line; {@code malformed:invalid_row} is a
  * {@code StoreError} that is neither bad JSON nor a non-object (a missing key, an unknown lane or kind, a bad nested value).
  * Generated once from the oracle run; the raw lines are written with escapes only, so no control character is in this file.
+ * Re-run for #328 against core with spec-kitty-events 12.0.0 and the #298 reader rules (core 8a28cb63d with b14f7a69 merged): the
+ * non-string {@code wp_id} and non-boolean {@code release_runtime_claim} verdicts moved to {@code malformed:invalid_row}, and
+ * {@code part5} adds the float and flag shapes of those rules; every other verdict is unchanged.
  */
 final class OracleCases {
 
@@ -23,6 +26,7 @@ final class OracleCases {
     part2(cases);
     part3(cases);
     part4(cases);
+    part5(cases);
     return cases;
   }
 
@@ -39,7 +43,7 @@ final class OracleCases {
     cases.add(new Case("annotation-delta-int", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": 5, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "crash:AttributeError"));
     cases.add(new Case("annotation-delta-list", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": [], \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "crash:AttributeError"));
     cases.add(new Case("annotation-delta-null", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": null, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "crash:AttributeError"));
-    cases.add(new Case("annotation-delta-release-claim-string", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"release_runtime_claim\": \"no\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "annotation:WP09"));
+    cases.add(new Case("annotation-delta-release-claim-string", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"release_runtime_claim\": \"no\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "malformed:invalid_row"));
     cases.add(new Case("annotation-delta-review-empty", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"review\": {}}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "malformed:invalid_row"));
     cases.add(new Case("annotation-delta-review-missing-reason", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"review\": {\"at\": \"a\", \"actor\": \"b\", \"wp_id\": \"c\"}}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "malformed:invalid_row"));
     cases.add(new Case("annotation-delta-review-null", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"review\": null}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "annotation:WP09"));
@@ -90,11 +94,11 @@ final class OracleCases {
   }
 
   private static void part1(List<Case> cases) {
-    cases.add(new Case("annotation-wp-id-float", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": 1.5}", "annotation:1.5"));
-    cases.add(new Case("annotation-wp-id-int", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": 5}", "annotation:5"));
-    cases.add(new Case("annotation-wp-id-list", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": [1]}", "annotation:[1]"));
-    cases.add(new Case("annotation-wp-id-null", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": null}", "annotation:None"));
-    cases.add(new Case("annotation-wp-id-true", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": true}", "annotation:True"));
+    cases.add(new Case("annotation-wp-id-float", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": 1.5}", "malformed:invalid_row"));
+    cases.add(new Case("annotation-wp-id-int", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": 5}", "malformed:invalid_row"));
+    cases.add(new Case("annotation-wp-id-list", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": [1]}", "malformed:invalid_row"));
+    cases.add(new Case("annotation-wp-id-null", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": null}", "malformed:invalid_row"));
+    cases.add(new Case("annotation-wp-id-true", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": true}", "malformed:invalid_row"));
     cases.add(new Case("blank-empty", "", "blank"));
     cases.add(new Case("blank-fs-0x1c", "\u001c", "blank"));
     cases.add(new Case("blank-ideographic", "\u3000", "blank"));
@@ -310,10 +314,27 @@ final class OracleCases {
     cases.add(new Case("status-to-lane-int", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:00+00:00\", \"event_id\": \"01HXYZ0000000000000000000B\", \"evidence\": null, \"execution_mode\": \"worktree\", \"feature_slug\": \"x\", \"force\": false, \"from_lane\": \"planned\", \"reason\": null, \"review_ref\": null, \"to_lane\": 5, \"wp_id\": \"WP01\"}", "malformed:invalid_row"));
     cases.add(new Case("status-to-lane-null", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:00+00:00\", \"event_id\": \"01HXYZ0000000000000000000B\", \"evidence\": null, \"execution_mode\": \"worktree\", \"feature_slug\": \"x\", \"force\": false, \"from_lane\": \"planned\", \"reason\": null, \"review_ref\": null, \"to_lane\": null, \"wp_id\": \"WP01\"}", "malformed:invalid_row"));
     cases.add(new Case("status-to-lane-uninitialized", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:00+00:00\", \"event_id\": \"01HXYZ0000000000000000000B\", \"evidence\": null, \"execution_mode\": \"worktree\", \"feature_slug\": \"x\", \"force\": false, \"from_lane\": \"planned\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"uninitialized\", \"wp_id\": \"WP01\"}", "status"));
-    cases.add(new Case("status-wp-id-int", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:00+00:00\", \"event_id\": \"01HXYZ0000000000000000000B\", \"evidence\": null, \"execution_mode\": \"worktree\", \"feature_slug\": \"x\", \"force\": false, \"from_lane\": \"planned\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": 5}", "status"));
-    cases.add(new Case("status-wp-id-null", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:00+00:00\", \"event_id\": \"01HXYZ0000000000000000000B\", \"evidence\": null, \"execution_mode\": \"worktree\", \"feature_slug\": \"x\", \"force\": false, \"from_lane\": \"planned\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": null}", "status"));
+    cases.add(new Case("status-wp-id-int", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:00+00:00\", \"event_id\": \"01HXYZ0000000000000000000B\", \"evidence\": null, \"execution_mode\": \"worktree\", \"feature_slug\": \"x\", \"force\": false, \"from_lane\": \"planned\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": 5}", "malformed:invalid_row"));
+    cases.add(new Case("status-wp-id-null", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:00+00:00\", \"event_id\": \"01HXYZ0000000000000000000B\", \"evidence\": null, \"execution_mode\": \"worktree\", \"feature_slug\": \"x\", \"force\": false, \"from_lane\": \"planned\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": null}", "malformed:invalid_row"));
     cases.add(new Case("type-other-no-lane", "{\"type\":\"Other\"}", "malformed:invalid_row"));
     cases.add(new Case("type-retro-int", "{\"type\":5}", "malformed:invalid_row"));
   }
 
+  /** The scalar shapes of the #298 rules (float event_id, wp_id and at; non-string wp_id; non-boolean release_runtime_claim). */
+  private static void part5(List<Case> cases) {
+    cases.add(new Case("annotation-at-float", "{\"actor\": \"claude\", \"at\": 1.5, \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "malformed:invalid_row"));
+    cases.add(new Case("annotation-at-float-exponent", "{\"actor\": \"claude\", \"at\": 1e16, \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "malformed:invalid_row"));
+    cases.add(new Case("annotation-wp-id-float-exponent", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"note\": \"hello\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": 1e16}", "malformed:invalid_row"));
+    cases.add(new Case("annotation-delta-release-claim-int", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"release_runtime_claim\": 1}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "malformed:invalid_row"));
+    cases.add(new Case("annotation-delta-release-claim-false-int", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"release_runtime_claim\": 0}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "malformed:invalid_row"));
+    cases.add(new Case("annotation-delta-release-claim-null", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"release_runtime_claim\": null}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "annotation:WP09"));
+    cases.add(new Case("annotation-delta-release-claim-true", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"release_runtime_claim\": true}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "annotation:WP09"));
+    cases.add(new Case("annotation-delta-release-claim-false", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"release_runtime_claim\": false}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "annotation:WP09"));
+    cases.add(new Case("annotation-delta-release-claim-empty-string", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"release_runtime_claim\": \"\"}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "malformed:invalid_row"));
+    cases.add(new Case("annotation-delta-release-claim-list", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:01+00:00\", \"delta\": {\"release_runtime_claim\": []}, \"event_id\": \"01HXYZ0000000000000000000A\", \"kind\": \"annotation\", \"wp_id\": \"WP09\"}", "malformed:invalid_row"));
+    cases.add(new Case("status-wp-id-float", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:00+00:00\", \"event_id\": \"01HXYZ0000000000000000000B\", \"evidence\": null, \"execution_mode\": \"worktree\", \"feature_slug\": \"x\", \"force\": false, \"from_lane\": \"planned\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": 1.5}", "malformed:invalid_row"));
+    cases.add(new Case("status-wp-id-true", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:00+00:00\", \"event_id\": \"01HXYZ0000000000000000000B\", \"evidence\": null, \"execution_mode\": \"worktree\", \"feature_slug\": \"x\", \"force\": false, \"from_lane\": \"planned\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": true}", "malformed:invalid_row"));
+    cases.add(new Case("status-event-id-float", "{\"actor\": \"claude\", \"at\": \"2026-02-08T12:00:00+00:00\", \"event_id\": 1.5, \"evidence\": null, \"execution_mode\": \"worktree\", \"feature_slug\": \"x\", \"force\": false, \"from_lane\": \"planned\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": \"WP01\"}", "malformed:invalid_row"));
+    cases.add(new Case("status-at-float", "{\"actor\": \"claude\", \"at\": 1.5, \"event_id\": \"01HXYZ0000000000000000000B\", \"evidence\": null, \"execution_mode\": \"worktree\", \"feature_slug\": \"x\", \"force\": false, \"from_lane\": \"planned\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": \"WP01\"}", "malformed:invalid_row"));
+  }
 }

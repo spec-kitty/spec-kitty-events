@@ -390,12 +390,23 @@ class LedgerLineDecoderTest {
   }
 
   @Test
-  void anAnnotationsWpIdIsStrCoercedLikePythonsStrOfTheValue() {
-    assertThat(kindOf(annotation("5", "{}"))).isEqualTo(new LineKind.Annotation("5"));
-    assertThat(kindOf(annotation("null", "{}"))).isEqualTo(new LineKind.Annotation("None"));
-    assertThat(kindOf(annotation("true", "{}"))).isEqualTo(new LineKind.Annotation("True"));
-    assertThat(kindOf(annotation("false", "{}"))).isEqualTo(new LineKind.Annotation("False"));
-    assertThat(kindOf(annotation("123456789012345678901234567890", "{}"))).isEqualTo(new LineKind.Annotation("123456789012345678901234567890"));
+  void anAnnotationsWpIdMustBeTextAsTheContractTypesIt() {
+    // #298 / #328 (operator re-ruling of 2026-12-01): a non-string wp_id is refused, not str()-coerced.
+    for (String wpId : List.of("5", "null", "true", "false", "1.5", "1e16", "123456789012345678901234567890", "[1]", "{}")) {
+      assertThat(kindOf(annotation(wpId, "{}"))).as(wpId).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
+    }
+    assertThat(kindOf(annotation("\"5\"", "{}"))).isEqualTo(new LineKind.Annotation("5"));
+  }
+
+  @Test
+  void anAnnotationsAtThatIsAJsonFloatIsRefusedAndAnyOtherAtIsNotRead() {
+    // #298 / #328: a float at is refused; Python str()-coerces any other at, and the codec does not read it.
+    for (String at : List.of("1.5", "1e16", "NaN")) {
+      assertThat(kindOf(annotation("\"WP09\"", "{}").replace("\"2026-02-08T12:00:01+00:00\"", at))).as(at).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
+    }
+    for (String at : List.of("5", "null", "\"not a date\"")) {
+      assertThat(kindOf(annotation("\"WP09\"", "{}").replace("\"2026-02-08T12:00:01+00:00\"", at))).as(at).isEqualTo(new LineKind.Annotation("WP09"));
+    }
   }
 
   @Test
@@ -480,12 +491,14 @@ class LedgerLineDecoderTest {
   void anAnnotationDeltaIsValidatedLikeWPInnerStateDeltaFromDict() {
     for (String ok : List.of("{}", "{\"subtasks\":{\"T001\":\"done\"}}", "{\"subtasks\":null}", "{\"review\":{\"at\":\"a\",\"actor\":\"b\",\"wp_id\":\"c\",\"reason\":\"d\"}}", "{\"review\":null}", "{\"review\":{\"at\":null,\"actor\":null,\"wp_id\":null,\"reason\":null}}",
         "{\"shell_pid\":12}", "{\"shell_pid\":\"12\"}", "{\"shell_pid\":\" +1_2 \"}", "{\"shell_pid\":1.5}", "{\"shell_pid\":true}", "{\"shell_pid\":null}", "{\"shell_pid\":\"\u0661\u0662\"}",
-        "{\"tracker_refs\":[\"a\"]}", "{\"tracker_refs\":\"ab\"}", "{\"tracker_refs\":{\"a\":1}}", "{\"tracker_refs_replace\":[]}", "{\"release_runtime_claim\":\"no\"}", "{\"agent\":5,\"role\":[1],\"model\":{\"a\":1}}", "{\"zzz\":1}")) {
+        "{\"tracker_refs\":[\"a\"]}", "{\"tracker_refs\":\"ab\"}", "{\"tracker_refs\":{\"a\":1}}", "{\"tracker_refs_replace\":[]}", "{\"release_runtime_claim\":true}", "{\"release_runtime_claim\":false}", "{\"release_runtime_claim\":null}", "{\"agent\":5,\"role\":[1],\"model\":{\"a\":1}}", "{\"zzz\":1}")) {
       assertThat(kindOf(annotation("\"WP09\"", ok))).as(ok).isEqualTo(new LineKind.Annotation("WP09"));
     }
     for (String bad : List.of("{\"subtasks\":{\"T001\":\"finished\"}}", "{\"subtasks\":[\"a\"]}", "{\"subtasks\":\"x\"}", "{\"review\":{}}", "{\"review\":{\"at\":\"a\",\"actor\":\"b\",\"wp_id\":\"c\"}}", "{\"review\":\"x\"}",
         "{\"shell_pid\":\"abc\"}", "{\"shell_pid\":\"1__2\"}", "{\"shell_pid\":\"_12\"}", "{\"shell_pid\":\"\"}", "{\"shell_pid\":[]}", "{\"shell_pid\":{}}", "{\"shell_pid\":NaN}", "{\"shell_pid\":Infinity}",
-        "{\"tracker_refs\":5}", "{\"tracker_refs\":true}", "{\"tracker_refs_replace\":5}", "{\"tracker_refs\":1.5}", "5", "null", "[]", "\"x\"")) {
+        "{\"tracker_refs\":5}", "{\"tracker_refs\":true}", "{\"tracker_refs_replace\":5}", "{\"tracker_refs\":1.5}", "5", "null", "[]", "\"x\"",
+        // #298 / #328: release_runtime_claim is a boolean or null; anything else is refused, not bool()-coerced.
+        "{\"release_runtime_claim\":\"no\"}", "{\"release_runtime_claim\":1}", "{\"release_runtime_claim\":0}", "{\"release_runtime_claim\":\"\"}")) {
       assertThat(kindOf(annotation("\"WP09\"", bad))).as(bad).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
     }
   }
