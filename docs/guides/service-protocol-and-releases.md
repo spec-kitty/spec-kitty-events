@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the two release lines, the service-v* assets and tarball layouts, how core pins a release, and how to cut one.'
 doc_status: active
-updated: 2026-12-16T00:00:00Z
+updated: 2026-12-17T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -20,7 +20,7 @@ related:
 > - Its write core (#160, #161) ships from `service-v0.1.0-rc.3`, the release core's binding
 >   (#6195) pins. `checkout_append` is served (durable, byte-exact status appends), and
 >   `coordination_ref_commit` waits for migration step 4. See
->   [`service/command-cli/README.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/command-cli/README.md).
+>   [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md).
 > - The rc line so far:
 >   - `service-v0.1.0-rc.1` carries the read service only.
 >   - `service-v0.1.0-rc.2` adds the `command-cli` assets
@@ -35,8 +35,8 @@ This page is the how-to. The reasons are in the architecture pages and the ADRs 
 The protocol is decided by core
 [ADR 2026-10-27-1](https://github.com/spec-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md)
 and written down in
-[`contracts/mission-write`](https://github.com/spec-kitty/spec-kitty-events/tree/main/contracts/mission-write),
-whose [launcher contract](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md)
+[`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write),
+whose [launcher contract](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md)
 records the process lifecycle. The
 [write-service protocol](../architecture/services/write-service-protocol.md) page explains
 it, including the launcher process contract the operator accepted on 2026-10-29 (start,
@@ -111,7 +111,7 @@ means durable: for `checkout_append`, one `O_APPEND` write and one `fsync` (plus
 directory sync when the log is created), rolled back and refused `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`
 on a failed write. A refused write wrote nothing. A torn tail is refused by every write, and it is
 repaired only by the explicit repair operation (`POST /api/v1/missions/{missionId}/status-log-repairs`,
-[#222](https://github.com/spec-kitty/spec-kitty-events/issues/222)). The repair is never part of a write.
+[#222](https://github.com/open-kitty/spec-kitty-events/issues/222)). The repair is never part of a write.
 `coordination_ref_commit` answers `422 WRITE_LOCATION_UNVERIFIED` until migration step 4, and
 `statusCommit` stays null.
 
@@ -119,7 +119,7 @@ The client-side checks that stay advisory (C-004) are `move-task`'s agent-mismat
 lane-specific for-review commit gate; they run above core's emit pipeline and do not replace the
 service's checks. The full check order, the refusals and the deliberate divergences from core
 are in [write-service protocol](../architecture/services/write-service-protocol.md) and
-[`service/command-cli/README.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/command-cli/README.md).
+[`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md).
 
 ## Releases
 
@@ -204,7 +204,7 @@ only by a reviewed PR. It never fetches by a moving reference (no `latest`, no b
   `contract-tools-<ver>.tar.gz` instead of a source checkout:
 
   ```bash
-  gh release download "service-v${ver}" --repo spec-kitty/spec-kitty-events \
+  gh release download "service-v${ver}" --repo open-kitty/spec-kitty-events \
     --pattern "contract-tools-${ver}.tar.gz" --dir "$RUNNER_TEMP"
   echo "${PINNED_SHA256}  $RUNNER_TEMP/contract-tools-${ver}.tar.gz" | sha256sum -c -
   tar -xzf "$RUNNER_TEMP/contract-tools-${ver}.tar.gz" -C "$RUNNER_TEMP"
@@ -254,9 +254,11 @@ A core change that needs a new package and a new service release bumps both pins
    latest. An existing release of the tag fails the step; a release is never replaced.
 6. **Verify** the published release: download every asset, run
    `sha256sum --check --strict SHA256SUMS` and
-   `gh attestation verify <asset> --repo spec-kitty/spec-kitty-events --signer-workflow spec-kitty/spec-kitty-events/.github/workflows/service-release.yml --source-ref refs/tags/<tag>`
+   `gh attestation verify <asset> --repo open-kitty/spec-kitty-events --signer-workflow open-kitty/spec-kitty-events/.github/workflows/service-release.yml --source-ref refs/tags/<tag>`
    for each non-checksum asset. The signer and ref flags matter: `--repo` alone accepts an
-   attestation from any workflow or branch in the repository.
+   attestation from any workflow or branch in the repository. The `service-v0.1.0-rc.1` to
+   `rc.4` prereleases predate the move to `open-kitty` and have no attestation found under it
+   ([Running the service](./running-the-service.md#run-a-release), #341).
    After publishing, run the release-protection audit by hand; it must stay green (see
    [Run and read the audit](#run-and-read-the-audit)).
 7. **Hand the pins to core**: the tag, the asset names and their sha256 sums.
@@ -294,10 +296,10 @@ environment makes GitHub create it with no protection.
 Check the result with read-only calls:
 
 ```bash
-gh api repos/spec-kitty/spec-kitty-events/environments/service-release \
+gh api repos/open-kitty/spec-kitty-events/environments/service-release \
   --jq '{reviewers: [.protection_rules[] | select(.type=="required_reviewers") | .reviewers[].reviewer.login], policy: .deployment_branch_policy}'
-gh api repos/spec-kitty/spec-kitty-events/environments/service-release/deployment-branch-policies --jq '.branch_policies[] | {name, type}'
-gh api repos/spec-kitty/spec-kitty-events/rulesets --jq '.[] | {id, name, target, enforcement}'
+gh api repos/open-kitty/spec-kitty-events/environments/service-release/deployment-branch-policies --jq '.branch_policies[] | {name, type}'
+gh api repos/open-kitty/spec-kitty-events/rulesets --jq '.[] | {id, name, target, enforcement}'
 ```
 
 ### Release-protection posture
@@ -307,13 +309,13 @@ and what covers it. The audit (`release-protection-audit.yml`, daily and read-on
 
 | Vector | Control | Status | Check it |
 |---|---|---|---|
-| A workflow on any pushed branch requests `contents: write` and runs `gh release create` on an existing `service-v*` tag (#152, #221). | The audit checks every `service-v*` release's author and verifies every non-checksum asset's attestation: it must be signed by exactly `service-release.yml` running at `refs/tags/<tag>`. A final release that fails turns the run red. A pass proves that workflow file signed the asset at that tag, not that the `service-release` environment approved it. Consumers verify downloads with the step 5 command ([Cut a release](#cut-a-release)) and core pins by sha256. That command's `--signer-workflow` is a prefix match; the audit pins the exact identity with `--cert-identity https://github.com/spec-kitty/spec-kitty-events/.github/workflows/service-release.yml@refs/tags/<tag>`, which consumers can use too (#253). | **Detected, not prevented.** GitHub has no rule that restricts who creates a release. | The audit run; the step 5 command for each asset. |
+| A workflow on any pushed branch requests `contents: write` and runs `gh release create` on an existing `service-v*` tag (#152, #221). | The audit checks every `service-v*` release's author and verifies every non-checksum asset's attestation: it must be signed by exactly `service-release.yml` running at `refs/tags/<tag>`. A final release that fails turns the run red. A pass proves that workflow file signed the asset at that tag, not that the `service-release` environment approved it. Consumers verify downloads with the step 5 command ([Cut a release](#cut-a-release)) and core pins by sha256. That command's `--signer-workflow` is a prefix match; the audit pins the exact identity with `--cert-identity https://github.com/open-kitty/spec-kitty-events/.github/workflows/service-release.yml@refs/tags/<tag>`, which consumers can use too (#253). | **Detected, not prevented.** GitHub has no rule that restricts who creates a release. | The audit run; the step 5 command for each asset. |
 | Settings drift: someone loosens the `service-release` environment, or changes, disables, adds or deletes a ruleset. | The audit compares the live settings with `scripts/release/release-protection-expected.json`. | **Detected daily, not prevented.** It does not see the bypass lists (below), branch protection, the Actions default token permissions, or any environment other than `service-release` beyond its name. | The audit run. |
 | A `service-v*` tag is moved or deleted after release. | The `service-release-tags` ruleset (item 2 above) plus `publish`'s re-check that the tag still names the built commit. | Controlled. | The ruleset list in the check commands above. |
-| The `main` ruleset needs 0 approving reviews and `stijn-dejongh` can bypass it, so the `gate`'s ancestor-of-`main` check is only as strong as what reaches `main`. | Compensating control: the audit. | **Accepted risk, D5.** Signed off by `stijn-dejongh` on 2026-11-09 (#239). Revisit when a second maintainer exists. | `gh api repos/spec-kitty/spec-kitty-events/rulesets/26558116 --jq '.rules'` (the `pull_request` rule's `required_approving_review_count`), plus the bypass check in the last row. |
+| The `main` ruleset needs 0 approving reviews and `stijn-dejongh` can bypass it, so the `gate`'s ancestor-of-`main` check is only as strong as what reaches `main`. | Compensating control: the audit. | **Accepted risk, D5.** Signed off by `stijn-dejongh` on 2026-11-09 (#239). Revisit when a second maintainer exists. | `gh api repos/open-kitty/spec-kitty-events/rulesets/26558116 --jq '.rules'` (the `pull_request` rule's `required_approving_review_count`), plus the bypass check in the last row. |
 | The PR-lane canary (`ci-pr-lane-canary.yml`) mints a `spec-kitty-factory-ci` App token for every repository the org-wide installation reaches. | None in this repository. The workflow stays as is. | **Accepted risk, D7.** Signed off by `stijn-dejongh` on 2026-11-11 (#239; decision record `DM-01M755JB9N018XSX5VJ39HQRXP`). Revisit when the App installation is narrowed or the canary moves to the planning repo. | The App installation's scope, by hand. |
-| The `service-release` environment lets the maintainer who pushes a `service-v*` tag approve its `publish`, and lets administrators bypass the approval, so the approval is not a second person's check. | The `service-v*` tag ruleset restricts tag creation to `stijn-dejongh` and the `admins` team; its bypass list is checked by hand only (D6). The `gate` job's ancestor-of-`main` check is only as strong as D5. The audit expects exactly this posture and reports any change to it. | **Accepted risk, D9.** Signed off by `stijn-dejongh` on 2026-12-12 (#329). With one maintainer, *Prevent self-review* made every release unapprovable (it blocked rc.3). Combined with D5, one account controls the whole path from `main` through the tag and the approval to `publish`. Revisit when a second maintainer exists: turn *Prevent self-review* on and admin bypass off, then regenerate the expected file. | `gh api repos/spec-kitty/spec-kitty-events/environments/service-release --jq '{can_admins_bypass, prevent_self_review: [.protection_rules[] \| select(.type=="required_reviewers") \| .prevent_self_review]}'` |
-| The rulesets' bypass lists. The audit's read-only token cannot read them (`bypass_actors` comes back null), so adding a bypass actor is not detected. | None in the audit. | **Accepted risk, D6.** Signed off by `stijn-dejongh` on 2026-11-11 (#239; decision record `DM-01M755J5E9J11CFV1JEA9T2X1A`). Revisit if GitHub exposes the lists to read tokens. | Run by hand with an admin login: `gh api repos/spec-kitty/spec-kitty-events/rulesets/<id> --jq '.bypass_actors'` for `26558116` and `26752412`. Expected: `main` → the user `stijn-dejongh` (always); `service-release-tags` → the `admins` team and `stijn-dejongh` (always). |
+| The `service-release` environment lets the maintainer who pushes a `service-v*` tag approve its `publish`, and lets administrators bypass the approval, so the approval is not a second person's check. | The `service-v*` tag ruleset restricts tag creation to `stijn-dejongh` and the `admins` team; its bypass list is checked by hand only (D6). The `gate` job's ancestor-of-`main` check is only as strong as D5. The audit expects exactly this posture and reports any change to it. | **Accepted risk, D9.** Signed off by `stijn-dejongh` on 2026-12-12 (#329). With one maintainer, *Prevent self-review* made every release unapprovable (it blocked rc.3). Combined with D5, one account controls the whole path from `main` through the tag and the approval to `publish`. Revisit when a second maintainer exists: turn *Prevent self-review* on and admin bypass off, then regenerate the expected file. | `gh api repos/open-kitty/spec-kitty-events/environments/service-release --jq '{can_admins_bypass, prevent_self_review: [.protection_rules[] \| select(.type=="required_reviewers") \| .prevent_self_review]}'` |
+| The rulesets' bypass lists. The audit's read-only token cannot read them (`bypass_actors` comes back null), so adding a bypass actor is not detected. | None in the audit. | **Accepted risk, D6.** Signed off by `stijn-dejongh` on 2026-11-11 (#239; decision record `DM-01M755J5E9J11CFV1JEA9T2X1A`). Revisit if GitHub exposes the lists to read tokens. | Run by hand with an admin login: `gh api repos/open-kitty/spec-kitty-events/rulesets/<id> --jq '.bypass_actors'` for `26558116` and `26752412`. Expected: `main` → the user `stijn-dejongh` (always); `service-release-tags` → the `admins` team and `stijn-dejongh` (always). |
 | A published release's assets are replaced, or assets are added to it later. | The audit re-verifies every asset's digest and attestation each day. | **Detected daily, not prevented.** *Immutable releases* (Settings → General → Releases) would prevent it; it is off today. | The audit run. |
 | The audit itself is silenced: the workflow is disabled, its scheduled run is cancelled, or someone dispatches it from a branch with an edited script. | Trust only `schedule` runs and dispatch runs on `main`. A missing or cancelled daily run on `main` is itself a red signal. | **Residual risk, not yet signed off** (anyone with write access can do this; the audit cannot stop it; #254). | Actions → release-protection-audit, filtered to `main`. |
 
@@ -327,7 +329,7 @@ Run the audit by hand from Actions → release-protection-audit → Run workflow
 To check the settings locally (read-only, with a `gh` login that can read the repository):
 
 ```bash
-python3 scripts/release/release_protection_audit.py --repo spec-kitty/spec-kitty-events \
+python3 scripts/release/release_protection_audit.py --repo open-kitty/spec-kitty-events \
   --expected scripts/release/release-protection-expected.json --skip-releases
 ```
 

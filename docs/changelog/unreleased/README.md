@@ -46,7 +46,7 @@ section: Added
   No headings. Name repository files in backticks (`docs/adr/…`). A Markdown link must work
   from where the entry is read: `CHANGELOG.md` sits at the repository root, but
   `service/CHANGELOG.md` does not, so a service fragment links with a full
-  `https://github.com/spec-kitty/spec-kitty-events/blob/main/…` URL, never a relative path.
+  `https://github.com/open-kitty/spec-kitty-events/blob/main/…` URL, never a relative path.
 - Do **not** add entries to `## [Unreleased]` in `CHANGELOG.md` or `service/CHANGELOG.md`:
   `make lint` fails a pull request that changes either one's `###` subsections by hand
   (`scripts/changelog.py guard`, compared with the branch's merge-base, so a branch that is
