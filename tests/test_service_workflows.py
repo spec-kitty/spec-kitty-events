@@ -233,14 +233,70 @@ def test_gate_needs_every_job_and_tolerates_skips() -> None:
     assert "success|skipped" in script
 
 
-def test_native_matrix_covers_the_four_targets() -> None:
-    include = _load(SERVICE)["jobs"]["native"]["strategy"]["matrix"]["include"]
-    assert {(i["target"], i["runner"]) for i in include} == {
-        ("linux-x64", "ubuntu-24.04"),
-        ("linux-arm64", "ubuntu-24.04-arm"),
-        ("macos-arm64", "macos-15"),
-        ("windows-x64", "windows-2025"),
+FOUR_TARGETS = {
+    ("linux-x64", "ubuntu-24.04", ""),
+    ("linux-arm64", "ubuntu-24.04-arm", ""),
+    ("macos-arm64", "macos-15", ""),
+    ("windows-x64", "windows-2025", ".exe"),
+}
+
+
+def _native_targets(event: str, tmp_path: Path) -> set[tuple[str, str, str]]:
+    """Run detect's "Choose the native targets" step for ``event``; the matrix it outputs."""
+    import json
+
+    steps = _load(SERVICE)["jobs"]["detect"]["steps"]
+    step = next(s for s in steps if s.get("name") == "Choose the native targets")
+    out = tmp_path / "github_output"
+    out.write_text("", encoding="utf-8")
+    script = tmp_path / "step.sh"
+    script.write_text(step["run"], encoding="utf-8")
+    env = {
+        **os.environ,
+        "EVENT": event,
+        "GITHUB_OUTPUT": str(out),
+        "GITHUB_STEP_SUMMARY": os.devnull,
     }
+    subprocess.run(["bash", "--noprofile", "--norc", "-e", str(script)], env=env, check=True)
+    line = next(
+        ln
+        for ln in out.read_text(encoding="utf-8").splitlines()
+        if ln.startswith("native-targets=")
+    )
+    return {(i["target"], i["runner"], i["exe"]) for i in json.loads(line.split("=", 1)[1])}
+
+
+@pytest.mark.skipif(
+    shutil.which("bash") is None or shutil.which("jq") is None, reason="bash or jq missing"
+)
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch", "schedule"])
+def test_native_legs_cover_the_four_targets_outside_pull_requests(
+    event: str, tmp_path: Path
+) -> None:
+    # The main push after a merge, a dispatch and the service-release call (its event is the tag
+    # push) build every release target, so a release stays gated on every platform (#341).
+    assert _native_targets(event, tmp_path) == FOUR_TARGETS
+
+
+@pytest.mark.skipif(
+    shutil.which("bash") is None or shutil.which("jq") is None, reason="bash or jq missing"
+)
+def test_a_pull_request_builds_the_native_legs_on_linux_x64_only(tmp_path: Path) -> None:
+    # Captain's ruling of 2026-12-17 (#341): platform-specific native regressions are caught on
+    # main after the merge; the PR keeps one native leg so the image itself is still checked.
+    assert _native_targets("pull_request", tmp_path) == {("linux-x64", "ubuntu-24.04", "")}
+
+
+def test_both_native_jobs_take_their_matrix_from_detect() -> None:
+    jobs = _load(SERVICE)["jobs"]
+    assert jobs["detect"]["outputs"]["native-targets"] == (
+        "${{ steps.targets.outputs.native-targets }}"
+    )
+    for name in ("native", "native-command-cli"):
+        assert jobs[name]["strategy"]["matrix"]["include"] == (
+            "${{ fromJSON(needs.detect.outputs.native-targets) }}"
+        ), name
+        assert "detect" in jobs[name]["needs"], name
 
 
 def test_native_legs_enforce_the_tagged_test_floor() -> None:
@@ -432,16 +488,8 @@ def test_the_write_service_ships_four_natives_and_a_jar() -> None:
     )
 
 
-def test_command_cli_native_matrix_covers_the_four_targets() -> None:
-    job = _load(SERVICE)["jobs"]["native-command-cli"]
-    include = job["strategy"]["matrix"]["include"]
-    assert {(i["target"], i["runner"], i["exe"]) for i in include} == {
-        ("linux-x64", "ubuntu-24.04", ""),
-        ("linux-arm64", "ubuntu-24.04-arm", ""),
-        ("macos-arm64", "macos-15", ""),
-        ("windows-x64", "windows-2025", ".exe"),
-    }
-    assert job["strategy"]["fail-fast"] is False
+def test_command_cli_native_legs_never_fail_fast() -> None:
+    assert _load(SERVICE)["jobs"]["native-command-cli"]["strategy"]["fail-fast"] is False
 
 
 def test_command_cli_native_legs_test_smoke_and_upload_for_the_release() -> None:

@@ -86,6 +86,8 @@ jobs:
       run: ${{ steps.changes.outputs.run }}
       core-sha: ${{ steps.detect.outputs.core-sha }}
       core-repository: ${{ steps.detect.outputs.core-repository }}
+      # The native and native-command-cli matrix (JSON), from the "Choose the native targets" step.
+      native-targets: ${{ steps.targets.outputs.native-targets }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -119,6 +121,27 @@ jobs:
             fi
             echo "core-repository=$repo" >> "$GITHUB_OUTPUT"
           fi
+      # The native legs (#341, Captain's ruling of 2026-12-17). A pull request builds and tests the
+      # native images on linux-x64 only; every other event, the main push after a merge,
+      # workflow_dispatch and the service-release call (whose event is the tag push), runs all four
+      # targets, so a release stays gated on every platform. Trade-off: a regression specific to
+      # linux-arm64, macos-arm64 or windows-x64 (the image failing to compile there, its tagged
+      # native tests, golden digests or the command-cli launcher contract) is caught on main after
+      # the merge, not on the PR. Hosted runners are shared org-wide and macOS slots are scarce.
+      - name: Choose the native targets
+        id: targets
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          all='[{"runner":"ubuntu-24.04","target":"linux-x64","exe":""},{"runner":"ubuntu-24.04-arm","target":"linux-arm64","exe":""},{"runner":"macos-15","target":"macos-arm64","exe":""},{"runner":"windows-2025","target":"windows-x64","exe":".exe"}]'
+          if [ "$EVENT" = pull_request ]; then
+            targets="$(printf '%s' "$all" | jq -c '[.[] | select(.target == "linux-x64")]')"
+          else
+            targets="$all"
+          fi
+          echo "native-targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "native targets ($EVENT): $(printf '%s' "$targets" | jq -r 'map(.target) | join(", ")')" >> "$GITHUB_STEP_SUMMARY"
       - name: Decide whether the change touches the Gradle build
         id: changes
         env:
@@ -262,19 +285,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ubuntu-24.04
-            target: linux-x64
-            exe: ""
-          - runner: ubuntu-24.04-arm
-            target: linux-arm64
-            exe: ""
-          - runner: macos-15
-            target: macos-arm64
-            exe: ""
-          - runner: windows-2025
-            target: windows-x64
-            exe: ".exe"
+        # The targets come from detect: all four outside pull requests, linux-x64 only on a PR (#341).
+        include: ${{ fromJSON(needs.detect.outputs.native-targets) }}
     defaults:
       run:
         shell: bash
@@ -409,19 +421,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ubuntu-24.04
-            target: linux-x64
-            exe: ""
-          - runner: ubuntu-24.04-arm
-            target: linux-arm64
-            exe: ""
-          - runner: macos-15
-            target: macos-arm64
-            exe: ""
-          - runner: windows-2025
-            target: windows-x64
-            exe: ".exe"
+        # The targets come from detect: all four outside pull requests, linux-x64 only on a PR (#341).
+        include: ${{ fromJSON(needs.detect.outputs.native-targets) }}
     defaults:
       run:
         shell: bash
