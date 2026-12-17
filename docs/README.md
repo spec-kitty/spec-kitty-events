@@ -27,9 +27,9 @@ The repository also ships the two **events-domain services** — the `mission-st
 service and the `command-cli` write service — on their own `service-v*` release line; see
 [Service APIs](/api/services/).
 
-This tree follows the [doc-kitty](https://github.com/spec-kitty/doc-kitty) convention: each
+This tree follows the [doc-kitty](https://github.com/open-kitty/doc-kitty) convention: each
 section's `README.md` is its index and carries frontmatter, and the sections are registered
-in [`_meta/sections.yaml`](https://github.com/spec-kitty/spec-kitty-events/blob/main/docs/_meta/sections.yaml).
+in [`_meta/sections.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/_meta/sections.yaml).
 
 ## Start here
 
@@ -62,8 +62,8 @@ in [`_meta/sections.yaml`](https://github.com/spec-kitty/spec-kitty-events/blob/
 The docs explain and link; the normative contract lives in code and in the repository-root
 policy files:
 
-- The durable, governing contracts: [`contracts/`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/README.md).
+- The durable, governing contracts: [`contracts/`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/README.md).
 - The public compatibility policy and the single declaration of the current package version:
-  [`COMPATIBILITY.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/COMPATIBILITY.md).
-- The full release history: [`CHANGELOG.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/CHANGELOG.md).
-- The canonical models: [`src/spec_kitty_events/`](https://github.com/spec-kitty/spec-kitty-events/tree/main/src/spec_kitty_events).
+  [`COMPATIBILITY.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/COMPATIBILITY.md).
+- The full release history: [`CHANGELOG.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/CHANGELOG.md).
+- The canonical models: [`src/spec_kitty_events/`](https://github.com/open-kitty/spec-kitty-events/tree/main/src/spec_kitty_events).

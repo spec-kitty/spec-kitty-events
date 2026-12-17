@@ -70,7 +70,7 @@ run the tests, or `make lint` (`--check`) and
 `tests/test_docs_index.py::test_the_repository_indexes_are_committed_empty_and_generate`
 fail. A new changelog page or ADR therefore needs no README edit,
 and parallel pull requests never collide on an index
-([#176](https://github.com/spec-kitty/spec-kitty-events/issues/176)).
+([#176](https://github.com/open-kitty/spec-kitty-events/issues/176)).
 
 Diagrams render at **build time**: Mermaid through a Playwright Chromium,
 schematic/PlantUML diagrams through the PlantUML server named by
@@ -106,7 +106,7 @@ the built-link check catches a broken route after the build.
 ## Sections and the navbar
 
 The sidebar order, labels and section types come from
-[`docs/_meta/sections.yaml`](https://github.com/spec-kitty/spec-kitty-events/blob/main/docs/_meta/sections.yaml),
+[`docs/_meta/sections.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/_meta/sections.yaml),
 not the folder layout — edit that file to add or reorder a section. Each section's `README.md`
 is its index and carries frontmatter; the required fields are `title`, `description`,
 `doc_status` and `updated`.

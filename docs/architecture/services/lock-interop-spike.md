@@ -12,7 +12,7 @@ kind: Reference
 > copied here from core at `824fdca1cd9d6f7d8e714942f6dae259afe0c6f9`, without its history (#207). Its evidence was recorded in
 > core's CI, before cutover. File paths under `src/`, `scripts/` and `tests/` are core paths,
 > and bare issue numbers are core issues. The ADR it cites is core's
-> [2026-10-22-1](https://github.com/spec-kitty/spec-kitty/blob/824fdca1cd9d6f7d8e714942f6dae259afe0c6f9/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md).
+> [2026-10-22-1](https://github.com/open-kitty/spec-kitty/blob/824fdca1cd9d6f7d8e714942f6dae259afe0c6f9/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md).
 > The findings and follow-ups are the state at spike time, and some follow-ups have since been done.
 > See [event-log lock and append](./event-log-lock-and-append.md) for the design it supports.
 
@@ -58,7 +58,7 @@ A run is **GO** when both cross-holding checks exclude, the Java writer found th
 
 ## Evidence
 
-CI run [40557031791](https://github.com/spec-kitty/spec-kitty/actions/runs/40557031791) (head `21751d8`); all three `lock-interop` jobs passed, including the guard that requires one recorded result per Java lock.
+CI run [40557031791](https://github.com/open-kitty/spec-kitty/actions/runs/40557031791) (head `21751d8`); all three `lock-interop` jobs passed, including the guard that requires one recorded result per Java lock.
 
 | OS | Java lock vs Python lock | Python holds: Java excluded | Java holds: Python excluded | overlaps / rounds | contended (Java / Python) | refused / rows | intact / Python reader / Java reader | switches (cross-language / all) | verdict |
 |---|---|---|---|---|---|---|---|---|---|

@@ -16,7 +16,7 @@ promises. The event families the payloads belong to are in [Event families](/eve
 section is the machinery around them.
 
 The normative contract lives in code (`src/spec_kitty_events/`) and in the repository-root
-[`contracts/`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/README.md)
+[`contracts/`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/README.md)
 policy files. These pages explain and link to them; where a page summarises a durable
 contract, that root file governs.
 

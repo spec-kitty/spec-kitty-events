@@ -10,8 +10,8 @@ kind: Explanation
 # Event-log lock and append
 
 > **Where this code lives.** The code described here lives in this repository, under
-> [`service/`](https://github.com/spec-kitty/spec-kitty-events/tree/main/service) and
-> [`contracts/`](https://github.com/spec-kitty/spec-kitty-events/tree/main/contracts),
+> [`service/`](https://github.com/open-kitty/spec-kitty-events/tree/main/service) and
+> [`contracts/`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts),
 > imported from core at `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with its history
 > ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md)). Citations of those files
 > point here; citations of what stays in core (its ADRs, the CLI, the Python appenders) point
@@ -25,7 +25,7 @@ must hold across languages
 
 ## The lock the Python appender takes
 
-[`src/kernel/event_log_append.py`](https://github.com/spec-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/src/kernel/event_log_append.py)
+[`src/kernel/event_log_append.py`](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/src/kernel/event_log_append.py)
 is the one interim lock contract for every event log except `status.events.jsonl` and
 `canonical-events.jsonl` (#6606). In its own words:
 
@@ -42,14 +42,14 @@ is the one interim lock contract for every event log except `status.events.jsonl
    A short or failed write cuts the log back to its size before the write.
 
 The OS lock under it is in
-[`src/kernel/locks.py`](https://github.com/spec-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/src/kernel/locks.py):
+[`src/kernel/locks.py`](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/src/kernel/locks.py):
 `fcntl.flock` on POSIX and `msvcrt.locking` on Windows. `status.events.jsonl` keeps the
 Mission status lock (`<key>.status.lock`), built on the same primitive.
 
 ## The Java side
 
 The `event-log` library's `adapter.out.ledger` package holds the Java half
-([README, "Package layout"](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/README.md)):
+([README, "Package layout"](https://github.com/open-kitty/spec-kitty-events/blob/main/service/README.md)):
 
 - **`LedgerLocks.forThisOs()`** picks `flock(2)` through the Foreign Function and Memory
   API on Linux and macOS, and `FileChannel.lock` on Windows, so it excludes the CLI's
@@ -77,7 +77,7 @@ The #160 work added the status-log appender as a fourth package, `adapter.out.st
 ### What the lock-interop spike found (#6193)
 
 Verdict: **GO** on all three operating systems, from CI run
-[40557031791](https://github.com/spec-kitty/spec-kitty/actions/runs/40557031791) (the
+[40557031791](https://github.com/open-kitty/spec-kitty/actions/runs/40557031791) (the
 spike page's evidence table):
 
 | OS | Java lock | Against | Result |
@@ -100,7 +100,7 @@ writer, and the `lock-interop` job runs it with `LockInteropSpikeTest`.
 ## Atomic, durable append
 
 The append contract of the write service is set by core
-[ADR 2026-10-27-1](https://github.com/spec-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md)
+[ADR 2026-10-27-1](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md)
 D-5:
 
 - A unit (one transition and its annotations) is **one `O_APPEND` write of full JSON lines**,
@@ -126,13 +126,13 @@ A torn tail is what a write cut short by a crash leaves after the last newline.
   answers an unterminated last line with `500` and the diagnostic `ledger_torn_tail`, and
   never serves the partial line (README, "Fail-loud reads", L4).
 - **Repair.**
-  [`TornTailRepair`](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/event-log/src/main/java/org/speckitty/missionstatus/adapter/out/ledger/TornTailRepair.java)
+  [`TornTailRepair`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/event-log/src/main/java/org/speckitty/missionstatus/adapter/out/ledger/TornTailRepair.java)
   appends the fragment as one line to `<ledger>.torn` and makes that durable, then cuts the
   ledger back to its last newline and makes that durable too, so no byte is lost. It runs
   under the leaf lock `<ledger>.lock`, the one the Python repair takes, and re-reads the
   tail inside it. The caller decides when to repair.
 - **Shared goldens.**
-  [`event-log/src/test/resources/torn-tail/repair-cases.json`](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/event-log/src/test/resources/torn-tail/repair-cases.json)
+  [`event-log/src/test/resources/torn-tail/repair-cases.json`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/event-log/src/test/resources/torn-tail/repair-cases.json)
   holds the cases both the Java and the Python repair are tested against, byte for byte.
   It ships in the `conformance-fixtures` release asset
   ([ADR-0003](../../adr/0003-gradle-build-and-service-release-line.md)).
@@ -142,8 +142,8 @@ Which policy the write service applies is now decided: **it refuses**. A torn ta
 repairs. The operator ruling of 2026-10-31 keeps that.
 
 The status log has its own explicit repair, and it lands before core #6195 removes core's
-status-log writer ([spec-kitty-events#222](https://github.com/spec-kitty/spec-kitty-events/issues/222),
-delivered with [#236](https://github.com/spec-kitty/spec-kitty-events/issues/236)). It is the
+status-log writer ([spec-kitty-events#222](https://github.com/open-kitty/spec-kitty-events/issues/222),
+delivered with [#236](https://github.com/open-kitty/spec-kitty-events/issues/236)). It is the
 operation `POST /api/v1/missions/{missionId}/status-log-repairs`. It takes the same in-process
 turn and the same Mission status lock as a write, under the same 10 s budget. A repair never
 runs inside a write. It reads the tail and answers one of three actions:

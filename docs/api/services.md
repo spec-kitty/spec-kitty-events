@@ -27,7 +27,7 @@ package's contract surface.
   `status.events.jsonl` under the per-Mission lock, and `coordination_ref_commit` waits for
   migration step 4.
 
-Both live under [`service/`](https://github.com/spec-kitty/spec-kitty-events/tree/main/service)
+Both live under [`service/`](https://github.com/open-kitty/spec-kitty-events/tree/main/service)
 and ship on the `service-v*` line, versioned and released apart from the Python package
 ([ADR-0003](../adr/0003-gradle-build-and-service-release-line.md) owns the Gradle build and
 the release line; the contract bundles ride on every `service-v*` tag as release assets).
@@ -36,15 +36,15 @@ the release line; the contract bundles ride on every `service-v*` tag as release
 
 See [Running the Mission Status Read API](/guides/running-the-service/) for run-from-release
 and run-from-source recipes for the read service. The write service is started by the CLI's
-launcher; [`service/command-cli/README.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
+launcher; [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
 gives its command line.
 
 ## Contracts
 
 Each service's contract is normative in the repository:
 
-- [`contracts/mission-status`](https://github.com/spec-kitty/spec-kitty-events/tree/main/contracts/mission-status) — the read service's OpenAPI contract.
-- [`contracts/mission-write`](https://github.com/spec-kitty/spec-kitty-events/tree/main/contracts/mission-write) — the write service's OpenAPI contract.
+- [`contracts/mission-status`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-status) — the read service's OpenAPI contract.
+- [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write) — the write service's OpenAPI contract.
 
 `contracts/tools/bundle.py` resolves each module to a single self-contained OpenAPI file;
 the docs site publishes those files byte-for-byte (CI compares digests), so the reference

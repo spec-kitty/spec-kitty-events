@@ -25,7 +25,7 @@ The glossary family activates a semantic scope, observes candidate terms, runs
 semantic checks, requests and resolves clarifications, updates a term's sense,
 blocks generation on an unresolved conflict, and checkpoints a step.
 Since 11.0.0 the payloads carry the shapes core emits
-([#120](https://github.com/spec-kitty/spec-kitty-events/issues/120)).
+([#120](https://github.com/open-kitty/spec-kitty-events/issues/120)).
 
 | Event type | Payload model | Meaning |
 |---|---|---|

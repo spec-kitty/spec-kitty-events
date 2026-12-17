@@ -83,7 +83,7 @@ Stop unless every line holds.
    mkdir -p "$SCRATCH" && cd "$SCRATCH"
    git clone --no-local --no-checkout "$CORE" core-watch
    WATCH="$SCRATCH/core-watch"
-   git -C "$WATCH" remote set-url origin https://github.com/spec-kitty/spec-kitty
+   git -C "$WATCH" remote set-url origin https://github.com/open-kitty/spec-kitty
    if [ "$(git -C "$WATCH" rev-parse --is-shallow-repository)" = true ]; then
      git -C "$WATCH" fetch --unshallow origin main
    fi

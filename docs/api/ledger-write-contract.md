@@ -11,11 +11,11 @@ kind: Reference
 
 Since **10.8.0**, `spec_kitty_events.persistence.append_event(event, path)` is the reference
 way to append one event to a local, append-only JSONL ledger
-([#118](https://github.com/spec-kitty/spec-kitty-events/issues/118)). The packaged
+([#118](https://github.com/open-kitty/spec-kitty-events/issues/118)). The packaged
 `ledger_append` conformance fixtures are the normative contract. The Python function is
 one implementation of it, and every other binding (for example a Java write-side
 sidecar) is held to the same bytes. The fixture format is defined in
-[`conformance/fixtures/ledger_append/README.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/src/spec_kitty_events/conformance/fixtures/ledger_append/README.md).
+[`conformance/fixtures/ledger_append/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/src/spec_kitty_events/conformance/fixtures/ledger_append/README.md).
 
 ```python
 from spec_kitty_events.persistence import LedgerAppendError, append_event

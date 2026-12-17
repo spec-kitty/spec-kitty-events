@@ -13,9 +13,9 @@ related:
 # Versioning & compatibility
 
 > **This page summarises. The governing contract is**
-> [`contracts/versioning-and-compatibility.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/versioning-and-compatibility.md),
+> [`contracts/versioning-and-compatibility.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/versioning-and-compatibility.md),
 > and the public policy plus the single declaration of the current package version is
-> [`COMPATIBILITY.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/COMPATIBILITY.md).
+> [`COMPATIBILITY.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/COMPATIBILITY.md).
 
 ## Two version numbers, deliberately distinct
 

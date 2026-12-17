@@ -29,7 +29,7 @@ is the knowledge-and-specification side (the charter and its packs). **Team Kitt
 gateway and the paid, team-facing surfaces.
 
 `spec-kitty-events` sits squarely in **Build Kitty**: it is the event-contract surface the
-CLI and runtime produce. Where [`spec-kitty-charter`](https://github.com/spec-kitty/spec-kitty-charter)
+CLI and runtime produce. Where [`spec-kitty-charter`](https://github.com/open-kitty/spec-kitty-charter)
 (Brain Kitty) *answers questions* about governance, this repository *records what happened*
 and hands it to anyone who needs to observe or reconstruct it. The charter is not an event
 producer; events come from the CLI's one canonical event writer and follow these contracts.

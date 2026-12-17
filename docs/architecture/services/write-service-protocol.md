@@ -10,23 +10,23 @@ kind: Explanation
 # Write-service protocol
 
 > **Where this code lives.** The contract described here lives in this repository, under
-> [`contracts/mission-write`](https://github.com/spec-kitty/spec-kitty-events/tree/main/contracts/mission-write),
+> [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write),
 > imported from core at `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with its history
 > ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md)). Citations of contract files
 > point here; citations of what stays in core (its ADRs, the CLI client) point at core at
 > `4eecb124`.
 >
 > **The write service is built and runnable, and its write core serves `checkout_append`.**
-> [`service/command-cli`](https://github.com/spec-kitty/spec-kitty-events/tree/main/service/command-cli)
+> [`service/command-cli`](https://github.com/open-kitty/spec-kitty-events/tree/main/service/command-cli)
 > implements the process contract, the protocol surface and the write core (#160, #161): the
 > durable status appender, the lane authority and the typed write edge. A write that passes every
 > check is appended and synced, or replayed, and answered `201`. `coordination_ref_commit` is
 > refused until migration step 4, so `statusCommit` is null in every acknowledgement.
 > This page describes its contract,
-> [`contracts/mission-write`](https://github.com/spec-kitty/spec-kitty-events/tree/main/contracts/mission-write)
+> [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write)
 > (`1.0.1-SNAPSHOT`, #6675; the coordination write by ref,
 > [ADR-0007](../../adr/0007-write-service-commits-coordination-status-by-ref.md)), and the record that decides it, core
-> [ADR 2026-10-27-1](https://github.com/spec-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md).
+> [ADR 2026-10-27-1](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md).
 > The client shapes are in core's `src/specify_cli/status/write_service_protocol.py`, and core's
 > binding (#6195) lands when a `service-v*` release carries this write core (D-8).
 
@@ -59,11 +59,11 @@ worktree of a clone resolves the same git common dir, so all reach one service.
 ## Handshake and version negotiation
 
 `GET /handshake` and `GET /health` need the bearer token but no protocol header (D-4;
-[`paths/handshake.yaml`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/paths/handshake.yaml),
-[`paths/health.yaml`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/paths/health.yaml)).
+[`paths/handshake.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/paths/handshake.yaml),
+[`paths/health.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/paths/health.yaml)).
 
 The handshake
-([`schemas/Handshake.yaml`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/Handshake.yaml))
+([`schemas/Handshake.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/Handshake.yaml))
 returns `protocolVersions`, `serviceVersion`, `instanceId` and `repositoryId`. The client:
 
 1. requires `instanceId` to equal the endpoint file's `instance_id`;
@@ -124,7 +124,7 @@ short write is rolled back (the log is truncated to its size before the write an
 answers `500`; one lock hold permits one append. Writes are LF-only, and a CR before the LF is
 tolerated on read. A log whose last byte is not LF is a torn tail. Every write refuses it, and no write repairs it.
 The explicit repair operation repairs it under the same lock
-([#222](https://github.com/spec-kitty/spec-kitty-events/issues/222)); see the
+([#222](https://github.com/open-kitty/spec-kitty-events/issues/222)); see the
 [status-log repair](#status-log-repair) below. A log holding a raw U+0085, U+2028, U+2029, VT, FF, FS, GS or RS is unreducible (R24).
 
 A retry whose rows are all present with identical bytes is a replay: `201` with
@@ -149,15 +149,15 @@ lock under the same budget, and answers one action:
 
 `readableAfterRepair` reports whether the log now decodes and folds as the next write would. A
 coordination-routed Mission answers `422 WRITE_LOCATION_UNVERIFIED` until migration step 4. The
-request and the answer are in [`StatusLogRepairRequest`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/StatusLogRepairRequest.yaml)
-and [`StatusLogRepairAck`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/StatusLogRepairAck.yaml).
+request and the answer are in [`StatusLogRepairRequest`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/StatusLogRepairRequest.yaml)
+and [`StatusLogRepairAck`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/StatusLogRepairAck.yaml).
 
 ### The acknowledgement
 
-A unit answers a [`DurabilityAck`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/DurabilityAck.yaml):
+A unit answers a [`DurabilityAck`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/DurabilityAck.yaml):
 `eventIds`, `appendedLines`, `fsynced` (always `true`), `statusCommit` (`null` until the status
 commit joins the unit at migration step 4) and `replayed`. A batch answers a
-[`BatchDurabilityAck`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/BatchDurabilityAck.yaml):
+[`BatchDurabilityAck`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/BatchDurabilityAck.yaml):
 `fsyncs` (`1`, or `0` when every unit replayed) and one `DurabilityAck` per unit in request order.
 The client contract for the write path is in core's `src/specify_cli/status/write_service_protocol.py`.
 See [event-log lock and append](./event-log-lock-and-append.md) for the lock path and the
@@ -166,7 +166,7 @@ session that writes the bytes.
 ## Refusals
 
 Every refusal is a `Problem` with a `code` from
-[`schemas/WriteRefusalCode.yaml`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/WriteRefusalCode.yaml)
+[`schemas/WriteRefusalCode.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/WriteRefusalCode.yaml)
 (D-6). The service is authoritative: a CLI pre-check may shape a message but never replaces
 the service's check (D-3).
 
@@ -218,12 +218,12 @@ the torn-tail and unreducible-log refusals. A stale `from_lane` is `TRANSITION_R
   shape and row rules (400), then the domain in the [FR-026 order](#what-a-write-does)
   (404, 409, 422, 500).
 - **Parity** with the CLI is held in core, not here: core's
-  [`tests/contract/fixtures/mission_write_refusal_parity.yaml`](https://github.com/spec-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/tests/contract/fixtures/mission_write_refusal_parity.yaml),
+  [`tests/contract/fixtures/mission_write_refusal_parity.yaml`](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/tests/contract/fixtures/mission_write_refusal_parity.yaml),
   which core's `tests/contract/test_mission_write_contract.py` checks against each cited CLI
   source file. Neither the fixture nor its test was imported with the contracts; porting the
   contract-tool tests is
-  [#151](https://github.com/spec-kitty/spec-kitty-events/issues/151). The events side's corpus is
-  [`conformance/status_transition_parity`](https://github.com/spec-kitty/spec-kitty-events/tree/main/src/spec_kitty_events/conformance/status_transition_parity).
+  [#151](https://github.com/open-kitty/spec-kitty-events/issues/151). The events side's corpus is
+  [`conformance/status_transition_parity`](https://github.com/open-kitty/spec-kitty-events/tree/main/src/spec_kitty_events/conformance/status_transition_parity).
 
 ### Deliberate divergences on the wire
 
@@ -233,26 +233,26 @@ Each is a recorded ruling, and each is visible to a client:
   so do separate-git-dir and submodule repositories (R17). The root checkout is verified by
   asking git once at startup; any git failure is `422` (R31).
 - **Log.** A torn tail is refused by every write and repaired only by the explicit repair
-  operation (C-006; [#222](https://github.com/spec-kitty/spec-kitty-events/issues/222)). A
+  operation (C-006; [#222](https://github.com/open-kitty/spec-kitty-events/issues/222)). A
   raw U+0085/U+2028/U+2029/VT/FF/FS/GS/RS makes the log unreducible (R24,
-  [core #7439](https://github.com/spec-kitty/spec-kitty/issues/7439)).
-- **Request.** A non-finite number is `REQUEST_MALFORMED` ([core #7441](https://github.com/spec-kitty/spec-kitty/issues/7441)),
-  and so is a mixed naive/aware session pair ([core #7440](https://github.com/spec-kitty/spec-kitty/issues/7440)).
+  [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439)).
+- **Request.** A non-finite number is `REQUEST_MALFORMED` ([core #7441](https://github.com/open-kitty/spec-kitty/issues/7441)),
+  and so is a mixed naive/aware session pair ([core #7440](https://github.com/open-kitty/spec-kitty/issues/7440)).
 - **Work-package facts.** An unresolvable roster answers `implementation_evidence_required`
   (R15) and an unresolvable dependency declaration `dependencies_unsatisfied`; the plain YAML
   1.2 subset (R19–R23, R27) and the limits (R18, R25, R28–R30) decide what is resolvable. Core's
-  ruamel deviations are [core #7444](https://github.com/spec-kitty/spec-kitty/issues/7444).
+  ruamel deviations are [core #7444](https://github.com/open-kitty/spec-kitty/issues/7444).
 - **Unreachable reasons.** `workspace_context_required` cannot be reached over the wire. The
   service passes its verified root as the guard's workspace context
-  ([events #223](https://github.com/spec-kitty/spec-kitty-events/issues/223)), so the guard never
+  ([events #223](https://github.com/open-kitty/spec-kitty-events/issues/223)), so the guard never
   sees a blank one; core keeps the guard as a fail-closed batch-API check (operator decision
   2026-09-07, #946, DRIFT-3). The evidence half of `implementation_evidence_required` is reachable
-  through `implementationEvidencePresent: false` ([events #224](https://github.com/spec-kitty/spec-kitty-events/issues/224)).
+  through `implementationEvidencePresent: false` ([events #224](https://github.com/open-kitty/spec-kitty-events/issues/224)).
 
 ## Operations
 
 From
-[`openapi.yaml`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/openapi.yaml),
+[`openapi.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/openapi.yaml),
 all under `/api/v1` and all requiring the bearer token:
 
 | operationId | Method and path | Protocol header |
@@ -289,7 +289,7 @@ sequenceDiagram
 **Agreed 2026-10-29; recorded in the contract at cutover; `/shutdown` and `draining` settled
 when `command-cli` was built (#156).** The operator accepted this contract between core's launcher (#6676)
 and the write service on 2026-10-29. It is now recorded in the contract as
-[`contracts/mission-write/LAUNCHER.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md), which
+[`contracts/mission-write/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md), which
 is the normative text; the summary below follows it. Parts of it already stood in core
 ADR 2026-10-27-1 (D-2, open question 6) and the OpenAPI document.
 
@@ -307,7 +307,7 @@ ADR 2026-10-27-1 (D-2, open question 6) and the OpenAPI document.
   2. `GET /handshake` (bearer) returns a `repositoryId` equal to the SHA-256 of the real path
      of the git common dir, and `protocolVersions` that intersect the CLI's;
   3. `GET /health` returns `status: ready`
-     ([`schemas/HealthStatus.yaml`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/HealthStatus.yaml):
+     ([`schemas/HealthStatus.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/HealthStatus.yaml):
      `ready` or `draining`).
 - **Stop.** `POST /api/v1/shutdown` (bearer and `Spec-Kitty-Write-Protocol`) drains and exits.
   - It answers `202` at once.
@@ -316,7 +316,7 @@ ADR 2026-10-27-1 (D-2, open question 6) and the OpenAPI document.
     already holding the lock finishes.
   - The service finishes the writes it holds (at most 5 s), removes its endpoint file while it
     still names its own instance, and exits 0
-    ([`paths/shutdown.yaml`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/mission-write/paths/shutdown.yaml)).
+    ([`paths/shutdown.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/paths/shutdown.yaml)).
   - After its idle timeout without a request, the service drains and exits the same way.
   - If the process is still running after 10 s and its pid still matches the endpoint's
     instance, the launcher falls back to `SIGTERM` (`TerminateProcess` on Windows). On

@@ -13,13 +13,13 @@ related:
 # Lane vocabulary
 
 There is exactly one canonical wire/event lane vocabulary, and this package owns it. The
-`Lane` enum in [`status.py`](https://github.com/spec-kitty/spec-kitty-events/blob/main/src/spec_kitty_events/status.py)
+`Lane` enum in [`status.py`](https://github.com/open-kitty/spec-kitty-events/blob/main/src/spec_kitty_events/status.py)
 is the single source of truth; consumers import `Lane` from `spec_kitty_events`. Host
 products may keep internal state enums, but they must translate them before the event
 boundary and never emit a non-canonical value.
 
 > **This page summarises. The governing contract is**
-> [`contracts/lane-vocabulary.md`](https://github.com/spec-kitty/spec-kitty-events/blob/main/contracts/lane-vocabulary.md),
+> [`contracts/lane-vocabulary.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/lane-vocabulary.md),
 > enforced by `tests/test_lane_vocabulary.py`.
 
 ## The ten canonical lanes

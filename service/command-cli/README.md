@@ -160,7 +160,7 @@ them in this order:
 - Under the lock the whole log is read and its tail checked. A last byte that is not LF is a
   torn tail: every write refuses it (`500`), and no write repairs it. The explicit repair
   operation does, under the same lock; see [The status-log repair](#the-status-log-repair)
-  ([#222](https://github.com/spec-kitty/spec-kitty-events/issues/222)).
+  ([#222](https://github.com/open-kitty/spec-kitty-events/issues/222)).
 - All new rows — one unit or a whole batch — go out in one `O_APPEND` write of complete JSON
   lines, then `force()`. When the log did not exist, its parent directory is synced too.
 - If the write or the sync fails (a short write included), the log is truncated back to the size it
@@ -293,21 +293,21 @@ described above; this table is the compact list (R15–R31).
 
 | Where | Behaviour | Ruling |
 |---|---|---|
-| Log | torn tail refused by every write, repaired only by the explicit repair operation; LF-only writes, a CR before the LF tolerated on read | C-006, decision 10, [#222](https://github.com/spec-kitty/spec-kitty-events/issues/222) |
-| Log | a raw U+0085/U+2028/U+2029/VT/FF/FS/GS/RS makes the log unreducible (`500`) | R24, [core #7439](https://github.com/spec-kitty/spec-kitty/issues/7439) |
-| Log | JSON nesting capped at 256, integers at 4300 digits, floats unbounded | decision 16, [core #7439](https://github.com/spec-kitty/spec-kitty/issues/7439) |
+| Log | torn tail refused by every write, repaired only by the explicit repair operation; LF-only writes, a CR before the LF tolerated on read | C-006, decision 10, [#222](https://github.com/open-kitty/spec-kitty-events/issues/222) |
+| Log | a raw U+0085/U+2028/U+2029/VT/FF/FS/GS/RS makes the log unreducible (`500`) | R24, [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439) |
+| Log | JSON nesting capped at 256, integers at 4300 digits, floats unbounded | decision 16, [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439) |
 | Request | a row either of core's read paths (`read_events`, `materialize`) or the fold cannot read back (nesting over 256, a structured actor core's `decode_actor` refuses, the five-key `profile_source` actor no writer may emit, a subtask `uninitialized`, a `shell_pid` outside R28's ASCII form, a transition core would skip as non-lane) is `REQUEST_MALFORMED`; an unexpected failure is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`, never a Problem without a code | PR #230 squad, decision 22 |
-| Request | a non-finite number, or a mixed naive/aware session pair, is `REQUEST_MALFORMED` | decision 9, [core #7440](https://github.com/spec-kitty/spec-kitty/issues/7440), [#7441](https://github.com/spec-kitty/spec-kitty/issues/7441) |
+| Request | a non-finite number, or a mixed naive/aware session pair, is `REQUEST_MALFORMED` | decision 9, [core #7440](https://github.com/open-kitty/spec-kitty/issues/7440), [#7441](https://github.com/open-kitty/spec-kitty/issues/7441) |
 | Request | a stale `from_lane` is `TRANSITION_REJECTED` + `stale_from_lane` | decision 17 |
 | Location | a coordination-routed Mission answers `422` | R16 |
 | Location | `--separate-git-dir` and submodule repositories answer `422` | R17 |
 | Location | the root checkout is verified by asking git once at startup; any git failure is `422` | R31 |
 | WP facts | an unresolvable subtask roster answers `implementation_evidence_required` | R15 |
 | WP facts | a WP file over 16 MiB is unresolvable | R18 |
-| WP facts | frontmatter is a plain YAML 1.2 subset: no tags, directives, anchors, aliases, tabs, NEL/LS/PS or `...`; no flow-context `:` without a space; string keys only; no bare `=` | R19–R23, R27, [core #7444](https://github.com/spec-kitty/spec-kitty/issues/7444) |
+| WP facts | frontmatter is a plain YAML 1.2 subset: no tags, directives, anchors, aliases, tabs, NEL/LS/PS or `...`; no flow-context `:` without a space; string keys only; no bare `=` | R19–R23, R27, [core #7444](https://github.com/open-kitty/spec-kitty/issues/7444) |
 | WP facts | a block scalar whose first line is spaces-only is unresolvable | R23 |
-| WP facts | subtask entries must be strings or integers | R25, [core #7442](https://github.com/spec-kitty/spec-kitty/issues/7442) |
-| WP facts | the dependency and roster task-file locators match the id case-insensitively | R26, [core #7443](https://github.com/spec-kitty/spec-kitty/issues/7443) |
+| WP facts | subtask entries must be strings or integers | R25, [core #7442](https://github.com/open-kitty/spec-kitty/issues/7442) |
+| WP facts | the dependency and roster task-file locators match the id case-insensitively | R26, [core #7443](https://github.com/open-kitty/spec-kitty/issues/7443) |
 | WP facts | `shell_pid` is absent, null, empty, an integer, or 1–4300 ASCII digits with an optional sign | R28 |
 | WP facts | no integer may exceed 4300 decimal digits | R29 |
 | WP facts | no timestamp may have more than 6 fractional digits | R30 |
@@ -315,13 +315,13 @@ described above; this table is the compact list (R15–R31).
 Plain scalars resolve by the YAML 1.2.2 core schema (`Yaml12Schema`), not SnakeYAML's YAML 1.1
 resolver, so numeric spellings only ruamel reads as numbers are refused rather than copied. The
 own `meta.json` BOM behaviour is core's (a BOM means the Mission is not found), tracked as
-[core #7445](https://github.com/spec-kitty/spec-kitty/issues/7445). One guard reason is not reachable over the wire:
+[core #7445](https://github.com/open-kitty/spec-kitty/issues/7445). One guard reason is not reachable over the wire:
 `workspace_context_required`. The service passes its verified root as the guard's workspace context
-(the real root, [events #223](https://github.com/spec-kitty/spec-kitty-events/issues/223);
+(the real root, [events #223](https://github.com/open-kitty/spec-kitty-events/issues/223);
 `UnitJudge` and `ServiceWiring`), so the guard never sees a blank one. Core keeps the guard as a
 fail-closed batch-API check (operator decision 2026-09-07, #946, DRIFT-3). The evidence half of
 `implementation_evidence_required` is reachable now through `implementationEvidencePresent: false`
-([events #224](https://github.com/spec-kitty/spec-kitty-events/issues/224)).
+([events #224](https://github.com/open-kitty/spec-kitty-events/issues/224)).
 
 ## Lifecycle
 

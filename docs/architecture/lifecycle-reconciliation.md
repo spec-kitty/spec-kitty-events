@@ -12,7 +12,7 @@ kind: Reference
 This page records the 11.1.0 reconciliation of four payload modules against how
 spec-kitty core (the `spec-kitty` repository, cited below as spec-kitty `path:line`)
 consumes them. It closes
-[#119](https://github.com/spec-kitty/spec-kitty-events/issues/119). Core lines were
+[#119](https://github.com/open-kitty/spec-kitty-events/issues/119). Core lines were
 re-verified against the sibling checkout on 2026-10-19; they will drift, so treat them as
 a snapshot.
 
@@ -46,7 +46,7 @@ As of 11.1.0 (the fixture manifest is the source for these counts), what 11.1.0 
   `reduce_lifecycle_events` through the packaged conformance runner.
 - Valid `WPStatusChanged` fixtures for the lanes no fixture covered (genesis, in_review,
   approved, blocked, canceled) and `summary` coverage on rework and `done` transitions
-  ([#62](https://github.com/spec-kitty/spec-kitty-events/issues/62)).
+  ([#62](https://github.com/open-kitty/spec-kitty-events/issues/62)).
 
 An unknown event type in a replay stream is counted in `event_count` but changes no state;
 the reducer skips it (state ignores it; the count includes it).
