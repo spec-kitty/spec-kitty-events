@@ -16,8 +16,6 @@ permissions:
 jobs:
   acceptance:
     uses: ./.github/workflows/acceptance.yml
-    with:
-      verification_profile: release
 
   build:
     needs: acceptance
