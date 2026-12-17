@@ -94,6 +94,12 @@ unforced rollback after a `done` or `canceled` row of its WP, or an unforced
   `for_review -> planned` as a fourth, force-only, family member. `for_review -> in_progress` and
   `for_review -> claimed` with a `review_ref` remain rollbacks in the fold whether forced or not.
   Reconciling these is left to the separate undertaking.
+- `diary.reduce` does not surface the rows it drops: a stale rejection stays in the log and loses
+  with the existing continuity verdict, but no report of it is produced. Left to the separate
+  undertaking.
+- Until a later service release candidate ports the rule, the Events services' read side
+  (`StatusReducer`) still reopens a terminal lane on an unforced rollback, so it and
+  `diary.reduce` disagree on that case.
 
 ## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
 
