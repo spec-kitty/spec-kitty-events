@@ -80,8 +80,17 @@ public final class StatusReducer {
    * </ul>
    * {@code status.py}'s unforced edge graph moved to core's lane machine (D4); {@code reduce_parsed} does not call
    * {@code validate_transition}, so the fold is unchanged. Every golden that existed under 11.3.0 is byte-identical under 11.5.0.
+   *
+   * <p>Advanced to 12.0.0 after a port review (spec-kitty-events#328). Between 11.5.0 and 12.0.0 {@code reduce_parsed} and the fold it calls
+   * are unchanged. {@code diary.py} changes only {@code StatusEvent.from_dict} and {@code InnerStateChanged.from_dict} (#298: a float
+   * {@code event_id}, {@code wp_id} or {@code at}, a non-string {@code wp_id} and a non-boolean {@code release_runtime_claim} are refused).
+   * The oracle's reader does not call those two decoders: core's {@code _partition_event_stream_from_text} decodes with core's own
+   * {@code specify_cli.status.models} classes and hands only the fold to the package. So the ledger codec does not port #298, which would
+   * diverge from the oracle. Every {@code OracleCases} line shape gets the same verdict from core's partition under 11.5.0 and 12.0.0. The
+   * rest of 12.0.0 renames the CloudEvent type prefix and {@code dataschema} URN (#334), which this service does not read. Every golden is
+   * byte-identical under 12.0.0; only the manifest's {@code specKittyEventsVersion} moved.
    */
-  public static final String PORTED_EVENTS_VERSION = "11.5.0";
+  public static final String PORTED_EVENTS_VERSION = "12.0.0";
 
   private static final String[] SYNTHETIC_PREFIXES = {"Force move to ", "move-task: "};
   private static final Set<Lane> ROLLBACK_TARGETS = Set.of(Lane.PLANNED, Lane.CLAIMED, Lane.IN_PROGRESS);
