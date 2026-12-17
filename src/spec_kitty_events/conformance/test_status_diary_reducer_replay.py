@@ -46,6 +46,7 @@ _GOLDEN_REPLAYS = (
     "status-diary-replay-skipped-subtask",
     "status-diary-replay-with-profile-source",
     "status-diary-replay-claim-release-order",
+    "status-diary-replay-terminal-lane-holds",
 )
 
 

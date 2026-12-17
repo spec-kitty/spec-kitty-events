@@ -1,8 +1,9 @@
 ---
-section: Changed
+section: Breaking
 ---
 
-- `validate_transition()` no longer requires `force=True` for the three review-rejection moves that are edges of core's lane machine: `in_progress -> planned` (needs a `reason`), `in_review -> planned` and `approved -> planned` (each needs a `review_ref`) (spec-kitty/spec-kitty#8177). **This widens the accept boundary:** an event the earlier validator rejected is now valid, and a consumer that rejected such events must stop. `for_review -> planned` is not a core edge and still needs `force=True`.
-  - Why: `force` is the override that also skips the status diary's `from_lane` continuity check. While every rejection had to be forced, a stale `approved -> planned` arriving after `approved -> done` reopened the completed work package. Core's write authority and the status-transition parity corpus already accepted the three edges unforced.
-  - Forced events of all four moves stay valid; recorded logs replay unchanged. `diary.reduce` is unchanged.
-  - Fixtures: `wp-status-changed-unforced-{in-review,in-progress,approved}-to-planned-invalid` are replaced by `...-valid` ids (same payloads, moved to `edge_cases/valid/`, `min_version` `11.6.0`). `reduce_status_events` no longer records a `TransitionAnomaly` for these events.
+- Review rejections need no `force`, and only `force` leaves a terminal lane (spec-kitty/spec-kitty#8177, #331). A major release under `contracts/versioning-and-compatibility.md`; see `COMPATIBILITY.md` `13.0.0`. These semantics are an interim operational arrangement, not a ratification of Events as the authority over Mission transitions (direction relayed by K4::Navigator, 2026-12-17).
+  - `validate_transition()` accepts `in_progress -> planned` (with a `reason`), `in_review -> planned` and `approved -> planned` (each with a `review_ref`) unforced: they are edges of core's lane machine. **This widens the accept boundary.** `for_review -> planned` is not a core edge and still needs `force=True`. Forced events of all four moves stay valid.
+  - `diary.reduce`: an unforced review rollback that does not continue a `done` or `canceled` lane loses on `from_lane` continuity. Up to 12.0.0 a rollback was exempt from continuity, so a stale rejection reopened completed work. An unforced `for_review -> planned` is no longer a rollback in the fold, matching the validator. Rollback precedence (#69) is unchanged short of a terminal lane.
+  - Fixtures: `wp-status-changed-unforced-{in-review,in-progress,approved}-to-planned-invalid` are replaced by `...-valid` ids (same payloads, moved to `edge_cases/valid/`, `min_version` `13.0.0`); new replay golden `status-diary-replay-terminal-lane-holds`. `reduce_status_events` no longer records a `TransitionAnomaly` for the three unforced edges.
+  - The Events services' `StatusReducer` keeps the 12.0.0 fold rule until a later service release candidate ports it.

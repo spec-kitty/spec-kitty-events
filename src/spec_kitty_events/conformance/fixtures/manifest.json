@@ -1825,16 +1825,16 @@
       "path": "edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition in_review->planned with its evidence (review_ref) populated. A core lane-machine edge: valid without force since 11.6.0. Before 11.6.0 the same payload was registered invalid under the id ending -invalid.",
-      "min_version": "11.6.0"
+      "notes": "Unforced backward transition in_review->planned with its evidence (review_ref) populated. A core lane-machine edge: valid without force since 13.0.0. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
+      "min_version": "13.0.0"
     },
     {
       "id": "wp-status-changed-unforced-in-progress-to-planned-valid",
       "path": "edge_cases/valid/wp_status_changed_unforced_in_progress_to_planned.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition in_progress->planned with its evidence (reason) populated. A core lane-machine edge: valid without force since 11.6.0. Before 11.6.0 the same payload was registered invalid under the id ending -invalid.",
-      "min_version": "11.6.0"
+      "notes": "Unforced backward transition in_progress->planned with its evidence (reason) populated. A core lane-machine edge: valid without force since 13.0.0. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
+      "min_version": "13.0.0"
     },
     {
       "id": "wp-status-changed-unforced-for-review-to-planned-invalid",
@@ -1849,8 +1849,8 @@
       "path": "edge_cases/valid/wp_status_changed_unforced_approved_to_planned.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition approved->planned with its evidence (review_ref) populated. A core lane-machine edge: valid without force since 11.6.0. Before 11.6.0 the same payload was registered invalid under the id ending -invalid.",
-      "min_version": "11.6.0"
+      "notes": "Unforced backward transition approved->planned with its evidence (review_ref) populated. A core lane-machine edge: valid without force since 13.0.0. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
+      "min_version": "13.0.0"
     },
     {
       "id": "wp-status-changed-forced-in-progress-to-planned-valid",
@@ -3024,6 +3024,24 @@
       "expected_result": "valid",
       "notes": "Golden reduce() output for status_diary_concurrent_reject_beats_approve.jsonl (issue #69): the rejection wins, WP01 lands back in planned",
       "min_version": "10.4.0"
+    },
+    {
+      "id": "status-diary-replay-terminal-lane-holds",
+      "path": "status_diary/replay/status_diary_terminal_lane_holds.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "spec-kitty#8177: only force leaves a terminal lane. A stale unforced in_review -> planned rejection arriving after approved -> done (WP01), and a stale unforced in_review -> in_progress rejection arriving after in_review -> canceled (WP02), lose on from_lane continuity; before 13.0.0 both reopened the WP",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "status-diary-replay-terminal-lane-holds-output",
+      "path": "status_diary/replay/status_diary_terminal_lane_holds_output.json",
+      "fixture_type": "reducer_output",
+      "event_type": "State",
+      "expected_result": "valid",
+      "notes": "Golden reduce() output for status_diary_terminal_lane_holds.jsonl (spec-kitty#8177): WP01 stays done, WP02 stays canceled",
+      "min_version": "13.0.0"
     },
     {
       "id": "status-diary-replay-seed-payload-fold",

@@ -56,7 +56,11 @@ needed ``force``, so an ordinary rejection carried the override: a stale
 completed WP. Unforced, the same stale event is dropped as not continuing the
 lane in force. Core's write authority has always accepted the three edges
 unforced (the status-transition parity corpus acknowledges them); the
-validator now agrees with it.
+validator now agrees with it. Since 13.0.0 the diary also drops an unforced
+rejection out of ``in_review`` against a ``done``/``canceled`` WP: only
+``force`` leaves a terminal lane. These semantics are an interim operational
+arrangement, not a ruling that Events holds the authority over Mission
+transitions (spec-kitty#8177).
 
 ### Violation routing
 

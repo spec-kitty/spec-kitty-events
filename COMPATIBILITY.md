@@ -24,6 +24,77 @@ This document is the public compatibility policy for consumers of:
 - `spec-kitty`
 
 
+## `13.0.0` — review rejections need no force; only force leaves a terminal lane (breaking accept/reject and fold boundary)
+
+`13.0.0` (spec-kitty#8177, spec-kitty-events#331) is a SemVer major under
+`contracts/versioning-and-compatibility.md`: an event `12.0.0` rejected is now accepted, and the
+status diary fold reduces some recorded logs differently. The envelope `schema_version` is
+unchanged (`3.0.0`), as are the payload fields, the edge table and the Java binding.
+
+**Interim arrangement.** These semantics are an interim operational arrangement that removes an
+inconsistency between the validator and the fold. They are **not** a ratification of Events as
+the authority over Mission transitions: the Mission's FSM belongs to its Mission Type, and the
+transition validation and domain reduction held here are due for a separate architectural
+revision (direction relayed by K4::Navigator, 2026-12-17).
+
+### What changed
+
+Breaking, accept boundary widened (`validate_transition`, and through it
+`conformance.validate_event("WPStatusChanged", ...)` and `reduce_status_events`):
+
+- `in_progress -> planned` (with a `reason`), `in_review -> planned` and `approved -> planned`
+  (each with a `review_ref`) are valid **without** `force`. They are edges of core's lane
+  machine; an ordinary review rejection no longer carries the break-glass override.
+- `for_review -> planned` is not a core edge and still needs `force=True` with a `reason`.
+- Forced events of all four moves stay valid, so recorded logs validate as before.
+
+Breaking, fold boundary (`spec_kitty_events.diary.reduce` / `reduce_parsed`, the reducer core
+uses):
+
+- **Only `force` leaves a terminal lane.** An unforced review rollback (`in_review -> planned |
+  claimed | in_progress`, or `for_review -> claimed | in_progress` with a `review_ref`) whose
+  `from_lane` does not continue a `done` or `canceled` lane now loses on `from_lane`
+  continuity, at any `at`. Up to `12.0.0` a rollback was exempt from continuity whatever its
+  `force`, so a stale rejection reopened completed or canceled work. The dropped row stays in the
+  log; `diary.reduce` does not surface dropped rows, as before. Rollback precedence (#69) is
+  unchanged for every race short of a terminal lane.
+- **`for_review -> planned` is a rollback only when forced**, matching the validator. Unforced, it
+  no longer wins rollback precedence; it is judged by continuity like any other transition.
+
+Fixtures: `wp-status-changed-unforced-{in-review,in-progress,approved}-to-planned-invalid` are
+replaced by `...-valid` ids (same payloads, moved to `edge_cases/valid/`, `min_version`
+`13.0.0`). New replay golden `status-diary-replay-terminal-lane-holds` (and its `-output`), which
+the upcast corpus now also covers. `reduce_status_events` no longer records a
+`TransitionAnomaly` for the three unforced edges; its strict `from_lane` check is unchanged.
+
+**Replay evidence.** Folding the 874 `status.events.jsonl` logs in spec-kitty (core,
+`38924dbe`, 4268 work packages; four fixture logs that `12.0.0` already refuses excluded) with
+`12.0.0` and `13.0.0` gives the same state for every work package. None of those logs holds an
+unforced rollback after a `done` or `canceled` row of its WP, or an unforced
+`for_review -> planned`.
+
+### Consumers
+
+- **spec-kitty (core):** no code change. `move-task` asks `validate_transition` whether a
+  backward move may go unforced, so it stops forcing the three edges once it runs on `13.0.0`.
+  Widen the pin to `spec-kitty-events>=13.0.0,<14` (core's range is `<13` after core #8319).
+- **Conformance consumers:** the three fixture ids above change; register the new replay pair.
+- **Events services (`service-v*`):** the read side's `StatusReducer` still applies the `12.0.0`
+  fold rule. Its port, with regenerated goldens, follows in a later service release candidate.
+
+### Remaining limitations
+
+- The fold applies a forced rollback against a terminal lane, as before: force stays the
+  break-glass override.
+- At an equal `at`, the canonical `(at, event_id)` order decides: a rollback that sorts before
+  its WP's `approved -> done` still beats the completion by rollback precedence (as in `12.0.0`),
+  while one that sorts after it now loses. The terminal rule judges only a rollback folded after
+  the terminal lane is set. The result is deterministic, and permutation-invariant over the input.
+- Core's lane machine has three rejection edges into `planned`; the package keeps
+  `for_review -> planned` as a fourth, force-only, family member. `for_review -> in_progress` and
+  `for_review -> claimed` with a `review_ref` remain rollbacks in the fold whether forced or not.
+  Reconciling these is left to the separate undertaking.
+
 ## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
 
 `12.0.0` (spec-kitty-events#334; operator decision 2026-12-15) is a SemVer major. The
