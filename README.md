@@ -2,7 +2,7 @@
 
 # spec-kitty-events
 
-**Package Version**: `12.0.0` | **Envelope Schema Version**: `3.0.0` | **Python**: `>=3.10`
+**Package Version**: `13.0.0` | **Envelope Schema Version**: `3.0.0` | **Python**: `>=3.10`
 
 The **event contracts** of Spec Kitty: the canonical vocabulary the Spec Kitty CLI and
 runtime emit as a Mission moves through its lifecycle — **and the home of the events-domain
@@ -142,9 +142,9 @@ PyPI (#339); each `v<version>` release carries the wheel and sdist, a `SHA256SUM
 provenance:
 
 ```bash
-pip install "spec-kitty-events @ https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl"
+pip install "spec-kitty-events @ https://github.com/open-kitty/spec-kitty-events/releases/download/v13.0.0/spec_kitty_events-13.0.0-py3-none-any.whl"
 # with conformance-validation support:
-pip install "spec-kitty-events[conformance] @ https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl"
+pip install "spec-kitty-events[conformance] @ https://github.com/open-kitty/spec-kitty-events/releases/download/v13.0.0/spec_kitty_events-13.0.0-py3-none-any.whl"
 ```
 
 The same release files are also served from the open-kitty package index. Its dependencies
