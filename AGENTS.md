@@ -21,9 +21,9 @@ no merge queue. `ci.yml`'s `suite` is not required, and a `pr:pause-ci` label pa
 check, and with it the fork-PR harness re-run of #95, was retired on 2026-12-15: its harness
 repository stays outside open-kitty
 ([contributing guide](./docs/guides/contributing.md#pull-requests-from-forks)). The deterministic CI suite is
-`.github/workflows/ci.yml` (Blacksmith, per `planning#274`); the other workflows run the
+`.github/workflows/ci.yml` (`make test-full` on a GitHub-hosted runner, #341); the other workflows run the
 acceptance check (`acceptance.yml`)
-and the daily CI canary (`ci-pr-lane-canary.yml`) and the daily read-only release-protection audit
+and the daily read-only release-protection audit
 (`release-protection-audit.yml`), build and deploy the docs site, and
 publish the package as a GitHub release on `v*` tags (`publish-release.yml`; no longer
 to PyPI, #339). `service.yml` runs the Gradle build (`./gradlew verifyAll`: the Java

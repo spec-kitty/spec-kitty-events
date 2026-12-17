@@ -124,7 +124,7 @@ def test_docs_cancels_only_superseded_pull_request_builds() -> None:
 
 def test_ci_concurrency_keys_a_pr_by_number_and_main_runs_together() -> None:
     group = _load(CI)["concurrency"]["group"]
-    assert group == "ci-${{ github.event.pull_request.number || inputs.pr || 'main' }}"
+    assert group == "ci-${{ github.event.pull_request.number || github.ref }}"
 
 
 def test_ci_suite_keeps_its_squad_gate_and_is_pausable_on_prs() -> None:
@@ -134,59 +134,16 @@ def test_ci_suite_keeps_its_squad_gate_and_is_pausable_on_prs() -> None:
     assert "squad:passed" in condition and "squad:exhausted" in condition
 
 
-def _resolve(env: dict[str, str], tmp_path: Path) -> dict[str, str]:
-    base = {
-        "EVENT": "",
-        "PR_SHA": "",
-        "PR_NUMBER": "",
-        "PUSH_SHA": "",
-        "INPUT_SHA": "",
-        "INPUT_PR": "",
-    }
-    return _run_step(_step(CI, "suite", "Resolve target"), {**base, **env}, tmp_path, tmp_path)
-
-
-SHA_A = "a" * 40
-SHA_B = "b" * 40
-
-
-@pytest.mark.skipif(not HAS_BASH, reason="bash not available")
-@pytest.mark.parametrize("pr", ['1"; touch pwned; "', "12 13", "x"])
-def test_ci_refuses_a_dispatch_pr_that_is_not_a_number(tmp_path: Path, pr: str) -> None:
-    out = _resolve({"EVENT": "workflow_dispatch", "INPUT_SHA": SHA_A, "INPUT_PR": pr}, tmp_path)
-    assert out["__rc__"] == "64", out["__stderr__"]
-
-
-@pytest.mark.skipif(not HAS_BASH, reason="bash not available")
-@pytest.mark.parametrize(
-    ("env", "expected"),
-    [
-        ({"EVENT": "pull_request", "PR_SHA": SHA_A, "PR_NUMBER": "12"}, (SHA_A, "12")),
-        ({"EVENT": "push", "PUSH_SHA": SHA_B}, (SHA_B, "")),
-        ({"EVENT": "workflow_dispatch", "INPUT_SHA": SHA_A, "INPUT_PR": "129"}, (SHA_A, "129")),
-    ],
-)
-def test_ci_resolves_the_other_events_as_before(
-    tmp_path: Path, env: dict[str, str], expected: tuple[str, str]
-) -> None:
-    out = _resolve(env, tmp_path)
-    assert out["__rc__"] == "0", out["__stderr__"]
-    assert (out["sha"], out["pr"]) == expected
-
-
-def test_ci_scripts_read_event_values_from_env_not_interpolation() -> None:
-    # `pr` comes from a workflow_dispatch input, so no run: block may interpolate it (or the sha).
-    for name in (
-        "Resolve target",
-        "Sibling checkouts (planning + repo under test)",
-        "Run the suite (bin/ci-run.sh --sync)",
-        "Post the verdict (bin/ci-post.sh)",
-    ):
-        step = _step(CI, "suite", name)
-        assert "${{" not in step["run"], name
-    run_env = _step(CI, "suite", "Run the suite (bin/ci-run.sh --sync)")["env"]
-    assert run_env["PR"] == "${{ steps.t.outputs.pr }}"
-    assert run_env["SHA"] == "${{ steps.t.outputs.sha }}"
+def test_ci_suite_is_self_contained_on_a_hosted_runner() -> None:
+    # #341: the suite runs `make test-full` from this checkout on a GitHub-hosted runner. It needs
+    # no secret, no other repository and no specialist runner, so a fork or a transfer cannot
+    # strand it.
+    text = CI.read_text(encoding="utf-8")
+    job = _load(CI)["jobs"]["suite"]
+    assert job["runs-on"] == "ubuntu-24.04"
+    assert [s["run"] for s in job["steps"] if "run" in s] == ["make test-full"]
+    assert "secrets." not in text
+    assert not [s for s in job["steps"] if "repository" in s.get("with", {})]
 
 
 # --- acceptance ----------------------------------------------------------------------------
@@ -522,50 +479,6 @@ def test_no_step_condition_reads_its_own_or_a_later_step(path: Path) -> None:
                 assert f"steps.{step_id}." not in condition, (job_id, step.get("name"))
             if "id" in step:
                 pending.remove(step["id"])
-
-
-def _verdict(tmp_path: Path, first_line: str | None, rc: int = 0) -> dict[str, str]:
-    """Run ci.yml's verdict step with a stub bin/ci-post.sh that prints ``first_line``."""
-    planning = tmp_path / "planning"
-    (planning / "bin").mkdir(parents=True)
-    stub = planning / "bin" / "ci-post.sh"
-    echo = f"echo 'label skipped: PR head is now x'\necho '{first_line}'\n" if first_line else ""
-    stub.write_text(f"#!/usr/bin/env bash\n{echo}exit {rc}\n", encoding="utf-8")
-    stub.chmod(0o755)
-    sha = "a" * 40
-    run_dir = tmp_path / "ci-runs" / "spec-kitty-events" / sha
-    run_dir.mkdir(parents=True)
-    (run_dir / "exit").write_text("0\n", encoding="utf-8")
-    if first_line == "no-exit":
-        (run_dir / "exit").unlink()
-    env = {"SHA": sha, "PR": "178", "REPO": "spec-kitty-events", "SK_HOME": str(tmp_path)}
-    step = _step(CI, "suite", "Post the verdict (bin/ci-post.sh)")
-    return _run_step(step, env, planning, tmp_path)
-
-
-GREEN = "[ci] green @" + "a" * 40 + " on vm"
-RED = "[ci] red @" + "a" * 40 + " on vm"
-
-
-@pytest.mark.skipif(not HAS_BASH, reason="bash not available")
-@pytest.mark.parametrize(
-    ("first_line", "rc", "expected"),
-    [
-        (GREEN, 0, "0"),
-        (RED, 0, "0"),
-        (None, 0, "0"),
-        (GREEN, 1, "1"),
-        (GREEN, 78, "78"),
-        # The suite never completed: no verdict is posted and the job fails.
-        ("no-exit", 0, "1"),
-    ],
-)
-def test_the_verdict_step_passes_the_posters_exit_code_through(
-    tmp_path: Path, first_line: str | None, rc: int, expected: str
-) -> None:
-    # A red verdict is the PR comment and label, not a failed job; only the poster failing fails it.
-    out = _verdict(tmp_path, first_line, rc)
-    assert out["__rc__"] == expected, out["__stderr__"]
 
 
 def _origin_with_commits(tmp_path: Path, changes: list[str]) -> tuple[Path, list[str]]:
