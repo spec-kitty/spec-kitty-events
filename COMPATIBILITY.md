@@ -35,7 +35,13 @@ unchanged (`3.0.0`), as are the payload fields, the edge table and the Java bind
 inconsistency between the validator and the fold. They are **not** a ratification of Events as
 the authority over Mission transitions: the Mission's FSM belongs to its Mission Type, and the
 transition validation and domain reduction held here are due for a separate architectural
-revision (direction relayed by K4::Navigator, 2026-12-17).
+revision (direction relayed by K4::Navigator, 2026-12-17). The architectural disposition
+"Operation Event Horizon" (the Captain, 2026-12-17) settles that allocation: Charter supplies the
+lifecycle definitions, Core executes transitions and adjudicates their legality and authority,
+Events records outcomes, and projections interpret without re-adjudicating. Under that
+disposition `13.0.0` is a bounded interim correction. It is not evidence that Events owns
+transition legality; the legality logic held here is a remnant due for retirement, and its
+duplication ends when Core carries the responsibility.
 
 ### What changed
 
@@ -80,8 +86,10 @@ unforced rollback after a `done` or `canceled` row of its WP, or an unforced
   backward move may go unforced, so it stops forcing the three edges once it runs on `13.0.0`.
   Widen the pin to `spec-kitty-events>=13.0.0,<14` (core's range is `<13` after core #8319).
 - **Conformance consumers:** the three fixture ids above change; register the new replay pair.
-- **Events services (`service-v*`):** the read side's `StatusReducer` still applies the `12.0.0`
-  fold rule. Its port, with regenerated goldens, follows in a later service release candidate.
+- **Events services (`service-v*`):** the read side's `StatusReducer` keeps the `12.0.0` fold
+  rule. Porting the terminal-lane rule to it is **not planned**: it is superseded by the Operation
+  Event Horizon allocation, which retires this duplicated legality logic rather than extending it.
+  See the last limitation below for what the divergence means.
 
 ### Remaining limitations
 
@@ -98,9 +106,13 @@ unforced rollback after a `done` or `canceled` row of its WP, or an unforced
 - A dropped stale rejection is logged, not surfaced in `State`: no field of the reduced state
   reports it, and other continuity drops stay unlogged as before. A surfaced anomaly report is left
   to the separate undertaking.
-- Until a later service release candidate ports the rule, the Events services' read side
-  (`StatusReducer`) still reopens a terminal lane on an unforced rollback, so it and
-  `diary.reduce` disagree on that case.
+- The Events services' read side (`StatusReducer`) still reopens a terminal lane on a stale
+  unforced rollback, and no port is planned (see Consumers). For a log holding such a row, the
+  read service reports the WP reopened while `diary.reduce`, and with it core's own status
+  reading, reports it `done` or `canceled`. Every other log reduces the same on both. The replay
+  above found no such row in core's logs. A consumer that sees the two disagree on a WP is looking
+  at a stale rejection written after completion; the log row identifies it, and
+  `diary.reduce`'s warning names it.
 
 ## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
 
