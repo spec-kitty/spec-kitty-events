@@ -5,7 +5,7 @@ All notable changes to spec-kitty-events will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-This is the package line's changelog (PyPI `v*`, with the Java binding). The services'
+This is the package line's changelog (`v*`, released as GitHub releases, with the Java binding). The services'
 `service-v*` line has its own, [`service/CHANGELOG.md`](service/CHANGELOG.md) (ADR 0004).
 
 ## [Unreleased]

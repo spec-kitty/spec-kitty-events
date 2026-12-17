@@ -129,7 +129,7 @@ are in [write-service protocol](../architecture/services/write-service-protocol.
 
 | Line | Tag | Workflow | Carries |
 |---|---|---|---|
-| Package | `vX.Y.Z` | `publish-release.yml` | the Python package as a GitHub release (no longer PyPI, #339); the Java binding is versioned with it |
+| Package | `vX.Y.Z` | `publish-release.yml` | the Python package, published as a GitHub release (#339); the Java binding is versioned with it |
 | Services | `service-vX.Y.Z[-pre]` | `service-release.yml` | the service binaries and jar, the contract bundles and tools, the conformance fixtures |
 
 The patterns are disjoint: a `v*` tag never starts the service workflow, and the reverse.

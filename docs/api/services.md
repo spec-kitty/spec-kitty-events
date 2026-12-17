@@ -2,7 +2,7 @@
 title: Service APIs
 description: 'The mission-status read service and mission-write write service: what they are, the service-v* release line they ship on, and their (unreleased) OpenAPI reference pages.'
 doc_status: active
-updated: 2026-11-08T00:00:00Z
+updated: 2026-12-17T00:00:00Z
 type: API
 kind: Hub
 related:
@@ -12,7 +12,7 @@ related:
 
 # Service APIs
 
-`spec-kitty-events` releases on two lines: the Python contract package (PyPI `v*`) and the
+`spec-kitty-events` releases on two lines: the Python contract package (`v*`) and the
 events-domain Java services (`service-v*`, ADR-0002). This page introduces the two service
 APIs that the `service-v*` line ships; everything else in this section is the Python
 package's contract surface.

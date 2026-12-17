@@ -2,7 +2,7 @@
 title: Glossary
 description: The vocabulary of the Spec Kitty event contract and its services — envelope, aggregate, reducer, journal and volatile, the strict profile, the relay, the service-v* line.
 doc_status: active
-updated: 2026-11-08T00:00:00Z
+updated: 2026-12-17T00:00:00Z
 kind: Glossary
 okf_version: "0.2"
 ---
@@ -113,7 +113,7 @@ per git common dir that core's launcher starts, checks and stops. See
 ### `service-v*` line
 The release line of the services and the contract bundles — the `mission-status-api` and
 `command-cli` natives and jars, `contract-bundles-<ver>.tar.gz`, `contract-tools-<ver>.tar.gz`
-and the conformance fixtures — versioned and released apart from the PyPI `v*` line
+and the conformance fixtures — versioned and released apart from the package's `v*` line
 ([ADR-0004](../adr/0004-dual-artifact-line.md)). See
 [service protocol and releases](/guides/service-protocol-and-releases/).
 
