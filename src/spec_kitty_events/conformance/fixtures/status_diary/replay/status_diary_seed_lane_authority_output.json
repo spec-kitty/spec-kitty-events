@@ -6,13 +6,13 @@
   "mission_slug": "061-seed-lane-authority",
   "mission_type": "software-dev",
   "summary": {
-    "approved": 0,
+    "approved": 3,
     "blocked": 0,
     "canceled": 0,
     "claimed": 1,
     "done": 2,
     "for_review": 0,
-    "in_progress": 3,
+    "in_progress": 0,
     "in_review": 0,
     "planned": 1
   },
@@ -54,15 +54,15 @@
       }
     },
     "WP04": {
-      "actor": "migration:verdict_provenance_backfill",
+      "actor": "reviewer-1",
       "force_count": 0,
-      "lane": "in_progress",
-      "last_event_id": "01JZZZZ0000000000000000023",
-      "last_transition_at": "2026-10-13T15:03:30+00:00",
+      "lane": "approved",
+      "last_event_id": "01JAAAA0000000000000000024",
+      "last_transition_at": "2026-10-13T15:04:00+00:00",
       "review_result": {
-        "reference": "feedback://061/WP04/changes-requested",
+        "reference": "feedback://061/WP04/approval",
         "reviewer": "reviewer-1",
-        "verdict": "changes_requested"
+        "verdict": "approved"
       }
     },
     "WP05": {
@@ -78,27 +78,27 @@
       }
     },
     "WP06": {
-      "actor": "migration:verdict_provenance_backfill",
+      "actor": "reviewer-1",
       "force_count": 0,
-      "lane": "in_progress",
-      "last_event_id": "01JZZZZ0000000000000000032",
-      "last_transition_at": "2026-10-13T17:10:00+00:00",
+      "lane": "approved",
+      "last_event_id": "01JAAAA0000000000000000031",
+      "last_transition_at": "2026-10-13T17:04:00+00:00",
       "review_result": {
-        "reference": "feedback://061/WP06/changes-requested",
+        "reference": "feedback://061/WP06/approval",
         "reviewer": "reviewer-1",
-        "verdict": "changes_requested"
+        "verdict": "approved"
       }
     },
     "WP07": {
-      "actor": "migration:verdict_provenance_backfill",
+      "actor": "reviewer-1",
       "force_count": 0,
-      "lane": "in_progress",
-      "last_event_id": "01JZZZZ0000000000000000038",
+      "lane": "approved",
+      "last_event_id": "01JAAAA0000000000000000037",
       "last_transition_at": "2026-10-13T18:04:00+00:00",
       "review_result": {
-        "reference": "feedback://061/WP07/changes-requested",
+        "reference": "feedback://061/WP07/approval",
         "reviewer": "reviewer-1",
-        "verdict": "changes_requested"
+        "verdict": "approved"
       }
     }
   }

@@ -3031,7 +3031,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "spec-kitty#8177: only force leaves a terminal lane. A stale unforced in_review -> planned rejection arriving after approved -> done (WP01), and a stale unforced in_review -> in_progress rejection arriving after in_review -> canceled (WP02), lose on from_lane continuity; before 13.0.0 both reopened the WP",
+      "notes": "spec-kitty#8177: continuity, not lifecycle. A stale unforced in_review -> planned rejection arriving after approved -> done (WP01), and a stale unforced in_review -> in_progress rejection arriving after in_review -> canceled (WP02), do not continue the lane in force and are dropped; before 13.0.0 a rejection was exempt from continuity and both reopened the WP",
       "min_version": "13.0.0"
     },
     {
@@ -3121,7 +3121,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "spec-kitty#6061: a rollback-shaped migration: seed never takes a lane against the real lifecycle. WP01 the 079 shape (compatibility repair keeps the lane), WP02 a rollback seed after a real done, WP03 approval then seed then done, WP04, WP06 and WP07 the bare sibling approval pair in each order and at an equal at (the seed keeps the lane, spec-kitty-events#81), WP05 a seed first then a real claim",
+      "notes": "spec-kitty#6061, spec-kitty#8177: a migration: seed never takes a lane against the recorded lifecycle. WP01 the 079 shape (compatibility repair keeps the lane), WP02 a rollback seed after a real done, WP03 approval then seed then done, WP04, WP06 and WP07 a rejection seed and the real approval that left the same in_review, in each order and at an equal at (the real approval holds; up to 12.0.0 the seed won, spec-kitty-events#81), WP05 a seed first then a real claim",
       "min_version": "10.4.5"
     },
     {
@@ -3130,8 +3130,8 @@
       "fixture_type": "reducer_output",
       "event_type": "State",
       "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_seed_lane_authority.jsonl (spec-kitty#6061), written by hand from the contract: WP01 planned/changes_requested, WP02 and WP03 done/approved, WP04, WP06 and WP07 in_progress/changes_requested, WP05 claimed by the real claim",
-      "min_version": "10.4.5"
+      "notes": "Golden reduce() output for status_diary_seed_lane_authority.jsonl (spec-kitty#6061, spec-kitty#8177): WP01 planned/changes_requested, WP02 and WP03 done/approved, WP04, WP06 and WP07 approved/approved (changed in 13.0.0: the seed no longer outranks the real approval), WP05 claimed by the real claim",
+      "min_version": "13.0.0"
     },
     {
       "id": "work-observation-valid-artifact-reference-partial",
