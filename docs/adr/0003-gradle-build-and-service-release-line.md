@@ -51,10 +51,11 @@ The decisions below are unchanged, apart from the amendment to decision 1.
 **Amended 2026-11-05:** decision 1 gains one exception: the imported `contracts/build.gradle`
 stays Groovy DSL until it is converted. See the amendment under decision 1.
 
-**Amended 2026-12-18 by [ADR-0009](./0009-no-macos-native-service-builds-for-now.md)** (interim
-operator decision, [open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81)
-option C): decision 2 builds three targets, not four, and the asset table loses the two
-`macos-arm64` natives. A Mac runs the jar on Java 25.
+**Amended 2026-12-18 by [ADR-0009](./0009-macos-runs-the-service-jars.md)** (operator
+decision, [open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81) option C):
+decision 2 builds three targets, not four, and the asset table loses the two `macos-arm64`
+natives. macOS stays supported through the jar on Java 25, qualified on macOS in CI and in every
+release run.
 
 ---
 
