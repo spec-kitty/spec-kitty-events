@@ -25,6 +25,16 @@ it the same day, as summarised under Decision Outcome.
 
 **Technical Story:** [#352](https://github.com/open-kitty/spec-kitty-events/issues/352).
 
+**Ecosystem rule (proposed).** The rule this record applies to Events is stated for the whole
+ecosystem in Wayfinder
+[ADR-0010](https://github.com/open-kitty/wayfinder/blob/42373c1/docs/adr/0010-a-qualified-jvm-journey-on-every-supported-os-native-distribution-optional.md):
+a qualified JVM journey on every supported OS, with native distribution optional. That ADR is
+proposed, in draft [wayfinder#86](https://github.com/open-kitty/wayfinder/pull/86), and is not yet
+accepted. The Operator's words are in its
+[source record](https://github.com/open-kitty/wayfinder/blob/42373c1/docs/context/architect-direction-2026-12-18-native-distribution.md):
+§3 is the option C answer and §4 its clarification. Both links are pinned at `42373c1`. If
+Wayfinder ADR-0010 changes before it is accepted, this record follows it.
+
 **Reader:** a maintainer changing the service native targets, the `service-v*` asset set or
 the release gate; a core maintainer pinning a service release for a Mac.
 
@@ -44,6 +54,12 @@ priorities are correct domain allocation, functional capability, integration and
 usability, not symmetry between distribution formats.
 
 ADR-0003 decision 3 says that removing an asset needs a new ADR. This is that record.
+
+**A changed premise in ADR-0003.** ADR-0003 rejected a jlink JVM-only distribution only by
+citing core ADR 2026-10-22-1 D-5 ("native first"). That D-5 is being amended under Wayfinder
+ADR-0010, so the premise of the rejection no longer holds as written. This record does not
+reopen the jlink option, and ADR-0003 is left unedited. Whether that rejection is revisited is
+for ADR-0003's owner once D-5's amendment lands.
 
 ## Decision Outcome
 
