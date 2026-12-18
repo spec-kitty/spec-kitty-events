@@ -104,7 +104,10 @@ also replayed the logs as core would write them on `13.0.0`, with all 663 forced
     contract (#3307).
 
   The order in which readers and writers move to `13.0.0` is not settled here. A reader still on
-  `12.x`, such as an older core, calls the unforced rows invalid.
+  `12.x`, such as an older core, calls the unforced rows invalid. Core's forcing exists for one
+  such reader, the SaaS ingestion endpoint (`spec-kitty-saas`, #3307), which dropped `force=False`
+  rows. Whether that ingestion is still live, and so whether it needs a floor rule, is the open
+  question for the Captain.
 - **Conformance consumers:** the three fixture ids above change; register the new replay pair.
 - **Events services (`service-v*`):** the read side's `StatusReducer` keeps the `12.0.0` fold
   rule. Porting the terminal-lane rule to it is **not planned**: it is superseded by the Operation
