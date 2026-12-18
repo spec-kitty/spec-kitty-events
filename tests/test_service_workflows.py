@@ -26,7 +26,8 @@ SCRIPT = ROOT / "scripts" / "release" / "service-release-assets.sh"
 ADR = ROOT / "docs" / "adr" / "0003-gradle-build-and-service-release-line.md"
 
 SHA_PIN = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
-TARGETS = ["linux-x64", "linux-arm64", "macos-arm64", "windows-x64"]
+# No macos-arm64: interim operator decision of 2026-12-18 (open-kitty/wayfinder#81, option C).
+TARGETS = ["linux-x64", "linux-arm64", "windows-x64"]
 SERVICE_JOBS = [
     "contract-bundle",
     "native",
@@ -157,6 +158,16 @@ def test_gradle_job_survives_the_skipped_contract_bundle() -> None:
     assert "needs.contract-bundle.result != 'failure'" in condition
 
 
+def test_lock_interop_keeps_the_macos_leg() -> None:
+    # With no macos-arm64 native (wayfinder#81 option C), this JVM leg is the only run of the write
+    # service's macOS lock path (FlockLedgerLock's Darwin constants) against core's fcntl.flock.
+    job = _load(SERVICE)["jobs"]["lock-interop"]
+    runners = {leg["os"]: leg["runner"] for leg in job["strategy"]["matrix"]["include"]}
+    assert runners.get("macos", "").startswith("macos-")
+    runs = "\n".join(s.get("run", "") for s in job["steps"])
+    assert "*StatusLogInteropTest" in runs
+
+
 def test_release_runs_execute_no_core_code() -> None:
     # Both jobs run core's Python at the pinned SHA; a release run must not, so a compromised
     # peer cannot touch the artifacts the release attests.
@@ -233,10 +244,9 @@ def test_gate_needs_every_job_and_tolerates_skips() -> None:
     assert "success|skipped" in script
 
 
-FOUR_TARGETS = {
+RELEASE_TARGETS = {
     ("linux-x64", "ubuntu-24.04", ""),
     ("linux-arm64", "ubuntu-24.04-arm", ""),
-    ("macos-arm64", "macos-15", ""),
     ("windows-x64", "windows-2025", ".exe"),
 }
 
@@ -270,12 +280,12 @@ def _native_targets(event: str, tmp_path: Path) -> set[tuple[str, str, str]]:
     shutil.which("bash") is None or shutil.which("jq") is None, reason="bash or jq missing"
 )
 @pytest.mark.parametrize("event", ["push", "workflow_dispatch", "schedule"])
-def test_native_legs_cover_the_four_targets_outside_pull_requests(
+def test_native_legs_cover_the_release_targets_outside_pull_requests(
     event: str, tmp_path: Path
 ) -> None:
     # The main push after a merge, a dispatch and the service-release call (its event is the tag
     # push) build every release target, so a release stays gated on every platform (#341).
-    assert _native_targets(event, tmp_path) == FOUR_TARGETS
+    assert _native_targets(event, tmp_path) == RELEASE_TARGETS
 
 
 @pytest.mark.skipif(
@@ -454,7 +464,7 @@ def test_script_refuses_a_tag_outside_the_service_line(tmp_path: Path, tag: str)
 @needs_tools
 def test_script_refuses_a_missing_native(tmp_path: Path) -> None:
     repo, bundle_out, natives = _fake_tree(tmp_path, "1.0.0")
-    (natives / "mission-status-api-1.0.0-macos-arm64").unlink()
+    (natives / "mission-status-api-1.0.0-linux-arm64").unlink()
     with pytest.raises(subprocess.CalledProcessError):
         _run(repo, bundle_out, natives, "service-v1.0.0", tmp_path / "out")
 
@@ -472,7 +482,7 @@ def test_script_refuses_a_missing_write_service_asset(tmp_path: Path, missing: s
 
 
 @needs_tools
-def test_the_write_service_ships_four_natives_and_a_jar() -> None:
+def test_the_write_service_ships_three_natives_and_a_jar() -> None:
     # core pins the write service by the asset prefix command-cli (core src/kernel/service_pin.py)
     listed = subprocess.run(
         [str(SCRIPT), "--list-assets", "0.2.0"], capture_output=True, text=True, check=True
@@ -481,7 +491,6 @@ def test_the_write_service_ships_four_natives_and_a_jar() -> None:
         [
             "command-cli-0.2.0-linux-x64",
             "command-cli-0.2.0-linux-arm64",
-            "command-cli-0.2.0-macos-arm64",
             "command-cli-0.2.0-windows-x64.exe",
             "command-cli-0.2.0.jar",
         ]

@@ -5,9 +5,9 @@
     Counts the executed ``<testcase>`` entries (a skipped one is not executed) in the JUnit XML that the native test binary wrote
     and fails below the committed floor, so a native leg that selected no test cannot read as green.
 ``digests``
-    The cross-leg comparison of the gate job: exactly four ``digest-*.json`` files, named for exactly linux-x64, linux-arm64,
-    macos-arm64 and windows-x64, each ``{os, arch, requestCount, bodyCount, sha256}``, with equal ``requestCount`` of at least
-    the floor, a ``bodyCount`` above zero and four equal ``sha256`` values (the digest covers the response bodies only).
+    The cross-leg comparison of the gate job: exactly three ``digest-*.json`` files, named for exactly linux-x64, linux-arm64
+    and windows-x64 (no macos-arm64 native since wayfinder#81 option C), each ``{os, arch, requestCount, bodyCount, sha256}``,
+    with equal ``requestCount`` of at least the floor, a ``bodyCount`` above zero and three equal ``sha256`` values (the digest covers the response bodies only).
 
 Standard library only; it imports nothing from the repository, so it runs by path from any working directory.
 Exit codes: 0 the check passed, 1 the check failed, 2 the check could not be done (missing directory, unusable arguments).
@@ -25,7 +25,7 @@ EXIT_PASS = 0
 EXIT_FAIL = 1
 EXIT_CANNOT = 2
 
-EXPECTED_TARGETS = ("linux-x64", "linux-arm64", "macos-arm64", "windows-x64")
+EXPECTED_TARGETS = ("linux-x64", "linux-arm64", "windows-x64")
 DIGEST_FIELDS = ("os", "arch", "requestCount", "bodyCount", "sha256")
 CMD_FLOOR = "native-tag-floor"
 CMD_DIGESTS = "digests"
@@ -146,7 +146,7 @@ def _parser() -> argparse.ArgumentParser:
     floor = sub.add_parser(CMD_FLOOR, help="fail when the native test binary executed fewer tests than the floor")
     floor.add_argument("--junit-dir", type=Path, required=True)
     floor.add_argument("--floor", type=int, required=True)
-    compare = sub.add_parser(CMD_DIGESTS, help="compare the four per-leg digest files")
+    compare = sub.add_parser(CMD_DIGESTS, help="compare the per-leg digest files")
     compare.add_argument("--dir", type=Path, required=True)
     compare.add_argument("--expected-count", type=int, required=True)
     compare.add_argument("--request-floor", type=int, required=True)

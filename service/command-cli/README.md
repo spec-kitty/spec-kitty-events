@@ -3,8 +3,9 @@
 `command-cli` is the events domain's write service, the canonical event writer of core
 ADR 2026-10-22-1 (D-1). One resident process serves one git common dir. Core's launcher starts
 it, checks that it is ready, talks to it over loopback HTTP and stops it. It ships as a GraalVM
-native binary for four targets and as a jar for Java 25, on the `service-v*` release line
-([ADR 0003](../../docs/adr/0003-gradle-build-and-service-release-line.md)).
+native binary for linux-x64, linux-arm64 and windows-x64 and as a jar for Java 25 (the way a
+Mac runs it, [ADR 0009](../../docs/adr/0009-no-macos-native-service-builds-for-now.md)), on the
+`service-v*` release line ([ADR 0003](../../docs/adr/0003-gradle-build-and-service-release-line.md)).
 
 **State of this release.** The write core is built and served (#160, #161):
 
@@ -345,8 +346,9 @@ cuts no tag; a release that carries it is what core's binding (#6195) pins
 
 - **Pin.** `spec-kitty service vendor` writes `pins/<service>.source.yaml` from the release's
   `SHA256SUMS`. The asset prefix is `command-cli` (core `src/kernel/service_pin.py`,
-  `DEFAULT_ASSET_PREFIXES`). The targets are `linux-x64`, `linux-arm64`, `macos-arm64`,
-  `windows-x64` and `jvm`.
+  `DEFAULT_ASSET_PREFIXES`). The release carries `linux-x64`, `linux-arm64`,
+  `windows-x64` and `jvm`; core's `macos-arm64` target has no build (ADR 0009), so a Mac
+  resolves to the jar.
 - **Resolve.** Core resolves the binary in this order (core
   `src/specify_cli/services/resolution.py`):
   1. `SPEC_KITTY_WRITE_SERVICE_BINARY`;
@@ -380,7 +382,7 @@ cuts no tag; a release that carries it is what core's binding (#6195) pins
 | `./gradlew :command-cli:benchmarkTest` | NFR-001: 50 acknowledged units against a Mission log holding exactly 10,000 rows |
 
 Add `-PreleaseVersion=<ver>` to set the version the handshake reports. The `service.yml` legs
-`native-command-cli (<target>)` build and smoke the binary on all four targets.
+`native-command-cli (<target>)` build and smoke the binary on all three native targets.
 
 ### The benchmark
 
