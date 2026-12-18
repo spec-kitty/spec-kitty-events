@@ -4,7 +4,7 @@
 ADR 2026-10-22-1 (D-1). One resident process serves one git common dir. Core's launcher starts
 it, checks that it is ready, talks to it over loopback HTTP and stops it. It ships as a GraalVM
 native binary for linux-x64, linux-arm64 and windows-x64 and as a jar for Java 25 (the way a
-Mac runs it, [ADR 0009](../../docs/adr/0009-no-macos-native-service-builds-for-now.md)), on the
+Mac runs it, [ADR 0009](../../docs/adr/0009-macos-runs-the-service-jars.md)), on the
 `service-v*` release line ([ADR 0003](../../docs/adr/0003-gradle-build-and-service-release-line.md)).
 
 **State of this release.** The write core is built and served (#160, #161):
