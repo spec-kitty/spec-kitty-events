@@ -1,5 +1,5 @@
 # Publishes a service release (ADR 0003): a tag service-vX.Y.Z[-pre] on a commit of main builds the
-# four natives, the JVM jar, the contract bundles, the contract tools and the conformance fixtures,
+# three natives (no macos-arm64: wayfinder#81 option C), the JVM jar, the contract bundles, the contract tools and the conformance fixtures,
 # with one .sha256 per asset and SHA256SUMS (scripts/release/service-release-assets.sh; the asset
 # table in ADR 0003 is the contract), attests their build provenance and creates the GitHub release.
 #
@@ -191,14 +191,14 @@ jobs:
           flags=(--latest=false)
           if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
           {
-            echo "Events domain services ${VER}: the Mission Status API and the write service (command-cli) natives (linux-x64, linux-arm64, macos-arm64, windows-x64) and JVM jars, the contract bundles, the contract tools and the conformance fixtures (ADR 0003)."
+            echo "Events domain services ${VER}: the Mission Status API and the write service (command-cli) natives (linux-x64, linux-arm64, windows-x64) and JVM jars (macOS runs the jar on Java 25), the contract bundles, the contract tools and the conformance fixtures (ADR 0003)."
             echo
             echo "Built and tested against the spec-kitty-events package version ${PACKAGE_VERSION} (pyproject.toml at this tag; ADR 0004)."
             echo
             echo "Check a download with: sha256sum --check --ignore-missing SHA256SUMS"
             echo "Check its provenance with: gh attestation verify <asset> --repo ${REPO} --signer-workflow ${REPO}/.github/workflows/service-release.yml --source-ref refs/tags/${TAG}"
             echo
-            echo "The binaries are unsigned, so macOS Gatekeeper and Windows SmartScreen will warn."
+            echo "The binaries are unsigned, so Windows SmartScreen will warn."
           } > "$RUNNER_TEMP/notes.md"
           # Upload exactly the assets SHA256SUMS lists, their .sha256 files and SHA256SUMS; no glob over dist.
           mapfile -t listed < <(awk '{print $2}' dist/SHA256SUMS)

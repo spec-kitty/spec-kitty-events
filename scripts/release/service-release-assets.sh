@@ -8,7 +8,7 @@
 #
 # <tag>                   service-vX.Y.Z[-pre]; <ver> is the tag without the service-v prefix.
 # <outdir>                created if absent; it must be empty.
-# <native-artifacts-dir>  holds the four natives and the JVM fallback jar of each deployable
+# <native-artifacts-dir>  holds the three natives and the JVM fallback jar of each deployable
 #                         (mission-status-api-<ver>-<target>[.exe], mission-status-api-<ver>.jar,
 #                         command-cli-<ver>-<target>[.exe], command-cli-<ver>.jar), as service.yml uploads them.
 #
@@ -23,7 +23,8 @@
 set -euo pipefail
 
 TAG_RE='^service-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$'
-TARGETS=(linux-x64 linux-arm64 macos-arm64 windows-x64)
+# No macos-arm64 (interim operator decision of 2026-12-18, wayfinder#81 option C): a Mac runs the jar.
+TARGETS=(linux-x64 linux-arm64 windows-x64)
 # The deployables (ADR 0002): the read service and the write service (command-cli, #156).
 DEPLOYABLES=(mission-status-api command-cli)
 

@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the two release lines, the service-v* assets and tarball layouts, how core pins a release, and how to cut one.'
 doc_status: active
-updated: 2026-12-17T00:00:00Z
+updated: 2026-12-18T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -147,18 +147,19 @@ flips them by setting `released: true` for both specs in `site/astro.config.mjs`
 ### The assets
 
 [ADR-0003](../adr/0003-gradle-build-and-service-release-line.md) is the contract for these
-names; only `<ver>` (the tag without `service-v`) changes between releases.
+names; only `<ver>` (the tag without `service-v`) changes between releases. Releases cut after
+2026-12-18 carry no `macos-arm64` natives (interim, #352, [ADR-0009](../adr/0009-no-macos-native-service-builds-for-now.md),
+[open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81) option C); a Mac runs the jar
+on Java 25, and core's `spec-kitty service vendor` records the target as absent.
 
 | Asset | Content |
 |---|---|
 | `mission-status-api-<ver>-linux-x64` | GraalVM native executable |
 | `mission-status-api-<ver>-linux-arm64` | GraalVM native executable |
-| `mission-status-api-<ver>-macos-arm64` | GraalVM native executable |
 | `mission-status-api-<ver>-windows-x64.exe` | GraalVM native executable |
 | `mission-status-api-<ver>.jar` | Spring Boot executable jar, the JVM fallback |
 | `command-cli-<ver>-linux-x64` | the write service: GraalVM native executable |
 | `command-cli-<ver>-linux-arm64` | the write service: GraalVM native executable |
-| `command-cli-<ver>-macos-arm64` | the write service: GraalVM native executable |
 | `command-cli-<ver>-windows-x64.exe` | the write service: GraalVM native executable |
 | `command-cli-<ver>.jar` | the write service: Spring Boot executable jar, the JVM fallback on Java 25 |
 | `contract-bundles-<ver>.tar.gz` | `bundle/mission-status/openapi.yaml`, `bundle/mission-write/openapi.yaml` |
@@ -244,7 +245,7 @@ A core change that needs a new package and a new service release bumps both pins
 5. **Watch the gates.** `service-release.yml` refuses a tag that does not match
    `^service-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`, a commit that is not an ancestor of
    `origin/main`, or a checkout without `service/`. It builds through `service.yml` (natives
-   on four targets, golden replay, the jar) in read-only jobs; lock-interop is skipped in a
+   on three targets, golden replay, the jar) in read-only jobs; lock-interop is skipped in a
    release run (see [What CI does not gate](#what-ci-does-not-gate)). Only `publish`
    holds a write token, and it runs in the `service-release` environment: the run waits until
    a required reviewer approves it under Actions → the run → Review deployments (see
