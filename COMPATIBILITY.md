@@ -36,10 +36,11 @@ inconsistency between the validator and the fold. They are **not** a ratificatio
 the authority over Mission transitions: the Mission's FSM belongs to its Mission Type, and the
 transition validation and domain reduction held here are due for a separate architectural
 revision (direction relayed by K4::Navigator, 2026-12-17). The architectural disposition
-"Operation Event Horizon" (the Captain, 2026-12-17) settles that allocation: Charter supplies the
-lifecycle definitions, Core executes transitions and adjudicates their legality and authority,
-Events records outcomes, and projections interpret without re-adjudicating. Under that
-disposition `13.0.0` is a bounded interim correction. It is not evidence that Events owns
+"Operation Event Horizon" (the Captain, 2026-12-17) points to that allocation, which wayfinder
+ADR-0008 (proposed) carries: Charter supplies the lifecycle definitions, Core executes
+transitions and adjudicates their legality and authority, Events records outcomes, and
+projections interpret without re-adjudicating. Until ADR-0008 is accepted, wayfinder ADR-0006
+(active) stands. Under that disposition `13.0.0` is a bounded interim correction. It is not evidence that Events owns
 transition legality; the legality logic held here is a remnant due for retirement, and its
 duplication ends when Core carries the responsibility.
 
@@ -63,10 +64,14 @@ uses):
   continuity, at any `at`. Up to `12.0.0` a rollback was exempt from continuity whatever its
   `force`, so a stale rejection reopened completed or canceled work. The dropped row stays in the
   log, and the `spec_kitty_events.diary` logger emits a `WARNING` naming its `event_id`, its WP
-  and the terminal lane. `State`'s shape is unchanged. Rollback precedence (#69) is
-  unchanged for every race short of a terminal lane.
+  and the terminal lane. `State`'s shape is unchanged. Rollbacks out of `in_review` keep their
+  #69 precedence in every race short of a terminal lane.
 - **`for_review -> planned` is a rollback only when forced**, matching the validator. Unforced, it
-  no longer wins rollback precedence; it is judged by continuity like any other transition.
+  no longer wins rollback precedence; it is judged by continuity like any other transition. This
+  changes non-terminal folds too: after `for_review -> in_review`, an unforced
+  `for_review -> planned` with a `review_ref` moved the WP to `planned` up to `12.0.0` and is now
+  dropped, with no warning. The `12.0.0` validator already refused that row, so only logs
+  written before the review-rejection family guard can hold one.
 
 Fixtures: `wp-status-changed-unforced-{in-review,in-progress,approved}-to-planned-invalid` are
 replaced by `...-valid` ids (same payloads, moved to `edge_cases/valid/`, `min_version`
@@ -74,22 +79,44 @@ replaced by `...-valid` ids (same payloads, moved to `edge_cases/valid/`, `min_v
 the upcast corpus now also covers. `reduce_status_events` no longer records a
 `TransitionAnomaly` for the three unforced edges; its strict `from_lane` check is unchanged.
 
-**Replay evidence.** Folding the 874 `status.events.jsonl` logs in spec-kitty (core,
-`38924dbe`, 4268 work packages; four fixture logs that `12.0.0` already refuses excluded) with
+**Replay evidence.** Folding the 874 `status.events.jsonl` logs in spec-kitty (core
+`87a8ee0a`, 4268 work packages; four fixture logs that `12.0.0` already refuses excluded) with
 `12.0.0` and `13.0.0` gives the same state for every work package. None of those logs holds an
 unforced rollback after a `done` or `canceled` row of its WP, or an unforced
-`for_review -> planned`.
+`for_review -> planned`. The independent review of #331 reproduced this on core `09c76ee6`. It
+also replayed the logs as core would write them on `13.0.0`, with all 663 forced
+`{in_progress,in_review,approved} -> planned` rows un-forced: no lane changes, and only
+`force_count` drops.
 
-### Consumers
+### Migration
 
-- **spec-kitty (core):** no code change. `move-task` asks `validate_transition` whether a
-  backward move may go unforced, so it stops forcing the three edges once it runs on `13.0.0`.
-  Widen the pin to `spec-kitty-events>=13.0.0,<14` (core's range is `<13` after core #8319).
+- **spec-kitty (core).** Core `main` pins `spec-kitty-events>=11.5.0,<12`; core #8319 (open)
+  moves it to `>=12.0.0,<13`. Adopting `13.0.0` is core's own change, made deliberately, and
+  needs:
+  - a pin across the second major (`>=13.0.0,<14`);
+  - a decision to write the three rejection edges unforced. `move-task` asks
+    `validate_transition` whether a backward move may go unforced
+    (`_wire_contract_allows_force_free`), so on `13.0.0` it stops forcing them;
+  - updated tests that assert `emit_force is True` on these edges
+    (`tests/specify_cli/cli/commands/agent/test_tasks_transition_core.py`,
+    `tests/specify_cli/cli/commands/agent/test_tasks_backward_emit.py`);
+  - updated docstrings in `tasks_transition_core.py` that justify the forcing by the wire
+    contract (#3307).
+
+  The order in which readers and writers move to `13.0.0` is not settled here. A reader still on
+  `12.x`, such as an older core, calls the unforced rows invalid.
 - **Conformance consumers:** the three fixture ids above change; register the new replay pair.
 - **Events services (`service-v*`):** the read side's `StatusReducer` keeps the `12.0.0` fold
   rule. Porting the terminal-lane rule to it is **not planned**: it is superseded by the Operation
   Event Horizon allocation, which retires this duplicated legality logic rather than extending it.
-  See the last limitation below for what the divergence means.
+  See the last limitation below for what the divergence means. The service release gate
+  (`scripts/release/check_service_events_version.py`) compares the services' ported Events
+  version (`12.0.0`) with the package's (`13.0.0`), so it stops the next `service-v*` tag until
+  that question is answered outside this release.
+
+Unaffected: the envelope and its `schema_version` (`3.0.0`), the payload fields, the edge table,
+the `Lane` values, `reduce_status_events`' strict `from_lane` check, the Java binding, and every
+log that holds no unforced rejection after a terminal lane and no unforced `for_review -> planned`.
 
 ### Remaining limitations
 
@@ -105,12 +132,24 @@ unforced rollback after a `done` or `canceled` row of its WP, or an unforced
   Reconciling these is left to the separate undertaking.
 - A dropped stale rejection is logged, not surfaced in `State`: no field of the reduced state
   reports it, and other continuity drops stay unlogged as before. A surfaced anomaly report is left
-  to the separate undertaking.
-- The Events services' read side (`StatusReducer`) still reopens a terminal lane on a stale
-  unforced rollback, and no port is planned (see Consumers). For a log holding such a row, the
-  read service reports the WP reopened while `diary.reduce`, and with it core's own status
-  reading, reports it `done` or `canceled`. Every other log reduces the same on both. The replay
-  above found no such row in core's logs. A consumer that sees the two disagree on a WP is looking
+  to the separate undertaking. The warning is a library-logger `WARNING`:
+  - core's `--json` mode, which agents use, silences it;
+  - in human mode it repeats on every fold;
+  - it also fires for a `migration:` rollback seed that the fold already dropped against a
+    terminal lane before `13.0.0`.
+- Stale-rejection cascades are a consumer risk. Rows that build on a dropped rejection, such as a
+  rework `planned -> claimed -> in_progress` after it, fail continuity in turn and drop with no
+  warning. The WP stays `done` and only the first drop is logged.
+- The Events services' read side (`StatusReducer`) keeps the `12.0.0` rule, and no port is
+  planned (see Migration). The two disagree on two kinds of log:
+  - one holding a stale unforced rollback after `done` or `canceled`: the read service reports
+    the WP reopened, while `diary.reduce`, and with it core's own status reading, reports it
+    terminal;
+  - one holding an unforced `for_review -> planned` with a `review_ref`: the read service still
+    applies it as a rollback.
+
+  Every other log reduces the same on both. The replay above found no row of either kind in core's
+  logs. A consumer that sees the two disagree on a WP is looking
   at a stale rejection written after completion; the log row identifies it, and
   `diary.reduce`'s warning names it.
 

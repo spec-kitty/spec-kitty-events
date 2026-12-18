@@ -241,7 +241,7 @@ unforced, and the status-transition parity corpus acknowledges them.
 
 This section describes what the package's validator accepts and rejects. It
 does not direct core or any consumer: under the Operation Event Horizon
-allocation (2026-12-17), core executes transitions and adjudicates their
+allocation (2026-12-17; wayfinder ADR-0008, proposed), core executes transitions and adjudicates their
 legality, and this validation is an interim remnant due for retirement (see
 `COMPATIBILITY.md`, `13.0.0`).
 
