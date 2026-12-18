@@ -1,6 +1,6 @@
 ---
 title: 'ADR-0003: one Gradle build and the service-v* release line'
-description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; natives ship on service-v* tags. Amended: contracts/build.gradle stays Groovy; no macOS natives for now (ADR-0009).'
+description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; natives ship on service-v* tags. Amended: Groovy contracts build; no macOS natives for now (ADR-0009).'
 doc_status: active
 updated: 2026-12-18T00:00:00Z
 type: ADR
