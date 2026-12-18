@@ -13,7 +13,7 @@ import java.util.function.IntConsumer;
 final class ProcessExit {
 
   /** How long the shutdown hooks may run before the process is halted. */
-  static final Duration HALT_AFTER = Duration.ofSeconds(2);
+  static final Duration HALT_AFTER = Duration.ofSeconds(1);
 
   private ProcessExit() {}
 

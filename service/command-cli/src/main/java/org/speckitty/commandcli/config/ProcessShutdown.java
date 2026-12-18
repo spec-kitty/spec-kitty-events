@@ -16,7 +16,21 @@ import org.speckitty.commandcli.domain.service.InstanceId;
  * <p>The close is bounded ({@link #CLOSE_BUDGET}): it runs on its own daemon thread, and once the budget is spent the lock is released and the
  * process exits whether or not the close has returned. On macOS, closing the web server while a request body is stalled blocked for seconds
  * (#354), which held the process past the launcher's 10 s stop budget (NFR-003). The drain before it waits at most
- * {@code ServiceLifecycle.DRAIN_BUDGET}, and the production exit is bounded too ({@link ProcessExit}).
+ * {@code ServiceLifecycle.DRAIN_BUDGET}, and the production exit is bounded too ({@link ProcessExit}). Every phase ends on a timer that
+ * does not depend on the work it waits for, and the last step can halt, so the stop ends whatever blocks. With the default budgets the
+ * bound is 5 + 1 + 1 = 7 s against the launcher's 10 s.
+ *
+ * <p>Ending the process without a finished close keeps the Mission ledger consistent:
+ * <ul>
+ *   <li>Once the drain starts, a write is refused and a write still waiting for the turn or the Mission lock stops waiting, so no
+ *       append starts after the stop began. A write that holds the Mission lock runs its one append to the end, and the drain waits
+ *       for it.
+ *   <li>A write is acknowledged only after its row is written and forced to disk under the Mission lock, so no acknowledged write is
+ *       lost.
+ *   <li>If the process ends during an append anyway (the drain budget ran out, or a crash), the Mission lock is released only when the
+ *       process dies. The next holder checks the tail before any append: a torn row is refused and then quarantined by the repair,
+ *       never read as a row. This is the same guarantee that covers a crash or {@code kill -9}.
+ * </ul>
  */
 public final class ProcessShutdown implements ShutdownPort {
 
@@ -29,7 +43,7 @@ public final class ProcessShutdown implements ShutdownPort {
   private final AtomicBoolean ran = new AtomicBoolean();
 
   /** How long the application close may take before the process exits without it. */
-  public static final Duration CLOSE_BUDGET = Duration.ofSeconds(2);
+  public static final Duration CLOSE_BUDGET = Duration.ofSeconds(1);
 
   public ProcessShutdown(EndpointFile endpoint, InstanceId instance, ServiceLock lock, Runnable closeApplication, IntConsumer exit) {
     this(endpoint, instance, lock, closeApplication, exit, CLOSE_BUDGET);
