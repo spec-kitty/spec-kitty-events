@@ -144,6 +144,11 @@ ledgers of the services (12 more are malformed by design), one reduces different
 - **spec-kitty (core).** Core `main` pins `spec-kitty-events>=11.5.0,<12`; core #8319 (open)
   moves it to `>=12.0.0,<13`. Adopting `13.0.0` is core's own change, made deliberately, and
   needs:
+  - **Core keeps forcing rejections for now** (the Captain, 2026-12-18): "Retain Core's current
+    forcing behaviour for now. This is an interim implementation arrangement, not a ratification
+    of the long-term semantics of force." Core's forcing currently follows `validate_transition`
+    (`_wire_contract_allows_force_free`), which accepts the three edges unforced on `13.0.0`, so
+    keeping it is part of core's move;
   - a pin across the second major (`>=13.0.0,<14`);
   - a decision to write the three rejection edges unforced. `move-task` asks
     `validate_transition` whether a backward move may go unforced
