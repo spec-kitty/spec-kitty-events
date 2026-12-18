@@ -759,23 +759,13 @@ class TestReduceConcurrentRollbackPrecedence:
         assert state.work_packages["WP01"]["lane"] == "in_progress"
         assert state.work_packages["WP01"]["last_event_id"] == _ulid(2)
 
-    def test_backfilled_rejection_beats_bare_concurrent_approval(self) -> None:
-        """#4941: a reconstruction SEED that is itself a committed rejection
-        keeps the rejection's authority -- a bare ``in_review -> approved``
-        approval that is causally CONCURRENT with it (no rework between the
-        rejection and the approval) must be dropped, so the resolved verdict
-        stays ``changes_requested``.
-
-        This is the ``approval after rejection`` sibling of #4990's mirror
-        ``rejection after approval`` case. The backfilled rejection
-        ``in_review -> in_progress`` leaves the WP in ``in_progress`` but
-        branched off ``in_review``; the real approval ``in_review -> approved``
-        branches off the SAME ``in_review`` state rather than following the
-        rejection's ``in_progress`` result, so it never reworked the rejection
-        -- it is causally concurrent and must not win. The #5967 seed exemption
-        must NOT swallow this: a seed that is a rollback still carries a
-        rejection's authority. The rule is causal, not wall-clock -- the
-        approval carries the LATER ``at`` and is still dropped."""
+    def test_a_real_approval_outranks_a_concurrent_rejection_seed(self) -> None:
+        """A reconstruction seed restating a rejection and a real approval both
+        leave one ``in_review``: two accounts of the same exit. The recorded event
+        is the record; the best-effort restatement yields to it, whatever its
+        ``at``. Up to 12.0.0 the seed won here (#4941) because a rejection was
+        ranked above an approval, which is lifecycle semantics the record does
+        not decide (spec-kitty#8177). The seed row stays in the log."""
         events = [
             _row(
                 _ulid(1),
@@ -798,10 +788,10 @@ class TestReduceConcurrentRollbackPrecedence:
 
         state = reduce(events)
 
-        assert state.work_packages["WP01"]["lane"] == "in_progress"
-        assert state.work_packages["WP01"]["last_event_id"] == _ulid(1)
-        assert state.work_packages["WP01"]["review_result"] == _REVIEW_RESULT_CHANGES_REQUESTED
-        assert state.summary["approved"] == 0
+        assert state.work_packages["WP01"]["lane"] == "approved"
+        assert state.work_packages["WP01"]["last_event_id"] == _ulid(2)
+        assert state.work_packages["WP01"]["review_result"] == _REVIEW_RESULT
+        assert reduce(list(reversed(events))).to_dict() == state.to_dict()
 
 
 class TestApprovedDepartureFollowsItsApproval:
@@ -2059,34 +2049,19 @@ class TestSeedPayloadFold:
         wp = _wp([_claim(_ulid(1), _t(1), meta=meta), _seed_claim(_late_seed_id(2), _t(1))])
         assert (wp["shell_pid"], wp["shell_pid_created_at"]) == (7, "1800000000.0")
 
-    # -- FR-003 / F4: arm (i) losers fold nothing -------------------------------
+    # -- spec-kitty#8177: no rollback precedence at an equal ``at`` ------------
 
-    def test_seed_losing_to_a_same_at_rollback_contributes_nothing(self) -> None:
-        """B7 / sc.6: arm (i) -- the rollback keeps the WP unclaimed."""
+    def test_a_seed_claim_continuing_a_rejection_applies(self) -> None:
+        """B7 / sc.6, reversed by spec-kitty#8177: a claim seed stamped at the same ``at``
+        as a rejection to ``planned`` continues the lane the rejection left. Up to
+        12.0.0 the rejection's equal-``at`` precedence kept the seed out; consistency
+        alone now applies it, as it would any event that continues the lane."""
         rows = _cycle_to_rejection() + [
             _seed_claim(_late_seed_id(9), _t(5), {"agent": "ghost", "shell_pid": 999})
         ]
-        without = _wp(_cycle_to_rejection())
         wp = _wp(rows)
-        assert wp["lane"] == "planned"
-        assert _slots(wp) == _slots(without)
-        assert wp["agent"] == "claude"
-
-    def test_arm_i_loser_folds_nothing_even_when_no_real_claim_wrote_a_slot(self) -> None:
-        """B7b / F4: with no real sidecar, only the arm-(i) guard keeps the seed out.
-
-        The real claim carries no ``policy_metadata``, so per-slot provenance
-        cannot mask a wrongly folded loser: the ghost triple must not appear.
-        """
-        base = _cycle_to_rejection()
-        base[0] = _claim(_ulid(1), _t(1))  # no sidecar
-        ghost = {"agent": "ghost", "shell_pid": 999, "shell_pid_created_at": "1.0"}
-        wp = _wp(base + [_seed_claim(_late_seed_id(9), _t(5), ghost)])
-        without = _wp(base)
-        assert wp["lane"] == "planned"
-        assert _slots(wp) == _slots(without)
-        for slot in _CLAIM_SLOTS:
-            assert slot not in wp
+        assert wp["lane"] == "claimed"
+        assert wp["agent"] == "ghost"
 
     # -- FR-002 / F6 / F7: nothing else moves ----------------------------------
 
@@ -2411,10 +2386,10 @@ _ARRIVING: dict[str, _Case] = {
         ],
         ("in_progress", "changes_requested", "impl2"),
     ),
-    "FR008-real-reviewer-twin-needs-force-to-leave-done": (
-        # The done-then-seed fixture with a REAL reviewer as the rollback. Since
-        # spec-kitty#8177 only force leaves a terminal lane, so unforced it is
-        # dropped on continuity like the seed ...
+    "FR008-real-reviewer-twin-is-dropped-on-continuity": (
+        # The done-then-seed fixture with a REAL reviewer as the rejection. Since
+        # spec-kitty#8177 no kind of move is exempt from continuity, so unforced it
+        # is dropped like the seed ...
         [
             *_SEED_PRE,
             _SEED_APPROVE,
@@ -2528,14 +2503,17 @@ _SETTER: dict[str, _Case] = {
         [_rb_seed(_ulid(0), _hm("09:00:00")), _SEED_PRE[0]],
         ("claimed", "changes_requested", "impl"),
     ),
-    "B10-applied-sibling-seed-then-real-rework": (
+    "B10-real-approval-holds-against-sibling-seed-and-contradicting-rework": (
+        # Since spec-kitty#8177 a rejection seed has no authority over the real
+        # approval it branched beside, so the approval holds the lane; the later
+        # real claim from ``planned`` contradicts it and is dropped (logged).
         [
             *_SEED_PRE,
             _SEED_APPROVE,
             _rb_seed(_ulid(90), _hm("10:04:30")),
             _step(20, "planned", "claimed", "10:10:00", "impl2"),
         ],
-        ("claimed", "changes_requested", "impl2"),
+        ("approved", "approved", "rev"),
     ),
 }
 
@@ -2619,7 +2597,8 @@ _EQUAL_TIMESTAMP: dict[str, _Case] = {
     ),
 }
 
-# events#81: the rejection seed and its BARE sibling approval, any order.
+# Up to 12.0.0 (events#81) the rejection seed beat its bare sibling approval. Since
+# spec-kitty#8177 a seed has no lifecycle authority: the recorded approval holds, any order.
 _BARE_SIBLING: dict[str, _Case] = {
     "US1.5a-seed-then-bare-approval": (
         [
@@ -2627,11 +2606,11 @@ _BARE_SIBLING: dict[str, _Case] = {
             _rb_seed(_ulid(90), _hm("10:03:30")),
             _step(91, "in_review", "approved", "10:04:00", "rev", review_result=_SEED_OK),
         ],
-        ("in_progress", "changes_requested"),
+        ("approved", "approved"),
     ),
     "US1.5b-bare-approval-then-seed": (
         [*_SEED_PRE, _SEED_APPROVE, _rb_seed(_ulid(90), _hm("11:00:00"))],
-        ("in_progress", "changes_requested"),
+        ("approved", "approved"),
     ),
     "US1.5c-same-at-seed-id-first": (
         [
@@ -2639,7 +2618,7 @@ _BARE_SIBLING: dict[str, _Case] = {
             _rb_seed(_ulid(7), _hm("10:04:00")),
             _step(8, "in_review", "approved", "10:04:00", "rev", review_result=_SEED_OK),
         ],
-        ("in_progress", "changes_requested"),
+        ("approved", "approved"),
     ),
     "US1.5d-same-at-approval-id-first": (
         [
@@ -2647,7 +2626,7 @@ _BARE_SIBLING: dict[str, _Case] = {
             _step(7, "in_review", "approved", "10:04:00", "rev", review_result=_SEED_OK),
             _rb_seed(_ulid(8), _hm("10:04:00")),
         ],
-        ("in_progress", "changes_requested"),
+        ("approved", "approved"),
     ),
     "B1-approval-never-built-upon-is-still-bare": (
         [
@@ -2657,7 +2636,7 @@ _BARE_SIBLING: dict[str, _Case] = {
             _step(14, "in_review", "approved", "10:14:00", "rev", review_result=_SEED_OK),
             _rb_seed(_ulid(90), _hm("11:00:00")),
         ],
-        ("in_progress", "changes_requested"),
+        ("approved", "approved"),
     ),
     "B13-approval-seed-then-rejection-seed": (
         [
@@ -2665,7 +2644,7 @@ _BARE_SIBLING: dict[str, _Case] = {
             _rb_seed(_ulid(90), _hm("10:04:00"), to_lane="approved", result=_SEED_OK),
             _rb_seed(_ulid(91), _hm("11:00:00")),
         ],
-        ("in_progress", "changes_requested"),
+        ("approved", "approved"),
     ),
 }
 
@@ -2742,15 +2721,18 @@ class TestSeedEqualTimestamp:
 
 
 class TestSeedBareSibling:
-    """spec-kitty-events#81 under spec-kitty/spec-kitty#6061: the bare sibling approval loses."""
+    """A rejection seed and the approval that left the same ``in_review``: the recorded
+    approval, or the earlier seed of two, holds the lane in any order. Up to 12.0.0 the
+    seed won (spec-kitty-events#81); ranking a rejection above an approval is lifecycle
+    semantics the record does not decide (spec-kitty#8177)."""
 
     @pytest.mark.parametrize(("rows", "exp"), _case_params(_BARE_SIBLING))
     def test_bare_sibling(self, rows: list[dict[str, Any]], exp: tuple[Any, ...]) -> None:
         _assert_outcome(rows, exp)
 
     def test_approval_built_upon_by_a_real_done_is_not_bare(self) -> None:
-        """Positive control: a real ``approved -> done`` after the approval makes it
-        non-bare, so the rollback seed no longer wins over it (spec-kitty#6061)."""
+        """A real ``approved -> done`` after the approval: the seed does not reopen it
+        (spec-kitty#6061)."""
         rows = [*_SEED_PRE, _SEED_APPROVE, _SEED_DONE, _rb_seed(_ulid(90), _hm("10:04:30"))]
         _assert_outcome(rows, ("done", "approved"))
 
@@ -2987,11 +2969,12 @@ class TestClaimTripleReplantOrdering:
 
 
 class TestUnforcedRejectionCannotReopenCompletedWork:
-    """spec-kitty/spec-kitty#8177: a rejection that arrives after the WP was
-    completed is stale. Written unforced it must be dropped, including the review
-    rollbacks out of ``in_review`` that otherwise win on rollback precedence; written
-    forced it is applied, because only ``force`` leaves a terminal lane. That
-    difference is why the contract no longer asks an ordinary rejection to be forced."""
+    """spec-kitty/spec-kitty#8177: a rejection whose ``from_lane`` does not continue the
+    lane in force is inconsistent with the record and is dropped, like any other
+    such transition: no kind of move is exempt from continuity, so a stale rejection
+    after completion no longer reopens the WP. Nothing here names a terminal lane;
+    ``done`` is simply the lane in force. A forced row is not dropped (its
+    semantics are not yet established), so a forced late rejection still reopens."""
 
     def _done_log(self) -> list[dict[str, Any]]:
         return [
@@ -3078,7 +3061,7 @@ class TestUnforcedRejectionCannotReopenCompletedWork:
         with caplog.at_level(logging.WARNING, logger="spec_kitty_events.diary"):
             reduce([*self._done_log(), late])
 
-        dropped = [r for r in caplog.records if "dropped stale rejection" in r.getMessage()]
+        dropped = [r for r in caplog.records if "does not continue" in r.getMessage()]
         assert len(dropped) == 1
         message = dropped[0].getMessage()
         assert _ulid(7) in message and "WP01" in message and "done" in message
@@ -3100,22 +3083,22 @@ class TestUnforcedRejectionCannotReopenCompletedWork:
         with caplog.at_level(logging.WARNING, logger="spec_kitty_events.diary"):
             reduce([*self._done_log(), late])
 
-        assert not [r for r in caplog.records if "dropped stale rejection" in r.getMessage()]
+        assert not [r for r in caplog.records if "does not continue" in r.getMessage()]
 
     @pytest.mark.parametrize(
         ("rejection_id", "done_id", "lane"),
         [
-            pytest.param(60, 70, "planned", id="rejection-sorts-first-wins-by-precedence"),
-            pytest.param(70, 60, "done", id="rejection-sorts-after-done-is-dropped"),
+            pytest.param(60, 70, "done", id="rejection-id-sorts-first"),
+            pytest.param(70, 60, "done", id="rejection-id-sorts-after"),
         ],
     )
     def test_an_equal_at_rejection_and_completion_follow_canonical_order(
         self, rejection_id: int, done_id: int, lane: str
     ) -> None:
-        """A declared limitation: at an equal ``at`` the ``(at, event_id)`` order decides.
-        Folded before the completion, the rejection is no stale reopen and keeps its #69
-        precedence over the forward ``approved -> done``; folded after, it meets a terminal
-        lane and is dropped."""
+        """A rejection sharing its ``at`` with ``approved -> done``: whichever ``event_id``
+        sorts first, the rejection left ``in_review``, which the earlier approval had
+        already left, so it does not continue the lane in force and is dropped. Up to
+        13.0.0's first draft the order decided, through rollback precedence."""
         rejection = _row(
             _ulid(rejection_id),
             from_lane="in_review",
@@ -3163,28 +3146,48 @@ class TestUnforcedRejectionCannotReopenCompletedWork:
 
         assert reduce(rows).work_packages["WP01"]["lane"] == "canceled"
 
-    def test_a_rejection_still_beats_a_concurrent_approval_short_of_done(self) -> None:
-        """#69 is untouched below the terminal lanes: a rejection arriving after a
-        sibling approval it branched beside still wins the lane."""
+    @pytest.mark.parametrize(
+        ("rejection_at", "approval_at", "lane"),
+        [
+            pytest.param(7, 5, "approved", id="approval-first-holds"),
+            pytest.param(5, 7, "planned", id="rejection-first-holds"),
+        ],
+    )
+    def test_the_first_exit_of_a_lane_holds_whatever_its_kind(
+        self, rejection_at: int, approval_at: int, lane: str
+    ) -> None:
+        """Two exits of one ``in_review`` (#69's race): the one folded first continues
+        the lane and applies; the other no longer continues it and is dropped. Up to
+        12.0.0 the rejection won in both orders, a ranking of rejection over approval
+        that is lifecycle semantics the record does not decide (spec-kitty#8177)."""
         rows = [
-            *self._done_log()[:5],
+            *self._done_log()[:4],
+            _row(
+                _ulid(5),
+                from_lane="in_review",
+                to_lane="approved",
+                at=_t(approval_at),
+                actor="reviewer-a",
+                review_result=_REVIEW_RESULT,
+            ),
             _row(
                 _ulid(7),
                 from_lane="in_review",
                 to_lane="planned",
-                at=_t(7),
+                at=_t(rejection_at),
                 actor="reviewer-b",
                 review_ref="feedback://WP01/changes",
                 review_result=_REVIEW_RESULT_CHANGES_REQUESTED,
             ),
         ]
 
-        assert reduce(rows).work_packages["WP01"]["lane"] == "planned"
+        assert reduce(rows).work_packages["WP01"]["lane"] == lane
+        assert reduce(list(reversed(rows))).work_packages["WP01"]["lane"] == lane
 
-    def test_an_unforced_for_review_to_planned_is_no_rollback(self) -> None:
-        """``for_review -> planned`` is the force-only family member. Unforced it does
-        not win rollback precedence over a same-``at`` approval from ``in_review``; the
-        fold agrees with ``validate_transition``, which rejects it."""
+    def test_force_is_the_only_exemption_from_continuity(self) -> None:
+        """A ``for_review -> planned`` row while the WP is in ``in_review``: unforced it
+        does not continue the lane and is dropped, ``review_ref`` or not; forced it
+        applies. The fold judges consistency, not which moves are legal."""
         approve = _row(
             _ulid(6),
             from_lane="in_review",

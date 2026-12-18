@@ -51,32 +51,29 @@ Row partition rules (:func:`parse_diary`):
 
 Reconstruction-seed payload fold (spec-kitty#6058). A ``migration:`` seed is a
 best-effort restatement of historical state, never a decision. When it loses
-the lane contest on ``from_lane`` continuity (``_arbitrate_event`` arm (ii)) it
+the lane contest on ``from_lane`` continuity (``_arbitrate_event``) it
 still folds its payload, per slot and only where no real event has written the
 slot: the claim slots ``agent``/``shell_pid``/``shell_pid_created_at`` (with the
 applied claim's acceptance rule, ``_claim_sidecar_writes``) and ``review_result``
 (a real verdict, or the explicit ``None`` of a verdict-less ``in_review`` exit,
 counts as written). A real write of ``shell_pid`` voids a seed-supplied
-``shell_pid_created_at``. A seed that loses to a same-``at`` rollback (arm (i))
-folds nothing, and no losing seed ever touches the lane-setter slots
+``shell_pid_created_at``. No losing seed ever touches the lane-setter slots
 (``lane``/``actor``/``last_event_id``/``last_transition_at``/``force_count``).
 Rows sharing an ``event_id`` keep the first occurrence, except that rows which
 are all seeds keep the canonical-minimum one (file-order independent).
 
-Rollback-seed lane authority (spec-kitty#6061). A rollback-shaped seed (a
-``migration:`` restatement of a rejection) never takes a WP's lane against its
-real lifecycle: arriving, it must continue the lane in force (a loser still
-folds its payload); applied, it yields to a real event; and it never uses the
-forward-seed-setter exemption. Its one authority is over its bare sibling
-approval (spec-kitty-events#81), in either order and at an equal ``at``.
-
-Terminal lanes (spec-kitty#8177, 13.0.0). Only ``force`` leaves ``done`` or
-``canceled``: an unforced rollback whose ``from_lane`` does not continue a terminal
-lane loses on continuity, ahead of both arms of ``_arbitrate_event``, and the
-module logger warns of the drop (``State`` is unchanged in shape). An unforced
-``for_review -> planned`` is no rollback, as ``status.validate_transition`` requires
-force for it. This is an interim operational arrangement, not a ruling that Events
-holds the authority over Mission transitions.
+Continuity (spec-kitty#8177, 13.0.0). A transition applies when its ``from_lane``
+continues the lane in force; one that does not is dropped as inconsistent with
+the record, and a dropped real event is logged as a ``WARNING``. The rule does not
+depend on which lanes are involved or what kind of move an event is: up to 12.0.0
+the fold also ranked a review rejection above a forward move (#69,
+spec-kitty#4941, spec-kitty-events#81), and that lifecycle ranking is gone. A
+reconstruction seed never takes the lane from the recorded lifecycle, in any
+order, and a real event may break continuity against a seed-set lane
+(spec-kitty#5967, spec-kitty#6061). ``force=True`` rows are not dropped. Both
+exceptions wait on the semantics of exceptional records. This is an interim
+arrangement, not a ruling that Events holds the authority over Mission
+transitions: Events records, and keeps the record consistent.
 """
 
 from __future__ import annotations
@@ -1199,60 +1196,11 @@ _REPLACE_SLOTS: tuple[str, ...] = (
 _CLAIM_RELEASE_SLOTS: tuple[str, ...] = ("agent", "shell_pid", "shell_pid_created_at")
 
 
-#: Pre-review lanes a reviewer rejection rolls a WP back to. `in_review -> planned`
-#: is the canonical `move-task --to planned` rejection (#69); `-> in_progress` is
-#: the legacy #1475 shape; `-> claimed` is the remaining pre-review pipeline lane.
-#: APPROVED/DONE/BLOCKED/CANCELED are deliberately excluded (not rework rollbacks).
-_REJECTION_ROLLBACK_TARGETS: frozenset[Lane] = frozenset(
-    {Lane.PLANNED, Lane.CLAIMED, Lane.IN_PROGRESS}
-)
-
-#: Lanes only ``force`` leaves: an unforced rollback never reopens them (spec-kitty#8177).
-_TERMINAL_LANE_VALUES: frozenset[str] = frozenset({Lane.DONE.value, Lane.CANCELED.value})
-
-
 #: Claim slots :func:`_claim_sidecar_writes` writes whenever the sidecar value
 #: is present (not ``None``). ``agent`` is the odd one out: it needs truthiness.
 _CLAIM_PRESENCE_SLOTS: tuple[str, ...] = ("shell_pid", "shell_pid_created_at")
 
 _VERDICT_SLOT = "review_result"
-
-
-def _is_rollback_event(event: StatusEvent) -> bool:
-    """Check if an event represents a reviewer rollback.
-
-    Current review rejection rolls back from in_review to one of the
-    pre-review pipeline lanes (canonically `planned`, #69; legacy logs also
-    used `in_progress`). Legacy logs represented the same outcome as
-    for_review to a pre-review lane with a review reference.
-
-    Review-ref-gated rewinds in the diary (the ``-> in_progress`` family named in
-    the ``status`` module docstring, spec-kitty-events#48):
-
-    * ``in_review -> in_progress`` is a rejection rollback
-      (``_REJECTION_ROLLBACK_TARGETS``). It takes rollback precedence and is
-      exempt from arm (ii) ``from_lane`` continuity.
-    * ``for_review -> in_progress`` is a rollback only when it carries a
-      ``review_ref``, which the contract requires.
-    * ``approved -> in_progress`` is NOT a rollback. It is an approved departure:
-      ordered after its approval (``_approved_departure_sort_at``, 10.5.1) and
-      judged by arm (ii) continuity unless forced. ``force=True`` skips
-      continuity, so a stale forced reopen arriving after ``approved -> done``
-      would move a ``done`` WP back to ``in_progress``. That is why
-      ``approved -> in_progress`` and ``in_review -> in_progress`` stay core
-      edges that need no force (``for_review -> in_progress`` needs force
-      since 11.5.0, as it is not a core edge).
-    """
-    if event.from_lane == Lane.IN_REVIEW:
-        return event.to_lane in _REJECTION_ROLLBACK_TARGETS
-    if event.from_lane == Lane.FOR_REVIEW and event.review_ref is not None:
-        # ``for_review -> planned`` is the force-only member of the review-rejection
-        # family (``status.validate_transition``); unforced it is no rollback here
-        # either, so the fold and the validator agree (spec-kitty#8177).
-        if event.to_lane == Lane.PLANNED and not event.force:
-            return False
-        return event.to_lane in _REJECTION_ROLLBACK_TARGETS
-    return False
 
 
 #: Actor-identity prefix marking a *reconstruction seed* -- an event appended by
@@ -1273,65 +1221,14 @@ def _is_reconstruction_seed(event: StatusEvent) -> bool:
     state injected by a corpus migration (actor identity prefixed
     ``migration:``, e.g. ``migration:backfill_runtime_state``). It is NOT an
     authoritative operator/agent decision. The distinction matters in
-    :func:`_arbitrate_event` (both arms, see :func:`_same_timestamp_verdict` and
-    :func:`_continuity_exempt`) and in the payload fold: a seed that happens to be the current
-    setter must not *reject* a later, causally-consistent real lifecycle
-    transition the way a genuine decision (a cancel, a rejection, or any real
-    forward step) does. The seed still sets its own lane when nothing
-    supersedes it; it simply yields to the recorded live lifecycle when one
-    exists (spec-kitty#5967 follow-up).
+    :func:`_arbitrate_event` (see :func:`_continuity_exempt`) and in the payload
+    fold: a seed that happens to be the current setter must not *reject* a
+    later real transition the way a recorded decision does, and a seed never
+    takes the lane from the recorded lifecycle. The seed still sets its own lane
+    when nothing supersedes it; it simply yields to the recorded live lifecycle
+    when one exists (spec-kitty#5967 follow-up; spec-kitty#8177).
     """
     return actor_identity_str(event.actor).startswith(_RECONSTRUCTION_SEED_ACTOR_PREFIX)
-
-
-def _is_rollback_seed(event: StatusEvent) -> bool:
-    """Whether *event* is a reconstruction seed restating a rejection (a rollback)."""
-    return _is_reconstruction_seed(event) and _is_rollback_event(event)
-
-
-def _is_bare_sibling(
-    approval: StatusEvent, seed: StatusEvent, all_events: list[StatusEvent]
-) -> bool:
-    """Whether *approval* is the bare concurrent sibling of the rollback *seed*.
-
-    The spec-kitty-events#81 pair: a non-rollback ``-> approved`` that left the
-    same lane as the seed (both branched off one ``in_review``) and that nothing
-    real was ever built upon, i.e. no non-seed event of the WP leaves
-    ``approved`` after it in ``(at, event_id)`` order. Only this approval may
-    contest a rollback seed for the lane; an approval a real ``approved ->
-    done`` followed is a settled decision, not a sibling (spec-kitty#6061).
-    """
-    if (
-        _is_rollback_event(approval)
-        or approval.to_lane != Lane.APPROVED
-        or approval.from_lane != seed.from_lane
-    ):
-        return False
-    key = (approval.at, approval.event_id)
-    return not any(
-        ev.wp_id == approval.wp_id
-        and ev.from_lane == Lane.APPROVED
-        and not _is_reconstruction_seed(ev)
-        and (ev.at, ev.event_id) > key
-        for ev in all_events
-    )
-
-
-def _yields_to_real(
-    setter: StatusEvent, new_event: StatusEvent, all_events: list[StatusEvent]
-) -> bool:
-    """Whether the applied rollback seed *setter* yields the lane to *new_event*.
-
-    A rollback seed holds the lane only against its own bare sibling (and
-    against other seeds). A real event is judged as if the setter were a
-    forward seed: it neither loses to the seed's rollback authority (arm (i))
-    nor is dropped by the seed's lane (arm (ii)) (spec-kitty#6061, rule R2).
-    """
-    return (
-        _is_rollback_seed(setter)
-        and not _is_reconstruction_seed(new_event)
-        and not _is_bare_sibling(new_event, setter, all_events)
-    )
 
 
 def _claim_sidecar_writes(event: StatusEvent) -> dict[str, Any]:
@@ -1580,9 +1477,7 @@ class _Arbitration(Enum):
     """Verdict of :func:`_arbitrate_event` on one candidate transition."""
 
     APPLY = "apply"
-    #: Dropped by arm (i): a same-``at`` forward event never beats a rollback.
-    LOST_TO_ROLLBACK = "lost_to_rollback"
-    #: Dropped by arm (ii): ``from_lane`` does not continue the lane in force.
+    #: Dropped: ``from_lane`` does not continue the lane in force.
     LOST_ON_CONTINUITY = "lost_on_continuity"
 
 
@@ -1595,64 +1490,17 @@ def _should_apply_event(
     return _arbitrate_event(current_state, new_event, all_events) is _Arbitration.APPLY
 
 
-def _same_timestamp_verdict(
-    new_event: StatusEvent,
-    current_setter: StatusEvent | None,
-    all_events: list[StatusEvent],
-) -> _Arbitration | None:
-    """Arm (i): the same-``at`` rollback precedence verdict, or ``None`` if it abstains.
+def _continuity_exempt(new_event: StatusEvent, current_setter: StatusEvent) -> bool:
+    """Whether *new_event* may break ``from_lane`` continuity: a record-provenance rule.
 
-    A rollback new event beats a forward setter, except that a rollback SEED
-    beats only its bare sibling (R1). A rollback setter beats a forward new
-    event, except an applied rollback seed that yields to a real event (R2).
-    Abstaining (``None``) leaves the event to arm (ii), so a rollback seed that
-    loses here still folds its payload as a continuity loser (spec-kitty#6058, spec-kitty#6061).
+    A real event is exempt when the lane in force was set by a reconstruction
+    seed: a best-effort restatement of history never holds the lane against the
+    recorded lifecycle (spec-kitty#5967, spec-kitty#6061). A seed is never
+    exempt, so it never takes the lane from a recorded event, in any order.
+    Nothing here depends on which lanes are involved or on what kind of move an
+    event is (spec-kitty#8177).
     """
-    if current_setter is None:
-        return None
-    if _is_rollback_event(new_event):
-        if _is_rollback_event(current_setter):
-            return None
-        if not _is_reconstruction_seed(new_event) or _is_bare_sibling(
-            current_setter, new_event, all_events
-        ):
-            return _Arbitration.APPLY  # Rollback beats forward
-        return None
-    if _is_rollback_event(current_setter) and not _yields_to_real(
-        current_setter, new_event, all_events
-    ):
-        return _Arbitration.LOST_TO_ROLLBACK  # Forward does not beat rollback
-    return None
-
-
-def _continuity_exempt(
-    new_event: StatusEvent,
-    current_setter: StatusEvent,
-    all_events: list[StatusEvent],
-) -> bool:
-    """Arm (ii) exemptions: whether *new_event* may break ``from_lane`` continuity.
-
-    * A real rollback is authoritative and always applies (short of a terminal
-      lane, which :func:`_arbitrate_event` checks first).
-    * A rollback SEED is authoritative only against its bare sibling approval
-      or against an earlier rollback seed (R1); against any other setter it
-      must continue the lane in force.
-    * Any other seed never uses the forward-seed-setter exemption (R3).
-    * A real event is exempt when the setter is a forward seed (a best-effort
-      restatement, spec-kitty#5967) or an applied rollback seed that yields
-      to it (R2).
-    """
-    if _is_rollback_event(new_event):
-        if not _is_reconstruction_seed(new_event):
-            return True
-        return _is_rollback_seed(current_setter) or _is_bare_sibling(
-            current_setter, new_event, all_events
-        )
-    if _is_reconstruction_seed(new_event):
-        return False
-    if _is_reconstruction_seed(current_setter) and not _is_rollback_event(current_setter):
-        return True
-    return _yields_to_real(current_setter, new_event, all_events)
+    return not _is_reconstruction_seed(new_event) and _is_reconstruction_seed(current_setter)
 
 
 def _arbitrate_event(
@@ -1660,118 +1508,54 @@ def _arbitrate_event(
     new_event: StatusEvent,
     all_events: list[StatusEvent],
 ) -> _Arbitration:
-    """Determine whether new_event should be applied given the current state.
+    """Determine whether *new_event* applies, given the lane in force.
 
-    Returns :attr:`_Arbitration.APPLY`, or the arm that dropped the event
-    (:attr:`~_Arbitration.LOST_TO_ROLLBACK` for arm (i),
-    :attr:`~_Arbitration.LOST_ON_CONTINUITY` for arm (ii)). The arm matters
-    only to :func:`_fold_transitions`: a reconstruction seed dropped by arm
-    (ii) still folds its payload; one dropped by arm (i) contributes nothing.
+    Record-level continuity, independent of the lane vocabulary: a transition
+    applies when its ``from_lane`` continues the lane in force. One that does not
+    branched off an earlier state than the one in force, so it is inconsistent
+    with the record as folded and is dropped (:attr:`_Arbitration.LOST_ON_CONTINUITY`),
+    whatever its wall-clock ``at``. Events are folded in ``(at, event_id)`` order
+    (:func:`_order_transitions`), so of two transitions that leave the same lane
+    the one folded first applies and the other is dropped.
 
-    Implements rollback-aware precedence, in two arms:
+    Two exceptions remain, both pending the semantics of exceptional records:
 
-    (i) **Same-timestamp concurrency** (:func:`_same_timestamp_verdict`). If the
-        current state was set by a forward transition and a concurrent
-        (equal-``at``) rollback event exists for the same WP, the rollback
-        wins; conversely a concurrent forward transition never overrides a
-        rollback. Reconstruction seeds are narrowed by spec-kitty#6061 (R1-R3):
-        a rollback seed beats a forward setter only at its bare sibling
-        approval, and an applied rollback seed yields to a real event.
+    * ``force=True`` is never dropped. A forced row records an override, and
+      what continuity means for one is not yet established.
+    * Reconstruction seeds (``migration:`` actors) are best-effort restatements of
+      history: :func:`_continuity_exempt`.
 
-    (ii) **Causal-concurrency precedence (#69), independent of ``at``.** A
-         rollback is never overwritten by a *later* forward transition that
-         did not causally follow it -- i.e. whose ``from_lane`` is not the
-         lane the rollback left the WP in. A stale approval carries
-         ``from_lane=in_review`` while the applied rollback already moved
-         the WP to ``planned``/``in_progress``/``claimed``; that mismatch
-         means the approval branched off the same pre-rollback ``in_review``
-         state rather than following the rollback, so it is causally
-         concurrent with it and is dropped regardless of wall-clock order.
-         A genuine rework transition (e.g. ``planned -> claimed`` after a
-         ``in_review -> planned`` rejection) has a matching ``from_lane`` and
-         is unaffected. Reconstruction seeds are narrowed by spec-kitty#6061
-         (R1-R3, :func:`_continuity_exempt`): an applied rollback seed yields to
-         a later real event, so "never overwritten" holds for real rollbacks.
+    Up to 12.0.0 the fold also ranked a review rejection above a forward move
+    (#69, spec-kitty#4941, spec-kitty-events#81): a rejection was exempt from
+    continuity and won equal-``at`` races. That ranking is lifecycle semantics,
+    not record integrity, and is gone (spec-kitty#8177).
 
-    If there is no current state, the event always applies. If neither arm
-    fires, the later event wins naturally through sort order.
+    A real, unforced event that is dropped is logged as a ``WARNING`` naming it;
+    ``State``'s shape is unchanged. A dropped seed is not logged: a seed losing to
+    the recorded lifecycle is its expected outcome.
     """
     if current_state is None:
         return _Arbitration.APPLY
 
-    current_event_id = current_state.get("last_event_id")
-    current_timestamp = current_state.get("last_transition_at")
     current_lane = current_state.get("lane")
-    current_setter = _find_event_by_id(current_event_id, all_events)
+    current_setter = _find_event_by_id(current_state.get("last_event_id"), all_events)
 
-    # Only ``force`` leaves a terminal lane (spec-kitty#8177). An unforced rollback
-    # that does not continue a ``done``/``canceled`` lane is stale, whatever its
-    # ``at``: it loses on continuity, ahead of both arms. Every non-terminal race
-    # keeps the rollback precedence below (#69).
-    if (
-        current_setter is not None
-        and not new_event.force
-        and current_lane in _TERMINAL_LANE_VALUES
-        and str(new_event.from_lane) != current_lane
-        and _is_rollback_event(new_event)
-    ):
-        # The operator-visible half of this verdict; State's shape is unchanged.
-        logger.warning(
-            "status diary: dropped stale rejection %s of %s (%s -> %s): the WP is %s, "
-            "which only force leaves",
-            new_event.event_id,
-            new_event.wp_id,
-            new_event.from_lane,
-            new_event.to_lane,
-            current_lane,
-        )
-        return _Arbitration.LOST_ON_CONTINUITY
-
-    if current_timestamp == new_event.at:
-        verdict = _same_timestamp_verdict(new_event, current_setter, all_events)
-        if verdict is not None:
-            return verdict
-
-    # (ii) The current lane is never overwritten by a forward transition that
-    # did not causally follow it (its ``from_lane`` != the current lane). Such
-    # a transition branched off an EARLIER state than the one in force, so it is
-    # causally concurrent/stale and is dropped regardless of wall-clock ``at``.
-    #
-    # #69 (the original narrow case): a stale approval carries
-    # ``from_lane=in_review`` while an applied rollback already left the WP in
-    # ``planned``/``in_progress``; the mismatch means it never followed the
-    # rollback. The same mismatch is the tell for two further hazards (#5967):
-    #   * a stale ``in_progress -> for_review`` after the lead's pushed
-    #     ``in_progress -> canceled`` (the current setter is a cancel), and
-    #   * a stale ``in_review -> approved`` after a rejection the implementer
-    #     has already reclaimed (the current setter is the rework claim).
-    # Continuity is therefore enforced for ALL non-rollback setters, not only a
-    # rollback setter. ``force=True`` is the deliberate, reason-carrying
-    # break-glass override and is never dropped.
-    #
-    # Reconstruction seeds (``migration:`` actors) are best-effort restatements
-    # of history, not decisions, and are judged by :func:`_continuity_exempt`:
-    #   * spec-kitty#5967: a FORWARD seed as the setter (``planned -> claimed``
-    #     at genesis) must not strand the WP at its lane, so a real event is
-    #     exempt from continuity against it.
-    #   * spec-kitty#4941 / spec-kitty-events#81: a ROLLBACK seed restating a
-    #     rejection keeps authority over its bare sibling approval (both
-    #     branched off one ``in_review``), whatever the order.
-    #   * spec-kitty#6061: that authority goes no further. A rollback seed
-    #     ARRIVING must continue the lane in force (R1: a done, canceled or
-    #     reworked WP is never reopened; a loser still folds its payload); an
-    #     applied rollback seed as the SETTER yields to a real event like a
-    #     forward seed (R2); and a seed never rides the forward-seed-setter
-    #     exemption (R3). Rollback seed against rollback seed keeps its
-    #     earlier behaviour; forward seed against forward seed does not (R3).
-    # The #5967 hazards keep their real-decision setters (a cancel, a rework
-    # claim), so none of this reopens them.
     if (
         current_setter is not None
         and not new_event.force
         and str(new_event.from_lane) != current_lane
-        and not _continuity_exempt(new_event, current_setter, all_events)
+        and not _continuity_exempt(new_event, current_setter)
     ):
+        if not _is_reconstruction_seed(new_event):
+            logger.warning(
+                "status diary: dropped %s of %s (%s -> %s): its from_lane does not "
+                "continue the lane in force (%s)",
+                new_event.event_id,
+                new_event.wp_id,
+                new_event.from_lane,
+                new_event.to_lane,
+                current_lane,
+            )
         return _Arbitration.LOST_ON_CONTINUITY
 
     # Default: apply the event (later in sort order wins)
@@ -1811,10 +1595,10 @@ def _record_applied_event(
     wrote = set(writes)
     if _writes_verdict(event):
         wrote.add(_VERDICT_SLOT)
-    # A rollback seed that applies holds the lane under arm (ii); it owns its
-    # slots (in practice only the verdict -- claim slots are written solely on
-    # ``planned -> claimed``) so a losing approval seed cannot fold over it.
-    if _is_reconstruction_seed(event) and not _is_rollback_event(event):
+    # A seed that applies writes seed-provenance slots: a real event overwrites
+    # them when it applies, and a losing seed may refill them
+    # (:func:`_fold_losing_seed`).
+    if _is_reconstruction_seed(event):
         prov.seed |= wrote
         return
     # A real pid is never paired with a seed's process-start baseline: a real
@@ -1832,7 +1616,10 @@ def _record_applied_event(
 
 
 def _fold_losing_seed(
-    event: StatusEvent, state: dict[str, Any], prov: _SlotProvenance
+    event: StatusEvent,
+    state: dict[str, Any],
+    prov: _SlotProvenance,
+    setter: StatusEvent | None,
 ) -> list[str]:
     """Fold the payload of a seed that lost on continuity into *state* (spec-kitty#6058).
 
@@ -1851,6 +1638,13 @@ def _fold_losing_seed(
     withheld while a real event owns ``shell_pid`` (I3, order-independent with
     the void in :func:`_record_applied_event`). The lane-setter slots are never
     touched. Returns the claim slots it wrote.
+
+    A losing seed never writes its verdict over the verdict of a *seed* that holds
+    the lane by a different move: the lane and the verdict in force must come from
+    the same recorded exit (an ``in_progress`` lane with an ``approved`` verdict
+    contradicts itself). A loser restating the setter's own move (same ``from_lane``
+    and ``to_lane``) is a later account of the same exit and may update it. This
+    compares lanes only for equality (spec-kitty#8177).
     """
     written: list[str] = []
     for slot, value in _claim_sidecar_writes(event).items():
@@ -1861,7 +1655,17 @@ def _fold_losing_seed(
         state[slot] = value
         prov.seed.add(slot)
         written.append(slot)
-    if event.review_result is not None and _VERDICT_SLOT not in prov.real:
+    contradicts_setter = (
+        setter is not None
+        and _is_reconstruction_seed(setter)
+        and _writes_verdict(setter)
+        and (setter.from_lane, setter.to_lane) != (event.from_lane, event.to_lane)
+    )
+    if (
+        event.review_result is not None
+        and _VERDICT_SLOT not in prov.real
+        and not contradicts_setter
+    ):
         state[_VERDICT_SLOT] = event.review_result.to_dict()
         prov.seed.add(_VERDICT_SLOT)
     return written
@@ -1941,7 +1745,9 @@ def _fold_transitions(
             and current is not None
             and _is_reconstruction_seed(event)
         ):
-            _note_claim_writers(event, current, _fold_losing_seed(event, current, prov), writers)
+            setter = _find_event_by_id(current.get("last_event_id"), sorted_events)
+            folded = _fold_losing_seed(event, current, prov, setter)
+            _note_claim_writers(event, current, folded, writers)
     return wp_states, writers
 
 
@@ -1973,7 +1779,7 @@ def _approved_departure_sort_at(events: list[StatusEvent]) -> dict[str, str]:
     teammate's approval row arriving through ``git pull`` and the status-log union
     merge driver, which also orders by ``at``), a naive ``(at, event_id)`` sort
     puts the departure BEFORE its own approval. At that position the WP is still
-    ``in_review``, so arm (ii) ``from_lane`` continuity drops the departure as
+    ``in_review``, so ``from_lane`` continuity drops the departure as
     causally stale and the stale-looking approval wins
     (spec-kitty-events#101, spec-kitty/spec-kitty#4941).
 
@@ -2030,7 +1836,7 @@ def _order_transitions(events: list[StatusEvent]) -> list[StatusEvent]:
     they share an ``at`` (its ``event_id`` could be smaller), and not when the
     approval carries a LATER ``at`` than the departure (a clock-ahead reviewer, or
     a teammate's approval arriving through ``git pull`` + the union merge driver).
-    Otherwise arm (ii) would drop the departure for arriving while the WP is still
+    Otherwise continuity would drop the departure for arriving while the WP is still
     ``in_review`` (spec-kitty-events#87 for the equal-``at`` case,
     spec-kitty-events#101 / spec-kitty/spec-kitty#4941 for the later-``at`` case).
     The later-``at`` case lifts only the departure's SORT ``at`` to its approval's
