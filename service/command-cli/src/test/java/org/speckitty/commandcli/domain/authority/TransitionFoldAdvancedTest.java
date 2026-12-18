@@ -12,29 +12,31 @@ import org.speckitty.missionstatus.domain.model.Lane;
 /** Adversarial histories pin the core reducer arms rather than just the happy-path lane fold. */
 class TransitionFoldAdvancedTest {
   @Test
-  void realRollbackBeatsForwardAtSameTimestampAndStaleForwardsNeverOverrideIt() {
+  void theFirstExitOfALaneHoldsWhateverItsKindAndLaterStaleExitsAreDropped() {
+    // Oracle: diary.reduce 13.0.0. Up to 12.0.0 the same-at rejection beat the approval.
     List<Map<String, Object>> rows = new ArrayList<>();
     rows.add(event(1, "01", "actor", "in_review", "approved"));
     rows.add(event(2, "01", "actor", "in_review", "planned"));
     rows.add(event(3, "02", "actor", "in_review", "approved"));
-    assertThat(WriteFold.fold(rows).of("WP01").lane()).isEqualTo(Lane.PLANNED);
+    assertThat(WriteFold.fold(rows).of("WP01").lane()).isEqualTo(Lane.APPROVED);
 
     Map<String, Object> rework = event(3, "02", "actor", "planned", "claimed");
     rows.set(2, rework);
     rows.add(event(4, "03", "actor", "in_review", "approved"));
-    assertThat(WriteFold.fold(rows).of("WP01").lane()).isEqualTo(Lane.CLAIMED);
+    assertThat(WriteFold.fold(rows).of("WP01").lane()).isEqualTo(Lane.APPROVED);
   }
 
   @Test
-  void rollbackSeedWinsOnlyBareSiblingThenYieldsToRealLifecycle() {
+  void aSeedYieldsToTheRealApprovalItBranchedBesideInEitherOrder() {
+    // Oracle: spec_kitty_events.diary.reduce 13.0.0 (spec-kitty#8177). Up to 12.0.0 the seed held the lane against its bare sibling.
     Map<String, Object> seed = event(2, "01", "migration:seed", "in_review", "planned");
     Map<String, Object> approval = event(1, "01", "actor", "in_review", "approved");
     Map<String, Object> rework = event(3, "02", "actor", "planned", "claimed");
-    assertThat(WriteFold.fold(List.of(seed, approval, rework)).of("WP01").lane()).isEqualTo(Lane.CLAIMED);
+    assertThat(WriteFold.fold(List.of(seed, approval, rework)).of("WP01").lane()).isEqualTo(Lane.APPROVED);
 
     Map<String, Object> seedFirst = event(1, "01", "migration:seed", "in_review", "planned");
     Map<String, Object> bareLater = event(2, "01", "actor", "in_review", "approved");
-    assertThat(WriteFold.fold(List.of(seedFirst, bareLater)).of("WP01").lane()).isEqualTo(Lane.PLANNED);
+    assertThat(WriteFold.fold(List.of(seedFirst, bareLater)).of("WP01").lane()).isEqualTo(Lane.APPROVED);
   }
 
   @Test
@@ -72,21 +74,23 @@ class TransitionFoldAdvancedTest {
   }
 
   @Test
-  void sameTimestampRollbackDropDoesNotFoldLosingSeedPayload() {
+  void aSeedClaimContinuingARejectionAppliesWithItsPayload() {
+    // Oracle: diary.reduce 13.0.0. The claim seed continues the lane the rejection left; up to 12.0.0 same-at rejection precedence dropped it.
     Map<String, Object> rollback = event(1, "01", "actor", "in_review", "planned");
     Map<String, Object> claim = event(2, "01", "migration:seed", "planned", "claimed");
     claim.put("policy_metadata", Map.of("agent", "not-restored"));
     WpWriteState state = WriteFold.fold(List.of(rollback, claim)).of("WP01");
-    assertThat(state.lane()).isEqualTo(Lane.PLANNED);
-    assertThat(state.agent()).isNull();
+    assertThat(state.lane()).isEqualTo(Lane.CLAIMED);
+    assertThat(state.agent()).isEqualTo("not-restored");
   }
 
   @Test
-  void legacyForReviewRollbackUsesReviewRefAndClearsForcedInReviewVerdict() {
+  void aStaleForReviewExitIsDroppedReviewRefOrNotAndAForcedInReviewExitClearsTheVerdict() {
+    // Oracle: diary.reduce 13.0.0. The for_review exit does not continue the approved lane; a review_ref no longer exempts it.
     Map<String, Object> forward = event(1, "01", "actor", "for_review", "approved");
     Map<String, Object> rollback = event(2, "01", "actor", "for_review", "planned");
     rollback.put("review_ref", "feedback");
-    assertThat(WriteFold.fold(List.of(forward, rollback)).of("WP01").lane()).isEqualTo(Lane.PLANNED);
+    assertThat(WriteFold.fold(List.of(forward, rollback)).of("WP01").lane()).isEqualTo(Lane.APPROVED);
 
     Map<String, Object> exit = event(1, "01", "actor", "in_review", "blocked");
     exit.put("review_result", AuthorityFixtures.reviewResult("changes_requested", "ref"));

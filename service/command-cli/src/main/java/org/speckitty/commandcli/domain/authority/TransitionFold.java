@@ -11,9 +11,12 @@ import org.speckitty.commandcli.domain.authority.WriteFold.Transition;
 import org.speckitty.missionstatus.domain.model.CodePoints;
 import org.speckitty.missionstatus.domain.model.Lane;
 
-/** Core's rollback-aware transition fold, including reconstruction-seed payload rules. */
+/**
+ * Core's transition fold, including reconstruction-seed payload rules: the port of {@code diary._fold_transitions} at 13.0.0. Arbitration is
+ * record-level {@code from_lane} continuity; up to 12.0.0 a review rejection was exempt from it and won same-{@code at} races, and that
+ * lifecycle ranking is gone (spec-kitty#8177).
+ */
 final class TransitionFold {
-  private static final Set<Lane> ROLLBACK_TARGETS = Set.of(Lane.PLANNED, Lane.CLAIMED, Lane.IN_PROGRESS);
   private static final List<String> RUNTIME_SLOTS = List.of("shell_pid", "shell_pid_created_at", "subtasks", "notes",
       "tracker_refs", "agent", "assignee", "review", "role", "agent_profile", "agent_profile_version", "model", "provider");
 
@@ -48,7 +51,8 @@ final class TransitionFold {
         states.put(event.wpId(), next);
         noteClaimWriters(event, next, claimWrites(event).keySet(), writers);
       } else if (verdict == Verdict.LOST_ON_CONTINUITY && current != null && event.seed()) {
-        noteClaimWriters(event, current, foldLosingSeed(event, current, slots), writers);
+        Transition setter = setterOf(current, events).orElse(null);
+        noteClaimWriters(event, current, foldLosingSeed(event, current, slots, setter), writers);
       }
     }
     return states;
@@ -104,17 +108,17 @@ final class TransitionFold {
     return writes;
   }
 
+  /**
+   * Core's {@code _arbitrate_event} at 13.0.0: an unforced transition whose {@code from_lane} does not continue the lane in force is dropped,
+   * whatever kind of move it is, unless the lane was set by a reconstruction seed and the transition is real. A seed never breaks continuity.
+   */
   private static Verdict arbitrate(Map<String, Object> current, Transition event, List<Transition> all) {
     if (current == null) return Verdict.APPLY;
     Optional<Transition> found = setterOf(current, all);
     if (found.isEmpty()) return Verdict.APPLY;
     Transition setter = found.get();
-    if (current.get("last_transition_at").equals(event.at())) {
-      Verdict timestamp = sameTimestamp(event, setter, all);
-      if (timestamp != null) return timestamp;
-    }
     boolean stale = !event.force() && !event.from().wire().equals(current.get("lane"))
-        && !continuityExempt(event, setter, all);
+        && !(!event.seed() && setter.seed());
     return stale ? Verdict.LOST_ON_CONTINUITY : Verdict.APPLY;
   }
 
@@ -124,41 +128,6 @@ final class TransitionFold {
     return all.stream().filter(event -> event.id().equals(id)).findFirst();
   }
 
-  private static Verdict sameTimestamp(Transition event, Transition setter, List<Transition> all) {
-    if (rollback(event)) {
-      if (rollback(setter)) return null;
-      return !event.seed() || bareSibling(setter, event, all) ? Verdict.APPLY : null;
-    }
-    if (rollback(setter) && !yieldsToReal(setter, event, all)) return Verdict.LOST_TO_ROLLBACK;
-    return null;
-  }
-
-  private static boolean continuityExempt(Transition event, Transition setter, List<Transition> all) {
-    if (rollback(event)) return !event.seed() || rollbackSeed(setter) || bareSibling(setter, event, all);
-    if (event.seed()) return false;
-    if (setter.seed() && !rollback(setter)) return true;
-    return yieldsToReal(setter, event, all);
-  }
-
-  private static boolean rollback(Transition event) {
-    return (event.from() == Lane.IN_REVIEW || (event.from() == Lane.FOR_REVIEW && event.reviewRef() != null))
-        && ROLLBACK_TARGETS.contains(event.to());
-  }
-
-  private static boolean rollbackSeed(Transition event) {
-    return event.seed() && rollback(event);
-  }
-
-  private static boolean yieldsToReal(Transition setter, Transition event, List<Transition> all) {
-    return rollbackSeed(setter) && !event.seed() && !bareSibling(event, setter, all);
-  }
-
-  private static boolean bareSibling(Transition approval, Transition seed, List<Transition> all) {
-    if (rollback(approval) || approval.to() != Lane.APPROVED || approval.from() != seed.from()) return false;
-    return all.stream().noneMatch(event -> event.wpId().equals(approval.wpId()) && event.from() == Lane.APPROVED
-        && !event.seed() && EventOrdering.compare(event, approval) > 0);
-  }
-
   private static boolean writesVerdict(Transition event) {
     return event.reviewResult() != null || event.from() == Lane.IN_REVIEW;
   }
@@ -166,7 +135,7 @@ final class TransitionFold {
   private static void recordApplied(Transition event, Map<String, Object> state, Provenance provenance) {
     Set<String> writes = new HashSet<>(claimWrites(event).keySet());
     if (writesVerdict(event)) writes.add("review_result");
-    if (event.seed() && !rollback(event)) {
+    if (event.seed()) {
       provenance.seed.addAll(writes);
       return;
     }
@@ -179,7 +148,12 @@ final class TransitionFold {
     provenance.seed.removeAll(writes);
   }
 
-  private static Set<String> foldLosingSeed(Transition event, Map<String, Object> state, Provenance provenance) {
+  /**
+   * Core's {@code _fold_losing_seed}. A losing seed never writes its verdict over the verdict of a seed that holds the lane by a different move
+   * (same {@code from_lane} and {@code to_lane} is a later account of the same exit and may update it), so the lane and the verdict in force come
+   * from one recorded exit (spec-kitty#8177).
+   */
+  private static Set<String> foldLosingSeed(Transition event, Map<String, Object> state, Provenance provenance, Transition setter) {
     Set<String> written = new HashSet<>();
     claimWrites(event).forEach((slot, value) -> {
       if (!provenance.real.contains(slot) && !(slot.equals("shell_pid_created_at") && provenance.real.contains("shell_pid"))) {
@@ -188,14 +162,16 @@ final class TransitionFold {
         written.add(slot);
       }
     });
-    if (event.reviewResult() != null && !provenance.real.contains("review_result")) {
+    boolean contradictsSetter = setter != null && setter.seed() && writesVerdict(setter)
+        && (setter.from() != event.from() || setter.to() != event.to());
+    if (event.reviewResult() != null && !provenance.real.contains("review_result") && !contradictsSetter) {
       state.put("review_result", event.reviewResult());
       provenance.seed.add("review_result");
     }
     return written;
   }
 
-  private enum Verdict { APPLY, LOST_TO_ROLLBACK, LOST_ON_CONTINUITY }
+  private enum Verdict { APPLY, LOST_ON_CONTINUITY }
 
   private static final class Provenance {
     private final Set<String> real = new HashSet<>();
