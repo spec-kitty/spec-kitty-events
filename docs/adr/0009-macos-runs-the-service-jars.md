@@ -1,0 +1,109 @@
+---
+title: 'ADR-0009: macOS runs the service jars; no native macOS distribution'
+description: 'Accepted: no macos-arm64 natives of the services. macOS stays supported through the jar on Java 25, qualified on macOS in CI and at release. Operator decision, wayfinder#81.'
+doc_status: active
+updated: 2026-12-18T00:00:00Z
+type: ADR
+kind: ADR
+authors:
+  - human:stijn
+related:
+  - adr/0003-gradle-build-and-service-release-line
+---
+
+# ADR-0009: macOS runs the service jars; no native macOS distribution
+
+**Status:** Accepted. Amends [ADR-0003](./0003-gradle-build-and-service-release-line.md)
+decision 2 and its asset table.
+
+**Date:** 2026-12-18
+
+**Deciders:** the operator (the Captain), 2026-12-18, on the native-distribution research
+[open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81). The decision was
+"Option C for now, we can add it in once the ecosystem advances". The operator then clarified
+it the same day, as summarised under Decision Outcome.
+
+**Technical Story:** [#352](https://github.com/open-kitty/spec-kitty-events/issues/352).
+
+**Reader:** a maintainer changing the service native targets, the `service-v*` asset set or
+the release gate; a core maintainer pinning a service release for a Mac.
+
+## Context and Problem Statement
+
+ADR-0003 built GraalVM natives of both services, `mission-status-api` and `command-cli`, for
+four targets, macos-arm64 among them. That made a macOS native a release requirement.
+
+- The macOS leg ran on the scarcest hosted runner, which is shared org-wide.
+- It blocked a release through its own variance.
+- A macOS native cannot be built off macOS hardware.
+- Wayfinder #81 found that no user depends on the macOS native today: core pins the read service
+  for CI only and does not pin the write service yet.
+
+The ecosystem is in the middle of replacing substantial parts of its implementation. Its
+priorities are correct domain allocation, functional capability, integration and consumer
+usability, not symmetry between distribution formats.
+
+ADR-0003 decision 3 says that removing an asset needs a new ADR. This is that record.
+
+## Decision Outcome
+
+1. **A native macOS executable is not a release requirement.** `service.yml` builds the natives
+   of both services for linux-x64, linux-arm64 and windows-x64. A `service-v*` release ships no
+   `mission-status-api-<ver>-macos-arm64` or `command-cli-<ver>-macos-arm64`.
+2. **macOS stays a supported platform.** On a Mac, each service is supported as its jar,
+   `<deployable>-<ver>.jar`, on a supported Java 25 installation. Dropping a distribution format
+   does not drop the platform. The same holds for the Charter service, by the same operator
+   decision; that is recorded in its own repository.
+3. **The jar journey is qualified on macOS, and a release proceeds on it.** Two CI jobs run on
+   `macos-15`:
+   - `jar-journey (macos)` runs on stock Temurin 25, not GraalVM, on pushes to `main`, on a
+     manual dispatch and in every release run. Two checks run there:
+     - `command-cli`'s `processTest` starts the boot jar as core's launcher does. It drives the
+       launcher contract (start, readiness, shutdown, idle, signal) and real locked writes.
+     - The read service's golden replay (`nativeSmoke`) runs against `java -jar` of its boot jar.
+   - `lock-interop (macos)` runs on pull requests that touch the build and on `main`, but not in
+     release runs, because it executes core's code. It runs the production lock,
+     `LedgerLocks.forThisOs()` (`FlockLedgerLock` with the Darwin constants), on the JVM against
+     core's `fcntl.flock` writers.
+
+   `service-gate` needs both jobs. A release run includes `jar-journey`, so a release is gated
+   on the macOS jar journey.
+4. **No native macOS work only for symmetry.** Do not spend engineering effort on native macOS
+   runners, signing, notarisation or native-build timeout tuning merely to keep distribution
+   formats symmetric. Useful existing material stays where it costs little. Examples are the
+   Darwin constants, which the JVM path uses, and the OS tokens in the smoke harness.
+5. **When to revisit.** Revisit native macOS distribution when actual consumer demand,
+   deployment constraints, operating costs or ecosystem maturity justify the investment. There
+   is no fixed milestone or cost threshold. Adding the target back is additive under ADR-0003.
+
+## Consequences
+
+- **What a Mac gets.** The jar needs Java 25 on the machine. It starts in seconds rather than
+  about 0.2 s, and uses JVM memory (wayfinder #81, measurements).
+- **What is no longer exercised.** No macOS native image is built or run. That covers the
+  native-image FFM downcall registration (`NativeSmokeTest`'s locked write), the tagged native
+  tests and the native launcher smoke on macOS. None of it is shipped for macOS.
+- **What is not run on macOS.** The rest of `verifyAll` (unit, slice and scenario tests) runs on
+  Linux only. It tests JVM code that runs on every OS, while the jobs above cover what is
+  platform-specific in the jar journey: process lifecycle, sockets, signals and the file lock.
+- **Pull requests.** `jar-journey` is skipped on pull requests, like the non-linux-x64 native
+  legs (#341). A regression specific to the macOS jar is caught on `main` or, at the latest, in
+  the release run.
+- **Core.** No code change. A pin with no `macos-arm64` sends an Apple Silicon Mac to the pinned
+  jar (core `select_build`), and `spec-kitty service vendor` reports the target as absent
+  instead of failing. Core's user documentation and remedies for a Mac are core's to update.
+- **Earlier releases** keep their macOS assets; only releases cut after this record lack them.
+
+## Considered Options
+
+The options are those of wayfinder #81:
+
+- A: keep native on all four targets.
+- B: build the macOS native at release only.
+- C: drop the macOS native (chosen).
+- D: a jlink image for macOS.
+- F: a better macOS runner.
+- G: a best-effort macOS release.
+
+C keeps a fully supported Mac at the lowest cost while the services are being re-allocated. The
+research has the trade-offs.

@@ -148,9 +148,10 @@ flips them by setting `released: true` for both specs in `site/astro.config.mjs`
 
 [ADR-0003](../adr/0003-gradle-build-and-service-release-line.md) is the contract for these
 names; only `<ver>` (the tag without `service-v`) changes between releases. Releases cut after
-2026-12-18 carry no `macos-arm64` natives (interim, #352, [ADR-0009](../adr/0009-no-macos-native-service-builds-for-now.md),
-[open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81) option C); a Mac runs the jar
-on Java 25, and core's `spec-kitty service vendor` records the target as absent.
+2026-12-18 carry no `macos-arm64` natives (#352, [ADR-0009](../adr/0009-macos-runs-the-service-jars.md),
+[open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81) option C). macOS is supported
+through the jar on Java 25, which `jar-journey (macos)` qualifies in every release run. Core's
+`spec-kitty service vendor` records the macOS target as absent, and core resolves a Mac to the jar.
 
 | Asset | Content |
 |---|---|
@@ -245,7 +246,7 @@ A core change that needs a new package and a new service release bumps both pins
 5. **Watch the gates.** `service-release.yml` refuses a tag that does not match
    `^service-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`, a commit that is not an ancestor of
    `origin/main`, or a checkout without `service/`. It builds through `service.yml` (natives
-   on three targets, golden replay, the jar) in read-only jobs; lock-interop is skipped in a
+   on three targets, golden replay, the jar, and the macOS jar journey) in read-only jobs; lock-interop is skipped in a
    release run (see [What CI does not gate](#what-ci-does-not-gate)). Only `publish`
    holds a write token, and it runs in the `service-release` environment: the run waits until
    a required reviewer approves it under Actions → the run → Review deployments (see

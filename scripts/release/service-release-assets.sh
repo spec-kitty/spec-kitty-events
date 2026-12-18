@@ -23,7 +23,7 @@
 set -euo pipefail
 
 TAG_RE='^service-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$'
-# No macos-arm64 (interim operator decision of 2026-12-18, wayfinder#81 option C): a Mac runs the jar.
+# No macos-arm64 (operator decision of 2026-12-18, wayfinder#81 option C; ADR-0009): a Mac runs the jar.
 TARGETS=(linux-x64 linux-arm64 windows-x64)
 # The deployables (ADR 0002): the read service and the write service (command-cli, #156).
 DEPLOYABLES=(mission-status-api command-cli)

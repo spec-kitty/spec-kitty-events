@@ -31,9 +31,10 @@ Pick one:
 
 - **A released native binary** for your platform (linux-x64, linux-arm64 or windows-x64).
   Nothing else is needed.
-- **The released JVM jar**, with a Java 25 runtime. On macOS this is the release option:
-  releases after 2026-12-18 carry no macos-arm64 native
-  ([ADR-0009](../adr/0009-no-macos-native-service-builds-for-now.md), interim).
+- **The released JVM jar**, with a Java 25 runtime. This is the supported way to run the
+  service on macOS: releases cut after 2026-12-18 carry no macos-arm64 native. CI qualifies
+  this jar on macOS before every release, with a stock Temurin 25
+  ([ADR-0009](../adr/0009-macos-runs-the-service-jars.md)).
 - **The source**, with JDK 25 and Python with this repository's locked
   environment (`uv sync --frozen`) to build the contract bundle. GraalVM CE 25 is needed
   only for a local native build. `scripts/ensure_jdk25.sh` finds a JDK 25 or provisions
@@ -52,8 +53,9 @@ Pick one:
      --pattern "$asset" --pattern "$asset.sha256"
    ```
 
-   On Windows the binary is `mission-status-api-<ver>-windows-x64.exe`; the JVM fallback is
-   `mission-status-api-<ver>.jar`.
+   On Windows the binary is `mission-status-api-<ver>-windows-x64.exe`. On macOS, and anywhere
+   you prefer the JVM, download `mission-status-api-<ver>.jar` (set `asset` to that name) and
+   check that `java -version` reports 25 or later.
 
 2. **Verify** the bytes and their provenance:
 
