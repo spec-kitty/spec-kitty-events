@@ -10,9 +10,9 @@
 #   detect          service/ present? and the core repository and SHA from service/core-pin.json (test-only peers)
 #   contract-bundle the contract bundle/ tree, built once by contracts/tools/bundle.py   [guarded]
 #   gradle          ./gradlew verifyAll, including the bootJar (the JVM fallback asset)
-#   native          GraalVM native image on four targets, golden replay, size             [guarded]
+#   native          GraalVM native image on three targets, golden replay, size            [guarded]
 #   native-command-cli  the write service (command-cli, #156): native image, tagged native tests and the
-#                   launcher-contract smoke on the same four targets                     [guarded]
+#                   launcher-contract smoke on the same three targets                    [guarded]
 #   lock-interop    Java vs Python event-log lock, Python peer from the pinned core       [guarded]
 #   write-core-parity  core-backed fixture and corpus drift checks at the pinned core SHA [guarded]
 #   nightly-corpus  schedule / workflow_dispatch: Python oracle vs service on the corpus  [guarded]
@@ -123,18 +123,21 @@ jobs:
           fi
       # The native legs (#341, Captain's ruling of 2026-12-17). A pull request builds and tests the
       # native images on linux-x64 only; every other event, the main push after a merge,
-      # workflow_dispatch and the service-release call (whose event is the tag push), runs all four
-      # targets, so a release stays gated on every platform. Trade-off: a regression specific to
-      # linux-arm64, macos-arm64 or windows-x64 (the image failing to compile there, its tagged
-      # native tests, golden digests or the command-cli launcher contract) is caught on main after
-      # the merge, not on the PR. Hosted runners are shared org-wide and macOS slots are scarce.
+      # workflow_dispatch and the service-release call (whose event is the tag push), runs all three
+      # targets, so a release stays gated on every platform it ships. Trade-off: a regression specific
+      # to linux-arm64 or windows-x64 (the image failing to compile there, its tagged native tests,
+      # golden digests or the command-cli launcher contract) is caught on main after the merge, not
+      # on the PR. Hosted runners are shared org-wide.
+      # No macos-arm64 native (interim operator decision of 2026-12-18, wayfinder#81 option C): a
+      # Mac runs the JVM jar on its own Java 25. macOS stays in CI through lock-interop (macos-15),
+      # which runs the write service's flock path (FlockLedgerLock, the Darwin constants) on the JVM.
       - name: Choose the native targets
         id: targets
         env:
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          all='[{"runner":"ubuntu-24.04","target":"linux-x64","exe":""},{"runner":"ubuntu-24.04-arm","target":"linux-arm64","exe":""},{"runner":"macos-15","target":"macos-arm64","exe":""},{"runner":"windows-2025","target":"windows-x64","exe":".exe"}]'
+          all='[{"runner":"ubuntu-24.04","target":"linux-x64","exe":""},{"runner":"ubuntu-24.04-arm","target":"linux-arm64","exe":""},{"runner":"windows-2025","target":"windows-x64","exe":".exe"}]'
           if [ "$EVENT" = pull_request ]; then
             targets="$(printf '%s' "$all" | jq -c '[.[] | select(.target == "linux-x64")]')"
           else
@@ -285,7 +288,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The targets come from detect: all four outside pull requests, linux-x64 only on a PR (#341).
+        # The targets come from detect: all three outside pull requests, linux-x64 only on a PR (#341).
         include: ${{ fromJSON(needs.detect.outputs.native-targets) }}
     defaults:
       run:
@@ -306,7 +309,7 @@ jobs:
         with:
           cache-disabled: ${{ inputs.release-version != '' }}
       # The contract-document test shells out to `python3 contracts/tools/bundle.py`, which imports
-      # PyYAML; the macOS and Windows images lack it (and Windows lacks a `python3` name). As in core:
+      # PyYAML; the Windows image lacks it (and lacks a `python3` name). As in core:
       # PyYAML 6.0.3, hash-verified. The hashes are uv.lock's own (cp312 manylinux x86_64, manylinux
       # aarch64, macOS arm64, win_amd64, and the sdist).
       - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
@@ -346,7 +349,7 @@ jobs:
         run: ./gradlew --no-daemon :mission-status-api:nativeCompile :mission-status-api:nativeTest
       # The native binary must have executed at least the committed number of tagged tests: zero selected must not read
       # as green (core's native-tag-floor gate, ported with scripts/ci/mission_status_gate_checks.py). The Windows image
-      # has `python`, the Linux and macOS images `python3`.
+      # has `python`, the Linux images `python3`.
       - name: Require the native test floor
         if: ${{ !cancelled() && runner.os != 'Windows' }}
         run: python3 scripts/ci/mission_status_gate_checks.py native-tag-floor --junit-dir service/build/test-results/test-native --floor 3
@@ -407,7 +410,7 @@ jobs:
           if-no-files-found: warn
           overwrite: true
 
-  # The write service (command-cli, spec-kitty-events#156): the same four targets as `native`, in its own
+  # The write service (command-cli, spec-kitty-events#156): the same three targets as `native`, in its own
   # job so a read-service failure does not hide the write service's result (and the reverse). It needs no
   # contract bundle: it serves no contract document. The tagged native tests and the launcher-contract
   # smoke (start, readiness, shutdown) run against the binary this leg built; the binary uploads as
@@ -421,7 +424,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The targets come from detect: all four outside pull requests, linux-x64 only on a PR (#341).
+        # The targets come from detect: all three outside pull requests, linux-x64 only on a PR (#341).
         include: ${{ fromJSON(needs.detect.outputs.native-targets) }}
     defaults:
       run:
@@ -503,6 +506,9 @@ jobs:
   # Gating: never inside a release run (it executes core's Python). On pull requests and main it is a
   # hard need of service-gate, so a red run fails the gate (operator decision 2026-10-31; core treated
   # it as evidence only).
+  # The macos-15 leg is the only macOS check left since the macos-arm64 natives were dropped
+  # (wayfinder#81 option C): StatusLogInteropTest drives the production lock, LedgerLocks.forThisOs()
+  # (FlockLedgerLock with the Darwin constants), against core's fcntl.flock writers. Keep it.
   lock-interop:
     # Runs core's Python at the pinned SHA, so it stays out of release runs (release-version set):
     # a release run then executes only this repository's code beside its artifacts.

@@ -2,7 +2,7 @@
 title: Running the Mission Status Read API
 description: 'How to run the Mission Status Read API from a service-v* release or from source: verify the download, start it, configure it, and which routes it serves.'
 doc_status: active
-updated: 2026-12-17T00:00:00Z
+updated: 2026-12-18T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -29,9 +29,11 @@ to run it.
 
 Pick one:
 
-- **A released native binary** for your platform (linux-x64, linux-arm64, macos-arm64 or
-  windows-x64). Nothing else is needed.
-- **The released JVM jar**, with a Java 25 runtime.
+- **A released native binary** for your platform (linux-x64, linux-arm64 or windows-x64).
+  Nothing else is needed.
+- **The released JVM jar**, with a Java 25 runtime. On macOS this is the release option:
+  releases after 2026-12-18 carry no macos-arm64 native
+  ([ADR-0009](../adr/0009-no-macos-native-service-builds-for-now.md), interim).
 - **The source**, with JDK 25 and Python with this repository's locked
   environment (`uv sync --frozen`) to build the contract bundle. GraalVM CE 25 is needed
   only for a local native build. `scripts/ensure_jdk25.sh` finds a JDK 25 or provisions
@@ -73,9 +75,9 @@ Pick one:
    only. The loss cannot be repaired retroactively (#341); releases built after the move verify
    as shown.
 
-3. **Start** it against a project. A release asset carries no file mode, so on Linux and
-   macOS make it executable first. The binaries are unsigned, so macOS Gatekeeper and
-   Windows SmartScreen warn on the first run.
+3. **Start** it against a project. A release asset carries no file mode, so on Linux
+   make it executable first. The binaries are unsigned, so Windows SmartScreen warns on the
+   first run. On macOS, start the jar with `java -jar` instead.
 
    ```bash
    chmod +x "$asset"
@@ -170,5 +172,5 @@ the exact paths each read opens (the read allowlist and the artifact read allowl
   ([ADR-0002](../adr/0002-events-domain-owns-its-services.md), decision 3); see
   [service protocol and releases](./service-protocol-and-releases.md).
 - **This repository's CI.** `service.yml` builds it, replays the golden requests against the
-  native binary on four targets, and, nightly, compares it with core's Python reducer over
+  native binary on three targets (linux-x64, linux-arm64, windows-x64), and, nightly, compares it with core's Python reducer over
   core's corpus.

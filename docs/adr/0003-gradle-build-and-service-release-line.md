@@ -1,8 +1,8 @@
 ---
 title: 'ADR-0003: one Gradle build and the service-v* release line'
-description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; natives for 4 targets ship on service-v* tags. Amended 2026-11-05: contracts/build.gradle stays Groovy for now.'
+description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; natives ship on service-v* tags. Amended: contracts/build.gradle stays Groovy; no macOS natives for now (ADR-0009).'
 doc_status: active
-updated: 2026-11-05T00:00:00Z
+updated: 2026-12-18T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -50,6 +50,11 @@ The decisions below are unchanged, apart from the amendment to decision 1.
 
 **Amended 2026-11-05:** decision 1 gains one exception: the imported `contracts/build.gradle`
 stays Groovy DSL until it is converted. See the amendment under decision 1.
+
+**Amended 2026-12-18 by [ADR-0009](./0009-no-macos-native-service-builds-for-now.md)** (interim
+operator decision, [open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81)
+option C): decision 2 builds three targets, not four, and the asset table loses the two
+`macos-arm64` natives. A Mac runs the jar on Java 25.
 
 ---
 
@@ -112,8 +117,8 @@ release gate and the asset contract.
    Groovy files under `contracts/tools/fixtures/` are test inputs of the contract tools, not
    build scripts, and are not covered by this decision.
 
-2. **Native image.** GraalVM CE 25 builds 4 targets: linux-x64, linux-arm64, macos-arm64
-   and windows-x64. Reachability hints live in code (`@ImportRuntimeHints`) plus Spring
+2. **Native image.** GraalVM CE 25 builds 3 targets: linux-x64, linux-arm64 and
+   windows-x64 (macos-arm64 dropped for now by ADR-0009; a Mac runs the jar). Reachability hints live in code (`@ImportRuntimeHints`) plus Spring
    AOT. There are no hand-written reflect-config files.
 3. **Release.** A release is a tag `service-vX.Y.Z[-pre]`.
    - The tag must be an ancestor of `main`. The workflow refuses any other tag.
@@ -141,12 +146,10 @@ gives `<ver>` = `0.1.0-rc.1`.
 |---|---|
 | `mission-status-api-<ver>-linux-x64` | GraalVM native executable |
 | `mission-status-api-<ver>-linux-arm64` | GraalVM native executable |
-| `mission-status-api-<ver>-macos-arm64` | GraalVM native executable |
 | `mission-status-api-<ver>-windows-x64.exe` | GraalVM native executable |
 | `mission-status-api-<ver>.jar` | Spring Boot executable jar (JVM fallback, core ADR 2026-10-22-1) |
 | `command-cli-<ver>-linux-x64` | GraalVM native executable of the write service (#156) |
 | `command-cli-<ver>-linux-arm64` | GraalVM native executable of the write service |
-| `command-cli-<ver>-macos-arm64` | GraalVM native executable of the write service |
 | `command-cli-<ver>-windows-x64.exe` | GraalVM native executable of the write service |
 | `command-cli-<ver>.jar` | Spring Boot executable jar of the write service (JVM fallback on Java 25) |
 | `contract-bundles-<ver>.tar.gz` | the `bundle/` tree that `contracts/tools/bundle.py --bundle-only` writes: `bundle/mission-status/openapi.yaml` and `bundle/mission-write/openapi.yaml` (deterministic, self-contained) |
@@ -187,10 +190,11 @@ gives `<ver>` = `0.1.0-rc.1`.
 ### Risks
 
 - **Native image drift.** A missing reachability hint shows up only in the native build.
-  Mitigation: the native tests run in CI on all four targets. Publishing the reachability
+  Mitigation: the native tests run in CI on every native target. Publishing the reachability
   metadata they generate as a build artifact for review is a cutover follow-up (runbook
   section 4).
-- **Platform runners.** The arm64 and macOS runners may lag or fail. Every asset in the
+- **Platform runners.** The arm64 and Windows runners may lag or fail (the macOS runner did,
+  which is one reason for ADR-0009). Every asset in the
   table is part of the contract, so a failed target blocks the release rather than
   shipping a partial set.
 - **Binary size.** Native binaries are large. Sizes are recorded on the first build; the
