@@ -69,7 +69,7 @@ class DigestTest {
   }
 
   @Test
-  void theNamesAreNormalisedToTheFourTargetsTokens() {
+  void theNamesAreNormalisedToTheTargetTokens() {
     assertThat(Digest.osToken("Linux")).isEqualTo("linux");
     assertThat(Digest.osToken("Mac OS X")).isEqualTo("macos");
     assertThat(Digest.osToken("Windows Server 2025")).isEqualTo("windows");
