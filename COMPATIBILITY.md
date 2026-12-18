@@ -70,8 +70,8 @@ uses, and both Java ports of it):
     be without one.
 - **A reconstruction seed has no lifecycle authority.** A `migration:` seed restating a rejection no
   longer holds the lane against the real approval that left the same `in_review` (spec-kitty#4941,
-  spec-kitty-events#81, `10.4.3`). The recorded event outranks the best-effort restatement in any
-  order, as it already did for every other seed (#5967, #6061). The seed row stays in the log and
+  spec-kitty-events#81, `10.4.3`; reversed by operator decision, 2026-12-18). The recorded event
+  outranks the best-effort restatement in any order, as it already did for every other seed (#5967, #6061). The seed row stays in the log and
   still fills, per slot, the payload no real event wrote. A losing seed never writes its verdict
   over that of a seed holding the lane by a different move, so the lane and the verdict in force
   come from one recorded exit.
