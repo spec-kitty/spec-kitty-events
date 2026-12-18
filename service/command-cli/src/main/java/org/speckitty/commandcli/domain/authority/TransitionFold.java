@@ -122,7 +122,7 @@ final class TransitionFold {
     return stale ? Verdict.LOST_ON_CONTINUITY : Verdict.APPLY;
   }
 
-  /** Core's {@code _find_event_by_id}: an id-less setter is no setter, so neither the same-timestamp nor the continuity arm applies. */
+  /** Core's {@code _find_event_by_id}: an id-less setter is no setter, so the continuity check does not apply. */
   private static Optional<Transition> setterOf(Map<String, Object> current, List<Transition> all) {
     if (!(current.get(SETTER) instanceof TransitionId id) || !id.identified()) return Optional.empty();
     return all.stream().filter(event -> event.id().equals(id)).findFirst();

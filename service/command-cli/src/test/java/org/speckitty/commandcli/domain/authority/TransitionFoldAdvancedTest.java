@@ -125,6 +125,26 @@ class TransitionFoldAdvancedTest {
         .isEqualTo(Lane.FOR_REVIEW);
   }
 
+  @Test
+  void aLosingSeedNeverWritesItsVerdictOverASeedHoldingTheLaneByADifferentMove() {
+    // Oracle: diary.reduce 13.0.0 (spec-kitty#8177) on the same rows. The approval seed loses on continuity; folding its verdict would leave
+    // an in_progress lane with an approved verdict, so the setter's verdict stands.
+    Map<String, Object> rejection = event(1, "01", "migration:seed", "in_review", "in_progress");
+    rejection.put("review_result", AuthorityFixtures.reviewResult("changes_requested", "first"));
+    Map<String, Object> approval = event(2, "02", "migration:seed", "in_review", "approved");
+    approval.put("review_result", AuthorityFixtures.reviewResult("approved", "second"));
+    WpWriteState state = WriteFold.fold(List.of(rejection, approval)).of("WP01");
+    assertThat(state.lane()).isEqualTo(Lane.IN_PROGRESS);
+    assertThat(state.slot("review_result")).isEqualTo(AuthorityFixtures.reviewResult("changes_requested", "first"));
+
+    // A later seed restating the same move is a later account of the same exit: its verdict is folded.
+    Map<String, Object> restatement = event(2, "02", "migration:seed", "in_review", "in_progress");
+    restatement.put("review_result", AuthorityFixtures.reviewResult("changes_requested", "second"));
+    WpWriteState restated = WriteFold.fold(List.of(rejection, restatement)).of("WP01");
+    assertThat(restated.lane()).isEqualTo(Lane.IN_PROGRESS);
+    assertThat(restated.slot("review_result")).isEqualTo(AuthorityFixtures.reviewResult("changes_requested", "second"));
+  }
+
   private static Map<String, Object> event(int id, String time, String actor, String from, String to) {
     Map<String, Object> row = AuthorityFixtures.row(from, to);
     row.put("event_id", String.format("%026d", id));

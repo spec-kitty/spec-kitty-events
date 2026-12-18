@@ -1566,9 +1566,8 @@ def _arbitrate_event(
 class _SlotProvenance:
     """Who wrote the payload slots of one WP, kept OUT of the snapshot.
 
-    ``real`` -- slots an *authoritative* applied event has written: any
-    non-seed event, or a rollback/rejection seed (spec-kitty#4941 grants it
-    lane authority, so it owns its verdict too). The slots are a claim slot, or
+    ``real`` -- slots a recorded (non-seed) applied event has written. The
+    slots are a claim slot, or
     ``review_result`` with a verdict or as the explicit ``None`` of a
     verdict-less ``in_review`` exit. A losing reconstruction seed never folds
     into one of these. ``seed`` -- slots whose value in force came from a seed
@@ -1717,11 +1716,10 @@ def _note_claim_writers(
 def _fold_transitions(
     sorted_events: list[StatusEvent],
 ) -> tuple[dict[str, dict[str, Any]], _ClaimWriters]:
-    """Fold sorted transitions into per-WP state with rollback-aware precedence.
+    """Fold sorted transitions into per-WP state by ``from_lane`` continuity.
 
-    A reconstruction seed dropped on from_lane continuity (arm ii) folds its
-    unwritten payload (:func:`_fold_losing_seed`); one dropped by a same-``at``
-    rollback (arm i) contributes nothing.
+    A reconstruction seed dropped on continuity folds its unwritten payload
+    (:func:`_fold_losing_seed`).
 
     Also returns, per WP, the transition that wrote each claim-triple slot in
     force, so the annotation pass can keep an earlier annotation's claim-triple
@@ -2113,7 +2111,7 @@ def reduce_parsed(
     1. Deduplicate transitions by event_id (keep first occurrence; same-id
        reconstruction seeds keep the canonical-minimum row)
     2. Sort transitions by (at, event_id) ascending
-    3. Fold all transitions with rollback-aware precedence, preserving each
+    3. Fold all transitions by ``from_lane`` continuity, preserving each
        WP's untouched runtime slots (and folding the ``planned -> claimed``
        ``policy_metadata`` sidecar into the snapshot slots). A reconstruction
        seed dropped on ``from_lane`` continuity folds the payload no real event
@@ -2157,7 +2155,7 @@ def reduce_parsed(
     # Step 2: Sort by (at, event_id) ascending
     sorted_events = _order_transitions(unique_events)
 
-    # Step 3 & 4: Iterate and apply events with rollback-aware precedence
+    # Step 3 & 4: Iterate and apply events by from_lane continuity
     # The event's mission_slug is UNTRUSTED (verbatim from a status.events.jsonl
     # row). Sanitize it HERE -- the single seam where the snapshot's slug is set --
     # so a crafted traversal slug (e.g. "../../../../tmp/evil") is downgraded to
