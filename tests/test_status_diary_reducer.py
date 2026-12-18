@@ -3102,6 +3102,35 @@ class TestUnforcedRejectionCannotReopenCompletedWork:
 
         assert not [r for r in caplog.records if "dropped stale rejection" in r.getMessage()]
 
+    @pytest.mark.parametrize(
+        ("rejection_id", "done_id", "lane"),
+        [
+            pytest.param(60, 70, "planned", id="rejection-sorts-first-wins-by-precedence"),
+            pytest.param(70, 60, "done", id="rejection-sorts-after-done-is-dropped"),
+        ],
+    )
+    def test_an_equal_at_rejection_and_completion_follow_canonical_order(
+        self, rejection_id: int, done_id: int, lane: str
+    ) -> None:
+        """A declared limitation: at an equal ``at`` the ``(at, event_id)`` order decides.
+        Folded before the completion, the rejection is no stale reopen and keeps its #69
+        precedence over the forward ``approved -> done``; folded after, it meets a terminal
+        lane and is dropped."""
+        rejection = _row(
+            _ulid(rejection_id),
+            from_lane="in_review",
+            to_lane="planned",
+            at=_t(6),
+            actor="reviewer-b",
+            review_ref="feedback://WP01/changes",
+            review_result=_REVIEW_RESULT_CHANGES_REQUESTED,
+        )
+        done = {**self._done_log()[5], "event_id": _ulid(done_id)}
+        rows = [*self._done_log()[:5], rejection, done]
+
+        assert reduce(rows).work_packages["WP01"]["lane"] == lane
+        assert reduce(list(reversed(rows))).work_packages["WP01"]["lane"] == lane
+
     def test_a_late_unforced_review_rollback_to_in_progress_leaves_the_wp_done(self) -> None:
         """The legacy ``in_review -> in_progress`` rejection is valid unforced and was
         exempt from continuity as a rollback; against a done WP it is stale too."""

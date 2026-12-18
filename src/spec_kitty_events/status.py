@@ -66,7 +66,7 @@ transitions (spec-kitty#8177).
 
 This describes what the package's validator accepts and rejects; it does not
 direct core or any consumer. Under the Operation Event Horizon allocation
-(2026-12-17) core executes transitions and adjudicates their legality, and
+(2026-12-17; wayfinder ADR-0008, proposed) core executes transitions and adjudicates their legality, and
 this validation is an interim remnant due for retirement.
 
 An unforced ``for_review -> planned`` is rejected with a violation naming
