@@ -150,10 +150,9 @@ ledgers of the services (12 more are malformed by design), one reduces different
     (`_wire_contract_allows_force_free`), which accepts the three edges unforced on `13.0.0`, so
     keeping it is part of core's move;
   - a pin across the second major (`>=13.0.0,<14`);
-  - a decision to write the three rejection edges unforced. `move-task` asks
-    `validate_transition` whether a backward move may go unforced
-    (`_wire_contract_allows_force_free`), so on `13.0.0` it stops forcing them;
-  - updated tests that assert `emit_force is True` on these edges
+  - when the interim arrangement ends, a decision to write the three rejection edges unforced.
+    Until then, the tests that assert `emit_force is True` on these edges keep holding only if
+    core keeps forcing; otherwise they change too
     (`tests/specify_cli/cli/commands/agent/test_tasks_transition_core.py`,
     `tests/specify_cli/cli/commands/agent/test_tasks_backward_emit.py`);
   - updated docstrings in `tasks_transition_core.py` that justify the forcing by the wire
@@ -176,6 +175,9 @@ ledgers of the services (12 more are malformed by design), one reduces different
   exits 1 with "Illegal transition planned -> planned". Core decides what a second rejection of an
   already-rejected WP should do: force it, skip it as already done, or refuse it with a clearer
   message. These numbers come from the reviewer's delegate; this release does not change core.
+  The 13 failures from the unforced edges, and the queued-rejection change, assume core stops
+  forcing. While it keeps forcing under the interim arrangement they do not arise; the 3 from the
+  seed reversal do.
 
   Core's forcing exists for the SaaS ingestion endpoint (`spec-kitty-saas`, #3307), which dropped
   `force=False` rows. No server-side SaaS read or ingestion is planned as an open-kitty repository
