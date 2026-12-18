@@ -3013,7 +3013,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "#69: an in_review -> planned rejection is followed by a stale in_review -> approved approval at a LATER `at`; the rejection's from_lane-mismatched successor must never overwrite it regardless of wall-clock order",
+      "notes": "#69 race: an in_review -> planned rejection is followed by an in_review -> approved approval at a LATER `at` that left the same in_review. Since 13.0.0 (spec-kitty#8177) the rejection holds because it is folded first and the approval no longer continues the lane; no kind of move outranks another. Before 13.0.0 the rejection also won in the opposite order, by rollback precedence",
       "min_version": "10.4.0"
     },
     {
@@ -3022,7 +3022,7 @@
       "fixture_type": "reducer_output",
       "event_type": "State",
       "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_concurrent_reject_beats_approve.jsonl (issue #69): the rejection wins, WP01 lands back in planned",
+      "notes": "Golden reduce() output for status_diary_concurrent_reject_beats_approve.jsonl: the rejection, folded first, holds and WP01 lands back in planned; unchanged in 13.0.0, where it holds by from_lane continuity rather than by rollback precedence",
       "min_version": "10.4.0"
     },
     {

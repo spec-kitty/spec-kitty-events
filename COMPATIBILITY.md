@@ -39,8 +39,11 @@ Core executes transitions and adjudicates their legality and authority, Events r
 projections interpret without re-adjudicating. Until ADR-0008 is accepted, wayfinder ADR-0006
 (active) stands. `13.0.0` is a bounded interim correction in that direction (operator direction of
 2026-12-18; earlier direction relayed by K4::Navigator, 2026-12-17). It reduces Events'
-transition-legality role and adds none: the transition validation still held here is a remnant due
-for retirement, which a separate undertaking addresses.
+transition-legality role: it removes the fold's ranking of a rejection above an approval and adds
+no rule about which moves may happen. The rules it leaves or adds in the fold are stated below:
+the force exemption, the seed rules, the lane-named `approved -> X` ordering, and a
+verdict-consistency rule that compares lanes only for equality. The transition validation still
+held here is a remnant due for retirement, which a separate undertaking addresses.
 
 ### What changed
 
@@ -81,6 +84,22 @@ uses, and both Java ports of it):
 - Unchanged: a forced row is never dropped, and a real event may break continuity against a lane
   a seed set (a seed never may). Both exceptions wait on the semantics of exceptional records.
 
+**Outcome to note: a recorded rejection can be dropped after an approval.** This is stated
+whatever the operator rules on it; the ruling is pending.
+- When a rejection and an approval left the same `in_review` and the approval is folded first, an
+  **unforced** rejection no longer continues the lane. It is dropped, and the WP stays `approved`.
+  Rework built on it (`planned -> claimed`, ...) drops in turn.
+- Core's accept gate reads the folded lane, so it passes.
+- A **forced** rejection still applies, and getting the WP out of `approved` needs a forced move.
+- `12.0.0` gave `planned` in both cases.
+- Once core writes rejections unforced on `13.0.0`, no rejection carries that exemption.
+- Such a log needs two clones forking from one `in_review`. Within one clone core derives
+  `from_lane` under its status lock. Core's merge driver turns the fork into a conflict whose text
+  says to keep the rejection and redo the other line. The safeguard therefore sits with core's
+  write and merge path, which is where wayfinder ADR-0008 (proposed) places it, and no longer in
+  the fold.
+- Core's history holds no such case.
+
 The first draft of this release instead added two lifecycle rules: "only `force` leaves `done` or
 `canceled`", and a force condition on the `for_review -> planned` rollback. They were withdrawn
 before release, in favour of removing the ranking they compensated for.
@@ -118,7 +137,25 @@ ledgers of the services (12 more are malformed by design), one reduces different
     (`tests/specify_cli/cli/commands/agent/test_tasks_transition_core.py`,
     `tests/specify_cli/cli/commands/agent/test_tasks_backward_emit.py`);
   - updated docstrings in `tasks_transition_core.py` that justify the forcing by the wire
-    contract (#3307).
+    contract (#3307);
+  - a design decision on a second queued rejection (below).
+
+  Measured impact: the independent review of #331 ran core's status, review, acceptance, migration
+  and agent suites against `13.0.0` (via `PYTHONPATH`, core `09c76ee6`). 16 failures come from this
+  release:
+  - 13 from the unforced rejection edges, among them
+    `tests/specify_cli/cli/commands/agent/test_2684_force_provenance.py` (3) and
+    `test_move_task_durability.py::test_two_queued_rejections_preserve_each_exact_cycle_and_event`
+    (2);
+  - 3 from the seed reversal, which pin spec-kitty#4941: `tests/migration/test_verdict_provenance_backfill.py`
+    and `tests/status/test_seed_lane_authority_consumer.py`.
+
+  The queued-rejection case is a behaviour change, not only a test pin. Two `move-task` rejections
+  of one `in_review` are serialised, so the second becomes `planned -> planned`. On `12.0.0` core
+  forces it; on `13.0.0` it is written unforced, core's lane machine refuses it, and the command
+  exits 1 with "Illegal transition planned -> planned". Core decides what a second rejection of an
+  already-rejected WP should do: force it, skip it as already done, or refuse it with a clearer
+  message. These numbers come from the reviewer's delegate; this release does not change core.
 
   Core's forcing exists for the SaaS ingestion endpoint (`spec-kitty-saas`, #3307), which dropped
   `force=False` rows. No server-side SaaS read or ingestion is planned as an open-kitty repository
@@ -148,8 +185,13 @@ every log in which no transition breaks `from_lane` continuity.
 - The fold still drops rather than reports: a dropped real event is logged, not surfaced in
   `State`. The warning is a library-logger `WARNING`:
   - core's `--json` mode, which agents use, silences it;
-  - in human mode it repeats on every fold.
+  - in human mode it repeats on every fold, and core folds a log many times per command.
+    Measured by the independent review: one human-mode `spec-kitty agent tasks status` on one
+    real mission folded 37 times and printed each of its 11 warnings 37 times. All 11 concern rows
+    `12.0.0` already dropped silently, so an upgrader sees them for history it cannot change.
 
+  The package adds no suppression: a consumer that wants fewer lines filters the
+  `spec_kitty_events.diary` logger, for example by level or by deduplicating on the `event_id`.
   A surfaced inconsistency report is left to the separate undertaking.
 - Rows that build on a dropped event fail continuity in turn, each with its own warning.
 - `validate_transition` still decides transition legality (edges, guards, the review-rejection
