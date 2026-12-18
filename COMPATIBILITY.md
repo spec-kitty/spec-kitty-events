@@ -90,14 +90,29 @@ whatever the operator rules on it; the ruling is pending.
   **unforced** rejection no longer continues the lane. It is dropped, and the WP stays `approved`.
   Rework built on it (`planned -> claimed`, ...) drops in turn.
 - Core's accept gate reads the folded lane, so it passes.
-- A **forced** rejection still applies, and getting the WP out of `approved` needs a forced move.
+- A **forced** rejection still applies.
+- Recovery needs no `force`. Once every clone reads with `13.0.0`, an unforced
+  `approved -> planned` carrying a `review_ref` (valid since this release) continues the
+  `approved` lane and re-applies the rejection. This is verified on the fold and the validator;
+  core's write path for it is not verified.
 - `12.0.0` gave `planned` in both cases.
 - Once core writes rejections unforced on `13.0.0`, no rejection carries that exemption.
 - Such a log needs two clones forking from one `in_review`. Within one clone core derives
   `from_lane` under its status lock. Core's merge driver turns the fork into a conflict whose text
   says to keep the rejection and redo the other line. The safeguard therefore sits with core's
   write and merge path, which is where wayfinder ADR-0008 (proposed) places it, and no longer in
-  the fold.
+  the fold. At core `56cfbeab` that safeguard has limits:
+  - only the merge-driver path checks for forks (`consolidation/drivers.py`,
+    `detect_concurrent_fork`). The stale-lane auto-rebase (`lanes/auto_rebase.py:386`) and the
+    bookkeeping projection (`consolidation/bookkeeping_projection.py`) union the logs through
+    `merge_event_log_texts` without that check;
+  - the driver is defined in each clone's git config, so a clone without it falls back to git's
+    own merge;
+  - a refusal raises before the driver writes, so the conflicted file holds our side only. A plain
+    `git add` and commit then drops the other clone's rejection.
+
+  These are conditions on core's move to `13.0.0`, for core to meet: the fork check on every
+  path that unions status logs, and a refusal that leaves both sides visible.
 - Core's history holds no such case.
 
 The first draft of this release instead added two lifecycle rules: "only `force` leaves `done` or
@@ -193,7 +208,10 @@ every log in which no transition breaks `from_lane` continuity.
   The package adds no suppression: a consumer that wants fewer lines filters the
   `spec_kitty_events.diary` logger, for example by level or by deduplicating on the `event_id`.
   A surfaced inconsistency report is left to the separate undertaking.
-- Rows that build on a dropped event fail continuity in turn, each with its own warning.
+- Only the Python fold warns. Both Java folds (`StatusReducer`, `TransitionFold`) drop a row that
+  does not continue the lane with no log at all, as they did before `13.0.0`.
+- Rows that build on a dropped event fail continuity in turn, each with its own warning in the
+  Python fold.
 - `validate_transition` still decides transition legality (edges, guards, the review-rejection
   family), and the fold still orders a real `approved -> X` after its approval by lane name. Both
   are part of the retirement undertaking.
