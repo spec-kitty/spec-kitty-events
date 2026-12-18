@@ -164,8 +164,14 @@ def test_lock_interop_keeps_the_macos_leg() -> None:
     job = _load(SERVICE)["jobs"]["lock-interop"]
     runners = {leg["os"]: leg["runner"] for leg in job["strategy"]["matrix"]["include"]}
     assert runners.get("macos", "").startswith("macos-")
-    runs = "\n".join(s.get("run", "") for s in job["steps"])
+    steps = job["steps"]
+    runs = "\n".join(s.get("run", "") for s in steps)
     assert "*StatusLogInteropTest" in runs
+    # Non-vacuous: the test runs only with the Python peer set, and a missing result fails the job.
+    run_step = next(s for s in steps if "*StatusLogInteropTest" in s.get("run", ""))
+    assert run_step["env"]["SPEC_KITTY_LOCK_INTEROP_PYTHON"]
+    guard = next(s for s in steps if s.get("name") == "Require the status-log interop result")
+    assert "status-log-interop" in guard["run"] and "exit 1" in guard["run"]
 
 
 def test_release_runs_execute_no_core_code() -> None:

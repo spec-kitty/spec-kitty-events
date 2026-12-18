@@ -57,9 +57,16 @@ ADR-0003 decision 3 says removing an asset needs a new ADR. This is that record.
 
 - **Lost.** No macOS native image is built or run: `NativeSmokeTest`'s FFM-locked write, the
   tagged native tests, the golden replay and the launcher-contract smoke no longer run on macOS.
-  The macOS native downcall path is not shipped, so nothing is shipped untested.
+  The macOS native downcall path is no longer shipped.
 - **Kept.** The macOS lock path on the JVM, against Python, on every service PR leg and `main`
   push (not in release runs, which execute no core code).
+- **Not covered on macOS.** The jar, now the only thing a Mac runs, is tested there for its lock
+  path only. Its launch, readiness and shutdown on macOS are untested, as are its other tests
+  (`verifyAll` runs on Linux). No job on any OS drives the `command-cli` jar through the launcher
+  contract; that contract was checked against the natives only. Before this record the Mac jar
+  was a fallback, so this is no loss against the previous state, but it is now the Mac product.
+  Whether a jar launcher smoke on the `macos-15` leg is wanted is an open question for the owner
+  of the macOS decision (wayfinder#81).
 - **Core.** No code change. A pin with no `macos-arm64` sends an Apple Silicon Mac to the pinned
   jar (core `select_build`), and `spec-kitty service vendor` reports the target as absent
   instead of failing. Core's documentation of what a Mac gets is core's to update.
