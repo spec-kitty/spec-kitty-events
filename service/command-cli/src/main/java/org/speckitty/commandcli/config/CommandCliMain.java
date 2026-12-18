@@ -82,7 +82,7 @@ public final class CommandCliMain {
             WriteToken.mint(random),
             RepositoryIdentity.of(options.gitCommonDir()),
             serviceVersion(),
-            System::exit));
+            ProcessExit.bounded(ProcessExit.HALT_AFTER, System::exit, Runtime.getRuntime()::halt)));
   }
 
   /** The build's version from META-INF/build-info.properties (the release passes -PreleaseVersion), or 0.0.0-dev when it has none. */
