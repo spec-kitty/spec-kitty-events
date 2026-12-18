@@ -29,15 +29,16 @@ This document is the public compatibility policy for consumers of:
 `13.0.0` (spec-kitty#8177, spec-kitty-events#331) is a SemVer major under
 `contracts/versioning-and-compatibility.md`: an event `12.0.0` rejected is now accepted, and the
 status diary fold reduces some recorded logs differently. The envelope `schema_version` is
-unchanged (`3.0.0`), as are the payload fields, the edge table and the Java binding.
+unchanged (`3.0.0`), as are the payload fields, the edge table and all Java source; the Java
+binding's version moves to `13.0.0` with the package (`java/build.gradle.kts`).
 
 **Interim arrangement.** These semantics are an interim operational arrangement that removes an
 inconsistency between the validator and the fold. They are **not** a ratification of Events as
 the authority over Mission transitions: the Mission's FSM belongs to its Mission Type, and the
 transition validation and domain reduction held here are due for a separate architectural
 revision (direction relayed by K4::Navigator, 2026-12-17). The architectural disposition
-"Operation Event Horizon" (the Captain, 2026-12-17) points to that allocation, which wayfinder
-ADR-0008 (proposed) carries: Charter supplies the lifecycle definitions, Core executes
+"Operation Event Horizon" (the Captain, 2026-12-17) points to that allocation, which
+open-kitty/wayfinder ADR-0008 (proposed; not this repository's ADR-0008) carries: Charter supplies the lifecycle definitions, Core executes
 transitions and adjudicates their legality and authority, Events records outcomes, and
 projections interpret without re-adjudicating. Until ADR-0008 is accepted, wayfinder ADR-0006
 (active) stands. Under that disposition `13.0.0` is a bounded interim correction. It is not evidence that Events owns
@@ -109,16 +110,31 @@ also replayed the logs as core would write them on `13.0.0`, with all 663 forced
   rows. Whether that ingestion is still live, and so whether it needs a floor rule, is the open
   question for the Captain.
 - **Conformance consumers:** the three fixture ids above change; register the new replay pair.
-- **Events services (`service-v*`):** the read side's `StatusReducer` keeps the `12.0.0` fold
-  rule. Porting the terminal-lane rule to it is **not planned**: it is superseded by the Operation
-  Event Horizon allocation, which retires this duplicated legality logic rather than extending it.
-  See the last limitation below for what the divergence means. The service release gate
-  (`scripts/release/check_service_events_version.py`) compares the services' ported Events
-  version (`12.0.0`) with the package's (`13.0.0`), so it stops the next `service-v*` tag until
-  that question is answered outside this release.
+- **Events services (`service-v*`).** The Java services hold two ports of the status diary fold,
+  and both keep the `12.0.0` rule. Neither has the terminal-lane rule or the `for_review ->
+  planned` change:
+  - the read service's reducer, `StatusReducer` (`service/event-log`), a port of
+    `diary.reduce_parsed` pinned by `StatusReducer.PORTED_EVENTS_VERSION` (`12.0.0`);
+  - the write service's fold, `TransitionFold` (`service/command-cli`), which computes the lane a
+    write is judged against.
+
+  Porting this release's fold changes to them is **not planned**: it is recorded as superseded by
+  the Operation Event Horizon allocation, which retires this duplicated logic rather than extending
+  it. See the last limitation below for what the divergence means.
+
+  The write service's transition rules (`LaneMachine`, `Guards`) need no port. They copy core's
+  lane machine, already accept the three rejection edges unforced and refuse an unforced exit from
+  a terminal lane. Its stale-`from_lane` check refuses the stale rejection the fold rule guards
+  against, so the write service never writes one.
+
+  The service release gate (`scripts/release/check_service_events_version.py`) compares the read
+  service's ported version and conformance manifest (`12.0.0`) with the package (`13.0.0`). It
+  therefore stops every `service-v*` tag, the write service's included, until the question is
+  answered outside this release. Either the fold changes are ported, or the pin moves without a
+  port, as `10.5.1` did by operator ruling (`StatusReducer.java`).
 
 Unaffected: the envelope and its `schema_version` (`3.0.0`), the payload fields, the edge table,
-the `Lane` values, `reduce_status_events`' strict `from_lane` check, the Java binding, and every
+the `Lane` values, `reduce_status_events`' strict `from_lane` check, the Java binding's code, and every
 log that holds no unforced rejection after a terminal lane and no unforced `for_review -> planned`.
 
 ### Remaining limitations
@@ -143,16 +159,18 @@ log that holds no unforced rejection after a terminal lane and no unforced `for_
 - Stale-rejection cascades are a consumer risk. Rows that build on a dropped rejection, such as a
   rework `planned -> claimed -> in_progress` after it, fail continuity in turn and drop with no
   warning. The WP stays `done` and only the first drop is logged.
-- The Events services' read side (`StatusReducer`) keeps the `12.0.0` rule, and no port is
-  planned (see Migration). The two disagree on two kinds of log:
-  - one holding a stale unforced rollback after `done` or `canceled`: the read service reports
-    the WP reopened, while `diary.reduce`, and with it core's own status reading, reports it
-    terminal;
-  - one holding an unforced `for_review -> planned` with a `review_ref`: the read service still
-    applies it as a rollback.
+- Both Java folds keep the `12.0.0` rule, and no port is planned (see Migration). They disagree
+  with `diary.reduce`, and with it core's own status reading, on two kinds of log:
+  - one holding a stale unforced rollback after `done` or `canceled`: the Java folds treat the WP as
+    reopened, while `diary.reduce` keeps it terminal. The read service, whose intended consumers are
+    user- and community-built UIs, would show the WP reopened. The write service would judge the
+    next write against the reopened lane;
+  - one holding an unforced `for_review -> planned` with a `review_ref`: the Java folds still apply
+    it as a rollback.
 
-  Every other log reduces the same on both. The replay above found no row of either kind in core's
-  logs. A consumer that sees the two disagree on a WP is looking
+  Every other log reduces the same in all three. The replay above found no row of either kind in
+  core's logs, and none of the 65 service conformance logs reduces differently under `13.0.0`.
+  Nothing in CI flags the divergence; only the release gate's version check does. A consumer that sees the two disagree on a WP is looking
   at a stale rejection written after completion; the log row identifies it, and
   `diary.reduce`'s warning names it.
 
