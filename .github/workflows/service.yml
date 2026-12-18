@@ -13,6 +13,7 @@
 #   native          GraalVM native image on three targets, golden replay, size            [guarded]
 #   native-command-cli  the write service (command-cli, #156): native image, tagged native tests and the
 #                   launcher-contract smoke on the same three targets                    [guarded]
+#   jar-journey     macOS: both services' jars on Temurin 25 (launcher contract, replay)  [guarded]
 #   lock-interop    Java vs Python event-log lock, Python peer from the pinned core       [guarded]
 #   write-core-parity  core-backed fixture and corpus drift checks at the pinned core SHA [guarded]
 #   nightly-corpus  schedule / workflow_dispatch: Python oracle vs service on the corpus  [guarded]
@@ -128,9 +129,8 @@ jobs:
       # to linux-arm64 or windows-x64 (the image failing to compile there, its tagged native tests,
       # golden digests or the command-cli launcher contract) is caught on main after the merge, not
       # on the PR. Hosted runners are shared org-wide.
-      # No macos-arm64 native (interim operator decision of 2026-12-18, wayfinder#81 option C): a
-      # Mac runs the JVM jar on its own Java 25. macOS stays in CI through lock-interop (macos-15),
-      # which runs the write service's flock path (FlockLedgerLock, the Darwin constants) on the JVM.
+      # No macos-arm64 native (operator decision of 2026-12-18, wayfinder#81 option C; ADR-0009): a
+      # Mac runs each service's jar on Java 25, which jar-journey and lock-interop qualify on macOS.
       - name: Choose the native targets
         id: targets
         env:
@@ -496,6 +496,76 @@ jobs:
           if-no-files-found: warn
           overwrite: true
 
+  # The supported macOS journey: no macos-arm64 native ships (ADR-0009), so a Mac runs each service's
+  # jar on its own Java 25. This job qualifies that journey on macOS with a stock Temurin 25, not GraalVM:
+  #   - command-cli: processTest starts the boot jar as core's launcher does and drives the launcher
+  #     contract (start, readiness, shutdown, idle, signal) and real locked writes;
+  #   - mission-status-api: the golden replay (nativeSmoke) against `java -jar` of the boot jar.
+  # It runs only this repository's code, so it also runs in a release run and gates it. Like the
+  # native legs it is skipped on pull requests (#341: hosted macOS slots are shared org-wide).
+  jar-journey:
+    needs: [detect, contract-bundle]
+    if: needs.detect.outputs.service == 'true' && needs.detect.outputs.run == 'true' && github.event_name != 'schedule' && github.event_name != 'pull_request'
+    name: jar-journey (macos)
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          # An exact JDK, the Temurin release scripts/ensure_jdk25.sh pins; bump them together (#208).
+          java-version: "25.0.5"
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          # A release run (release-version set) neither restores nor saves the Gradle cache.
+          cache-disabled: ${{ inputs.release-version != '' }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: contract-bundles
+          path: ${{ runner.temp }}/bundle-out
+      - name: Point the build at the downloaded contract bundle
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/bundle-out/bundle/mission-status/openapi.yaml"
+          echo "CONTRACT_BUNDLE=$bundle" >> "$GITHUB_ENV"
+          echo "CONTRACT_BUNDLE_SHA256=$(shasum -a 256 "$bundle" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - name: Drive the write service's launcher contract against its jar
+        run: ./gradlew --no-daemon :command-cli:processTest
+      # A skipped or filtered-out test leaves Gradle green: no executed process test is a failure.
+      - name: Require the write service's process tests to have run
+        run: python3 scripts/ci/mission_status_gate_checks.py native-tag-floor --junit-dir service/command-cli/build/test-results/processTest --floor 10
+      - name: Replay the golden requests against the read service's jar
+        env:
+          WORKSPACE: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon :mission-status-api:bootJar
+          launcher="$RUNNER_TEMP/mission-status-api-jar"
+          printf '#!/bin/sh\nexec java -jar "%s" "$@"\n' "$WORKSPACE/service/build/libs/mission-status-api.jar" > "$launcher"
+          chmod +x "$launcher"
+          ./gradlew --no-daemon :mission-status-api:nativeSmoke "-PnativeBinary=$launcher"
+      - name: Show the replay summary
+        if: always()
+        run: |
+          summary="$(ls service/build/nativesmoke/summary-*.txt 2>/dev/null | head -1)"
+          if [ -n "$summary" ]; then cat "$summary" >> "$GITHUB_STEP_SUMMARY"; else echo "no replay summary was written" >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: junit-jar-journey-macos
+          path: |
+            service/command-cli/build/test-results
+            service/build/test-results
+          if-no-files-found: warn
+          overwrite: true
+
   # Java vs Python on the event-log lock (core's lock-interop spike). The Python peer is core's
   # scripts/ci/lock_interop_peer.py at the SHA in service/core-pin.json, run with a uv venv built
   # from core's own lock. LockInteropSpikeTest runs only when SPEC_KITTY_LOCK_INTEROP_PYTHON is set.
@@ -506,9 +576,9 @@ jobs:
   # Gating: never inside a release run (it executes core's Python). On pull requests and main it is a
   # hard need of service-gate, so a red run fails the gate (operator decision 2026-10-31; core treated
   # it as evidence only).
-  # The macos-15 leg is the only macOS check left since the macos-arm64 natives were dropped
-  # (wayfinder#81 option C): StatusLogInteropTest drives the production lock, LedgerLocks.forThisOs()
-  # (FlockLedgerLock with the Darwin constants), against core's fcntl.flock writers. Keep it.
+  # The macos-15 leg is part of the macOS jar journey (ADR-0009): StatusLogInteropTest drives the
+  # production lock, LedgerLocks.forThisOs() (FlockLedgerLock with the Darwin constants), on the JVM
+  # against core's fcntl.flock writers. Keep it.
   lock-interop:
     # Runs core's Python at the pinned SHA, so it stays out of release runs (release-version set):
     # a release run then executes only this repository's code beside its artifacts.
@@ -753,7 +823,7 @@ jobs:
           if [ -n "${SERVICE_PID:-}" ]; then kill "$SERVICE_PID" || true; fi
 
   service-gate:
-    needs: [detect, contract-bundle, gradle, native, native-command-cli, lock-interop, write-core-parity, nightly-corpus]
+    needs: [detect, contract-bundle, gradle, native, native-command-cli, jar-journey, lock-interop, write-core-parity, nightly-corpus]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

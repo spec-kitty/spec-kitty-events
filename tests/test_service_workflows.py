@@ -26,7 +26,7 @@ SCRIPT = ROOT / "scripts" / "release" / "service-release-assets.sh"
 ADR = ROOT / "docs" / "adr" / "0003-gradle-build-and-service-release-line.md"
 
 SHA_PIN = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
-# No macos-arm64: interim operator decision of 2026-12-18 (open-kitty/wayfinder#81, option C).
+# No macos-arm64: operator decision of 2026-12-18 (open-kitty/wayfinder#81, option C; ADR-0009).
 TARGETS = ["linux-x64", "linux-arm64", "windows-x64"]
 SERVICE_JOBS = [
     "contract-bundle",
@@ -172,6 +172,18 @@ def test_lock_interop_keeps_the_macos_leg() -> None:
     assert run_step["env"]["SPEC_KITTY_LOCK_INTEROP_PYTHON"]
     guard = next(s for s in steps if s.get("name") == "Require the status-log interop result")
     assert "status-log-interop" in guard["run"] and "exit 1" in guard["run"]
+
+
+def test_jar_journey_qualifies_the_macos_jar_and_gates_releases() -> None:
+    # The supported macOS journey is the jar on Java 25 (ADR-0009). The job runs both jars on
+    # macOS and, running no core code, stays in release runs so a release is gated on it.
+    job = _load(SERVICE)["jobs"]["jar-journey"]
+    assert job["runs-on"].startswith("macos-")
+    assert "release-version" not in job["if"]
+    runs = "\n".join(s.get("run", "") for s in job["steps"])
+    assert ":command-cli:processTest" in runs
+    assert "native-tag-floor --junit-dir service/command-cli/build/test-results/processTest" in runs
+    assert ":mission-status-api:nativeSmoke" in runs and "java -jar" in runs
 
 
 def test_release_runs_execute_no_core_code() -> None:
