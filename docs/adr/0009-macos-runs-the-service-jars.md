@@ -18,7 +18,7 @@ decision 2 and its asset table.
 
 **Date:** 2026-12-18
 
-**Deciders:** the operator (the Captain), 2026-12-18, on the native-distribution research
+**Deciders:** the Operator, 2026-12-18, on the native-distribution research
 [open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81). The decision was
 "Option C for now, we can add it in once the ecosystem advances". The operator then clarified
 it the same day, as summarised under Decision Outcome.
