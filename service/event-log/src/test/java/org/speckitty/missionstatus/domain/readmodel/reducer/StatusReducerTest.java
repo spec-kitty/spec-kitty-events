@@ -137,22 +137,23 @@ class StatusReducerTest {
     assertThat(snapshot.laneCounts().values().stream().mapToInt(Integer::intValue).sum()).isEqualTo(1);
   }
 
-  // ------------------------------------------------------------------ rollback-aware precedence
+  // ------------------------------------------------------------------ from_lane continuity around a rejection (13.0.0: no precedence)
 
   @Test
-  void aSameTimestampRollbackBeatsAForwardMove() {
-    // Sorted by id: "a" (forward in_progress->in_review) then "b" (rollback in_review->planned), same at. The rollback applies.
+  void aSameTimestampRejectionThatContinuesTheLaneApplies() {
+    // Sorted by id: "a" (in_progress->in_review) then "b" (in_review->planned), same at. "b" continues the lane "a" left, so it applies.
     StatusSnapshot snapshot =
         reduce(List.of(move("a", T1, "WP01", Lane.IN_PROGRESS, Lane.IN_REVIEW), move("b", T1, "WP01", Lane.IN_REVIEW, Lane.PLANNED)));
     assertThat(snapshot.workPackages().get("WP01").lane()).isEqualTo(Lane.PLANNED);
   }
 
   @Test
-  void aSameTimestampForwardMoveDoesNotBeatAnAppliedRollback() {
-    // Arm (i) alone: the forward move starts from the lane the rollback left (planned), so arm (ii) does not fire.
+  void aSameTimestampMoveThatContinuesARejectionApplies() {
+    // Oracle (13.0.0, spec-kitty#8177): the claim starts from the lane the rejection left (planned), so it continues the lane and applies. Up to
+    // 12.0.0 the rejection's same-at precedence kept it out.
     StatusSnapshot snapshot =
         reduce(List.of(move("r", T1, "WP01", Lane.IN_REVIEW, Lane.PLANNED), move("s", T1, "WP01", Lane.PLANNED, Lane.CLAIMED)));
-    assertThat(snapshot.workPackages().get("WP01").lane()).isEqualTo(Lane.PLANNED);
+    assertThat(snapshot.workPackages().get("WP01").lane()).isEqualTo(Lane.CLAIMED);
   }
 
   @Test
@@ -166,7 +167,7 @@ class StatusReducerTest {
   }
 
   @Test
-  void aForcedMoveOverridesTheRollbackPrecedence() {
+  void aForcedMoveIsNotDroppedOnContinuity() {
     List<StatusEvent> events =
         List.of(
             move("1", T1, "WP01", Lane.PLANNED, Lane.IN_REVIEW),
@@ -186,15 +187,15 @@ class StatusReducerTest {
   }
 
   @Test
-  void aLegacyRollbackAppliesWhateverLaneIsInForceAndAPlainStaleExitDoesNot() {
-    // Oracle (spec-kitty-events 10.4.4 reduce_parsed): with a review_ref the for_review exit is a rollback, so it is exempt from
-    // from_lane continuity and applies; without one it is a stale forward step (from_lane for_review, lane in force in_progress) and is dropped.
+  void aStaleExitIsDroppedWithOrWithoutAReviewRef() {
+    // Oracle (spec-kitty-events 13.0.0 reduce_parsed, spec-kitty#8177): the for_review exit does not continue the lane in force (in_progress),
+    // so it is dropped whether or not it carries a review_ref. Up to 12.0.0 a review_ref made it a rollback, exempt from continuity.
     List<StatusEvent> withRef =
         List.of(
             move("1", T1, "WP01", Lane.PLANNED, Lane.CLAIMED),
             move("2", T2, "WP01", Lane.CLAIMED, Lane.IN_PROGRESS),
             withReviewRef("3", T3, "WP01", Lane.FOR_REVIEW, Lane.PLANNED, "review-1"));
-    assertThat(reduce(withRef).workPackages().get("WP01").lane()).isEqualTo(Lane.PLANNED);
+    assertThat(reduce(withRef).workPackages().get("WP01").lane()).isEqualTo(Lane.IN_PROGRESS);
     List<StatusEvent> withoutRef =
         List.of(
             move("1", T1, "WP01", Lane.PLANNED, Lane.CLAIMED),
@@ -260,8 +261,9 @@ class StatusReducerTest {
   }
 
   @Test
-  void aSeedClaimYieldsToTheRecordedLiveLifecycleButASeedRollbackKeepsItsAuthority() {
-    // Oracle (10.4.4): a seed that is not a rollback is not a decision, so the real planned -> blocked applies; a seed rollback is.
+  void aSeedYieldsToTheRecordedLiveLifecycleWhateverItsMove() {
+    // Oracle (13.0.0, spec-kitty#8177): a seed is not a decision, so the real event applies against a lane a seed set. Up to 12.0.0 a seed
+    // restating a rejection kept a rejection's authority over a real approval.
     List<StatusEvent> seedClaim =
         List.of(
             Events.seed("1", T1, "WP01", Lane.PLANNED, Lane.CLAIMED, "{seed 1}"),
@@ -271,7 +273,7 @@ class StatusReducerTest {
         List.of(
             Events.seed("1", T1, "WP01", Lane.IN_REVIEW, Lane.PLANNED, "{seed 1}"),
             move("2", T2, "WP01", Lane.IN_REVIEW, Lane.APPROVED));
-    assertThat(reduce(seedRollback).workPackages().get("WP01").lane()).isEqualTo(Lane.PLANNED);
+    assertThat(reduce(seedRollback).workPackages().get("WP01").lane()).isEqualTo(Lane.APPROVED);
   }
 
   @Test
@@ -303,28 +305,29 @@ class StatusReducerTest {
   }
 
   @Test
-  void eachSeedLaneAuthorityExemptionAndTheSeedBlindApprovalOrderMatchTheOracle() {
-    // Oracle (10.4.6 reduce_parsed, #6061 R1-R3, events#87); each case goes red when exactly one exemption or ordering clause is reverted.
+  void eachSeedRuleAndTheSeedBlindApprovalOrderMatchTheOracle() {
+    // Oracle (13.0.0 reduce_parsed, #6061, events#87, spec-kitty#8177), each case checked against spec_kitty_events.diary.reduce: a seed never
+    // breaks continuity, a real event may against a seed-set lane, and no kind of move outranks another.
     String t0 = "2026-09-01T09:00:00Z";
     String t1 = "2026-09-01T10:00:00Z";
     String t2 = "2026-09-01T10:01:00Z";
     String t3 = "2026-09-01T10:02:00Z";
-    // R1, arm (i): at the same at, a rollback seed beats a forward setter only when that setter is its bare sibling approval.
+    // A seed that does not continue the lane loses, at the same at too.
     assertThat(lane(move("1", t1, "WP01", Lane.PLANNED, Lane.CLAIMED), Events.seed("2", t1, "WP01", Lane.IN_REVIEW, Lane.PLANNED, "{s}")))
-        .as("R1 arm (i)").isEqualTo(Lane.CLAIMED);
-    // R2, arm (i): an applied rollback seed does not beat a same-at real event.
+        .as("seed against a real setter").isEqualTo(Lane.CLAIMED);
+    // A real event continuing the lane a seed set applies.
     assertThat(lane(Events.seed("1", t1, "WP01", Lane.IN_REVIEW, Lane.PLANNED, "{s}"), move("2", t1, "WP01", Lane.PLANNED, Lane.CLAIMED)))
-        .as("R2 arm (i)").isEqualTo(Lane.CLAIMED);
-    // R1, arm (ii): a rollback seed keeps its authority over an earlier rollback seed ...
+        .as("real event against a seed setter").isEqualTo(Lane.CLAIMED);
+    // Of two seeds leaving the same lane, the first folded holds (up to 12.0.0 a later rollback seed took the lane) ...
     assertThat(lane(Events.seed("1", t1, "WP01", Lane.IN_REVIEW, Lane.PLANNED, "{s}"), Events.seed("2", t2, "WP01", Lane.IN_REVIEW, Lane.IN_PROGRESS, "{t}")))
-        .as("R1 rollback seed after rollback seed").isEqualTo(Lane.IN_PROGRESS);
-    // ... and over its bare sibling approval that came first.
+        .as("seed after seed").isEqualTo(Lane.PLANNED);
+    // ... and a seed has no authority over the real approval it branched beside (up to 12.0.0 it did, events#81).
     assertThat(lane(move("1", t1, "WP01", Lane.IN_REVIEW, Lane.APPROVED), Events.seed("2", t2, "WP01", Lane.IN_REVIEW, Lane.PLANNED, "{s}")))
-        .as("R1 rollback seed after its bare sibling").isEqualTo(Lane.PLANNED);
-    // R3: a forward seed never rides the forward-seed-setter exemption.
+        .as("seed after its sibling approval").isEqualTo(Lane.APPROVED);
+    // A seed never breaks continuity, even against a lane another seed set.
     assertThat(lane(Events.seed("1", t1, "WP01", Lane.PLANNED, Lane.CLAIMED, "{s}"), Events.seed("2", t2, "WP01", Lane.IN_PROGRESS, Lane.FOR_REVIEW, "{t}")))
-        .as("R3").isEqualTo(Lane.CLAIMED);
-    // An approval a real approved -> X later follows is settled, not a bare sibling: the seed loses, the rework step is dropped, the exit applies.
+        .as("seed against seed").isEqualTo(Lane.CLAIMED);
+    // A seed beside an approval loses, the claim that would continue it is dropped, and the approval's real exit applies.
     assertThat(
             lane(
                 move("1", t1, "WP01", Lane.IN_REVIEW, Lane.APPROVED),
