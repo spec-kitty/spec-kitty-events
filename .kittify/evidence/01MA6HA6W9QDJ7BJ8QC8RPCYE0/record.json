@@ -1,0 +1,8 @@
+{
+  "event": "completed",
+  "invocation_id": "01MA6HA6W9QDJ7BJ8QC8RPCYE0",
+  "completed_at": "2026-12-19T06:57:00.945849+00:00",
+  "outcome": "done",
+  "closed_by": "agent",
+  "evidence_ref": "/tmp/claude-0/s/049414825618/scratchpad/op-01MA6HA6-evidence.md"
+}
