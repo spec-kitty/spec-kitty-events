@@ -8,11 +8,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.commandcli.adapter.in.http.edge.RawClient;
+import org.speckitty.missionstatus.adapter.out.ledger.LedgerLock;
+import org.speckitty.missionstatus.adapter.out.ledger.LedgerLocks;
+import org.speckitty.missionstatus.adapter.out.statuslog.MissionLockPath;
 import tools.jackson.databind.JsonNode;
 
 @Tag("process")
@@ -106,6 +113,64 @@ class WriteProcessTest {
     assertThat(afterReopen.get(3)).contains("01J6XW9KQT7M0YB3N4R5CQZ2EZ");
   }
 
+  /**
+   * #359: on a case-insensitive volume (APFS's default on macOS), the Mission status lock is one file whatever the case of the
+   * directory name it is spelled with. A writer that names the directory in another case, as another tool could, still excludes
+   * this service. While the lock is held under the other spelling, the write waits and appends nothing; once it is released, the
+   * write appends its one row. On a case-sensitive volume two spellings are two directories, so the test does not apply there.
+   * jar-journey sets SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS on macOS, where it must run rather than skip.
+   */
+  @Test
+  void onACaseInsensitiveVolumeTheMissionLockExcludesAWriterSpellingTheDirectoryInAnotherCase() throws Exception {
+    boolean caseInsensitive = caseInsensitive(repository);
+    if (Boolean.parseBoolean(System.getenv("SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS"))) {
+      assertThat(caseInsensitive).as("this runner's volume is expected to be case-insensitive").isTrue();
+    }
+    Assumptions.assumeTrue(caseInsensitive, "the volume is case-sensitive: two spellings name two directories");
+    gitInit();
+    Path mission = repository.resolve("kitty-specs/Mission");
+    Files.createDirectories(mission.resolve("tasks"));
+    Files.writeString(mission.resolve("meta.json"), "{\"mission_id\":\"" + MISSION + "\"}\n");
+    Files.writeString(mission.resolve("tasks/WP01.md"), "---\nwork_package_id: WP01\ndependencies: []\nsubtasks: []\n---\n");
+    Path log = mission.resolve("status.events.jsonl");
+    Files.writeString(log, genesis("WP01", "00000000000000000000000001"));
+    Path otherSpelling = MissionLockPath.of(repository.resolve(".git").toAbsolutePath(), "mission");
+
+    try (ServiceProcess service = ServiceProcess.launch(repository.resolve(".git"))) {
+      JsonNode endpoint = LauncherContractProcessTest.assertReady(service);
+      ExecutorService client = Executors.newSingleThreadExecutor();
+      try {
+        Future<RawClient.Reply> pending;
+        try (LedgerLock.Held held = LedgerLocks.forThisOs().tryAcquire(otherSpelling)) {
+          assertThat(held).as("the lock under the other spelling is free before the write").isNotNull();
+          pending = client.submit(() -> claimIn(endpoint, "kitty-specs/Mission", "WP01", "01J6XW9KQT7M0YB3N4R5CQZ2F0"));
+          Thread.sleep(1500);
+          assertThat(pending.isDone()).as("the write waits for the lock held under the other spelling").isFalse();
+          assertThat(completeRows(log)).as("nothing is appended while the lock is held").hasSize(1);
+        }
+        RawClient.Reply reply = pending.get(15, TimeUnit.SECONDS);
+        assertThat(reply.status()).as(reply.text()).isEqualTo(201);
+      } finally {
+        client.shutdownNow();
+      }
+      List<String> rows = completeRows(log);
+      assertThat(rows).hasSize(2);
+      assertThat(rows.get(1)).contains("01J6XW9KQT7M0YB3N4R5CQZ2F0");
+      assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);
+      assertThat(service.awaitExit(Duration.ofSeconds(10))).isTrue();
+    }
+  }
+
+  /** Whether {@code directory}'s volume treats names that differ only in case as one name. */
+  private static boolean caseInsensitive(Path directory) throws Exception {
+    Path probe = Files.createFile(directory.resolve("CaseProbe"));
+    try {
+      return Files.exists(directory.resolve("caseprobe"));
+    } finally {
+      Files.delete(probe);
+    }
+  }
+
   private static String genesis(String wp, String eventId) {
     return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"event_id\": \"" + eventId + "\", "
         + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": \"genesis\", "
@@ -113,10 +178,14 @@ class WriteProcessTest {
   }
 
   private static RawClient.Reply claim(JsonNode endpoint, String wp, String eventId) {
+    return claimIn(endpoint, "kitty-specs/mission", wp, eventId);
+  }
+
+  private static RawClient.Reply claimIn(JsonNode endpoint, String missionDirectory, String wp, String eventId) {
     String row = "{\"event_id\":\"" + eventId + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":\"planned\","
         + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
         + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null}";
-    String context = "{\"actor\":\"java-jenny\",\"checkout\":\".\",\"missionDirectory\":\"kitty-specs/mission\","
+    String context = "{\"actor\":\"java-jenny\",\"checkout\":\".\",\"missionDirectory\":\"" + missionDirectory + "\","
         + "\"writeSurface\":\"checkout_append\",\"destinationRef\":null}";
     String body = "{\"wpId\":\"" + wp + "\",\"rows\":[" + row + "],\"context\":" + context + "}";
     int port = endpoint.get("port").asInt();

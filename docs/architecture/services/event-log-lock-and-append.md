@@ -2,7 +2,7 @@
 title: Event-log lock and append
 description: 'How command-cli appends to the CLI-shared event log under its lock; the write ordering, the Windows atomicity caveat, torn-tail repair, and the core-SHA CI pin.'
 doc_status: active
-updated: 2026-11-09T00:00:00Z
+updated: 2026-12-19T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -110,6 +110,14 @@ D-5:
   `json.dumps(..., sort_keys=True)`.
 - On Windows there is no `O_APPEND` atomicity between processes, so the service holds the
   repository's write lock around the write.
+- **Known limitation on macOS: durability against power loss** (#359). The service's sync is
+  `FileChannel.force`, which calls `fsync`, as core's Python writer does with `os.fsync`. On
+  macOS, `fsync` hands the data to the drive but does not flush the drive's cache; only
+  `fcntl(F_FULLFSYNC)` does, and neither writer uses it. On a Mac, an acknowledged row therefore
+  survives a crash of the service or of the system's software, but may be lost if power fails
+  before the drive writes its cache. The append's atomicity, the lock and the torn-tail repair
+  are not affected, and Java and Python are at parity. CI cannot check this. The Operator
+  accepted it as a documented limitation on 2026-12-19, rather than a requirement.
 
 The production Java append is the `adapter.out.statuslog` package above
 (`StatusLogAppender` + `LockedStatusLogSession`). It appends the encoded bytes the CLI's

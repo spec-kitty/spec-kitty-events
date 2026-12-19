@@ -13,7 +13,8 @@
 #   native          GraalVM native image on three targets, golden replay, size            [guarded]
 #   native-command-cli  the write service (command-cli, #156): native image, tagged native tests and the
 #                   launcher-contract smoke on the same three targets                    [guarded]
-#   jar-journey     macOS: both services' jars on Temurin 25 (launcher contract, replay)  [guarded]
+#   jar-journey     macOS: both services' jars on Temurin 25 (launcher contract, replay); per PR on the
+#                   macOS-sensitive paths and in every release run, not per main push (#359)  [guarded]
 #   lock-interop    Java vs Python event-log lock, Python peer from the pinned core       [guarded]
 #   write-core-parity  core-backed fixture and corpus drift checks at the pinned core SHA [guarded]
 #   nightly-corpus  schedule / workflow_dispatch: Python oracle vs service on the corpus  [guarded]
@@ -85,6 +86,9 @@ jobs:
       # the change touches the Gradle build (the push paths). A PR labelled pr:pause-ci builds
       # nothing.
       run: ${{ steps.changes.outputs.run }}
+      # 'true' when a PR touches the macOS-sensitive surface (MACOS_PATHS below), which gates
+      # jar-journey on pull requests (#359). Outside pull requests it is 'true' and unused.
+      macos-journey: ${{ steps.changes.outputs.macos }}
       core-sha: ${{ steps.detect.outputs.core-sha }}
       core-repository: ${{ steps.detect.outputs.core-repository }}
       # The native and native-command-cli matrix (JSON), from the "Choose the native targets" step.
@@ -154,28 +158,31 @@ jobs:
           PAUSED: ${{ contains(github.event.pull_request.labels.*.name, 'pr:pause-ci') }}
         # A PR diffs its base tip against its head. If the SHAs cannot be fetched or diffed,
         # everything runs. The PATTERN mirrors the push paths (tests/test_ci_gate_workflows.py).
+        # MACOS_PATHS is the surface whose behaviour can differ on macOS (#359, ADR-0009): the
+        # services' main code (ledger lock, file ops, lifecycle, HTTP edge), the jar-journey tests
+        # and their floor, the dependency and toolchain files, and this workflow.
         run: |
+          MACOS_PATHS='^(service/command-cli/src/main/|service/event-log/src/main/|service/src/main/|service/command-cli/src/test/java/org/speckitty/commandcli/process/|service/src/test/java/org/speckitty/missionstatus/nativesmoke/|service/src/test/resources/nativesmoke/|service/(command-cli/|event-log/)?build\.gradle\.kts$|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|scripts/ci/mission_status_gate_checks\.py$|\.github/workflows/service\.yml$)'
           PATTERN='^(service/|contracts/|java/|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|gradlew\.bat$|src/spec_kitty_events/producer_contract/|src/spec_kitty_events/conformance/fixtures/status_append/|src/spec_kitty_events/conformance/status_transition_parity/|scripts/conformance/|tests/scenarios/|\.github/workflows/service\.yml$)'
           case "$EVENT" in
             pull_request) base="$PR_BASE"; fetch_base="$PR_BASE"; head="$PR_HEAD" ;;
-            *) echo "run=true" >> "$GITHUB_OUTPUT"; echo "$EVENT: every job runs"; exit 0 ;;
+            *) { echo "run=true"; echo "macos=true"; } >> "$GITHUB_OUTPUT"; echo "$EVENT: every job runs"; exit 0 ;;
           esac
           if [ "$EVENT" = pull_request ] && [ "$PAUSED" = true ]; then
-            echo "run=false" >> "$GITHUB_OUTPUT"; echo "pr:pause-ci: nothing builds"; exit 0
+            { echo "run=false"; echo "macos=false"; } >> "$GITHUB_OUTPUT"; echo "pr:pause-ci: nothing builds"; exit 0
           fi
           if ! git fetch -q --no-tags --depth=1 origin "$fetch_base" "$head"; then
             echo "::warning::could not fetch $base and $head; every job runs"
-            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+            { echo "run=true"; echo "macos=true"; } >> "$GITHUB_OUTPUT"; exit 0
           fi
           if ! changed="$(git diff --no-renames --name-only "$base" "$head")"; then
-            echo "::warning::could not diff $base..$head; every job runs"; run=true
-          elif grep -qE "$PATTERN" <<<"$changed"; then
-            run=true
+            echo "::warning::could not diff $base..$head; every job runs"; run=true; macos=true
           else
-            run=false
+            if grep -qE "$PATTERN" <<<"$changed"; then run=true; else run=false; fi
+            if grep -qE "$MACOS_PATHS" <<<"$changed"; then macos=true; else macos=false; fi
           fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "$EVENT $base..$head touches the Gradle build: $run" >> "$GITHUB_STEP_SUMMARY"
+          { echo "run=$run"; echo "macos=$macos"; } >> "$GITHUB_OUTPUT"
+          echo "$EVENT $base..$head touches the Gradle build: $run; the macOS-sensitive surface: $macos" >> "$GITHUB_STEP_SUMMARY"
 
   # The contract document is built once, outside the checkout, so every leg serves the same bytes.
   # bundle.py without --module writes every module (bundle/mission-status, bundle/mission-write).
@@ -501,11 +508,16 @@ jobs:
   #   - command-cli: processTest starts the boot jar as core's launcher does and drives the launcher
   #     contract (start, readiness, shutdown, idle, signal) and real locked writes;
   #   - mission-status-api: the golden replay (nativeSmoke) against `java -jar` of the boot jar.
-  # It runs only this repository's code, so it also runs in a release run and gates it. Like the
-  # native legs it is skipped on pull requests (#341: hosted macOS slots are shared org-wide).
+  # It runs only this repository's code, so it also runs in a release run and gates it (#359,
+  # Operator decision of 2026-12-19, option B):
+  #   - per change: on a pull request that touches the macOS-sensitive surface (detect's
+  #     MACOS_PATHS), so a macOS regression is caught before the merge;
+  #   - at release: in every service-release run (release-version set), which catches runner and
+  #     JDK drift since the change and is the qualification when the release is cut;
+  #   - on a manual dispatch. Not on main pushes: a change that can break it ran it on its PR.
   jar-journey:
     needs: [detect, contract-bundle]
-    if: needs.detect.outputs.service == 'true' && needs.detect.outputs.run == 'true' && github.event_name != 'schedule' && github.event_name != 'pull_request'
+    if: needs.detect.outputs.service == 'true' && needs.detect.outputs.run == 'true' && (inputs.release-version != '' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.detect.outputs.macos-journey == 'true'))
     name: jar-journey (macos)
     runs-on: macos-15
     timeout-minutes: 45
@@ -537,6 +549,9 @@ jobs:
           echo "CONTRACT_BUNDLE=$bundle" >> "$GITHUB_ENV"
           echo "CONTRACT_BUNDLE_SHA256=$(shasum -a 256 "$bundle" | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - name: Drive the write service's launcher contract against its jar
+        env:
+          # The runner's volume is case-insensitive APFS: the case-insensitivity test must run, not skip.
+          SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS: "true"
         run: ./gradlew --no-daemon :command-cli:processTest
       # A skipped or filtered-out test leaves Gradle green: no executed process test is a failure.
       - name: Require the write service's process tests to have run

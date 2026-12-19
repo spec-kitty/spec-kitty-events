@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the two release lines, the service-v* assets and tarball layouts, how core pins a release, and how to cut one.'
 doc_status: active
-updated: 2026-12-18T00:00:00Z
+updated: 2026-12-19T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -150,7 +150,7 @@ flips them by setting `released: true` for both specs in `site/astro.config.mjs`
 names; only `<ver>` (the tag without `service-v`) changes between releases. Releases cut after
 2026-12-18 carry no `macos-arm64` natives (#352, [ADR-0009](../adr/0009-macos-runs-the-service-jars.md),
 [open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81) option C). macOS is supported
-through the jar on Java 25, which `jar-journey (macos)` qualifies in every release run. Core's
+through the jar on Java 25, which `jar-journey (macos)` qualifies in every release run and on pull requests that touch the macOS-sensitive surface (#359). Core's
 `spec-kitty service vendor` records the macOS target as absent, and core resolves a Mac to the jar.
 
 | Asset | Content |
