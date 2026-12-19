@@ -62,9 +62,10 @@ a question turns on a part of `PROGRAM.md` they do not carry, ask a maintainer r
   not select). Use it where the change carries risk: a contract, schema, fixture,
   compatibility, release or security change. A smaller change may get a lighter review. The
   implementer states the change's risk in the PR; the merging maintainer may ask for a fuller
-  review. In the PR, say who reviewed and how independent that review was. For example, a
-  subagent of the implementing session shares the author's model and briefing, so it is not
-  independent of the author. Fix blocking findings (those the reviewer marks must-fix,
+  review. In the PR, describe the review actually performed and the limitations that
+  materially affect confidence in its conclusions. Sharing a model, session or briefing with
+  the author does not by itself make a review not independent, and differing in them does not
+  by itself make it independent. Fix blocking findings (those the reviewer marks must-fix,
   conventionally `[MAJOR]`) before merge and file the rest as issues. This departs from
   PROGRAM §7's "exactly one adversarial-squad review per PR", by operator ruling of
   2026-12-08 (#326). Merging stays as §9 sets it (implementers never merge); no approving
@@ -112,7 +113,7 @@ then, the text is held here verbatim:
 >
 > **Evidence and authority**
 > - State what verification establishes and what remains unverified.
-> - Do not describe delegated review as independent without explaining its actual independence.
+> - Do not describe delegated review as independent without describing the review actually performed and its limitations; a different actor, session or model does not by itself establish independence.
 > - Technical permission does not establish delegated decision authority.
 > - Existing integrity protections, mandatory checks and release requirements remain in force.
 >
