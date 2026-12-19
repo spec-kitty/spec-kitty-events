@@ -174,16 +174,82 @@ def test_lock_interop_keeps_the_macos_leg() -> None:
     assert "status-log-interop" in guard["run"] and "exit 1" in guard["run"]
 
 
-def test_jar_journey_qualifies_the_macos_jar_and_gates_releases() -> None:
-    # The supported macOS journey is the jar on Java 25 (ADR-0009). The job runs both jars on
-    # macOS and, running no core code, stays in release runs so a release is gated on it.
+def test_jar_journey_qualifies_the_macos_jar_per_change_and_at_release() -> None:
+    # The supported macOS journey is the jar on Java 25 (ADR-0009). Option B (#359): it runs on a
+    # PR that touches the macOS-sensitive surface and in every release run (release-version set),
+    # which it gates since it runs no core code; not on a main push.
     job = _load(SERVICE)["jobs"]["jar-journey"]
     assert job["runs-on"].startswith("macos-")
-    assert "release-version" not in job["if"]
-    runs = "\n".join(s.get("run", "") for s in job["steps"])
+    condition = job["if"]
+    assert "inputs.release-version != ''" in condition
+    assert (
+        "github.event_name == 'pull_request' && needs.detect.outputs.macos-journey == 'true'"
+        in condition
+    )
+    assert "github.event_name == 'workflow_dispatch'" in condition
+    assert "'push'" not in condition
+    steps = job["steps"]
+    runs = "\n".join(s.get("run", "") for s in steps)
     assert ":command-cli:processTest" in runs
     assert "native-tag-floor --junit-dir service/command-cli/build/test-results/processTest" in runs
     assert ":mission-status-api:nativeSmoke" in runs and "java -jar" in runs
+    # On macOS the case-insensitivity test must run, not skip.
+    process = next(s for s in steps if ":command-cli:processTest" in s.get("run", ""))
+    assert process["env"]["SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS"] == "true"
+    assert (
+        _load(SERVICE)["jobs"]["detect"]["outputs"]["macos-journey"]
+        == "${{ steps.changes.outputs.macos }}"
+    )
+
+
+def _macos_pattern() -> str:
+    import re
+
+    steps = _load(SERVICE)["jobs"]["detect"]["steps"]
+    script = next(s for s in steps if s.get("id") == "changes")["run"]
+    match = re.search(r"MACOS_PATHS='([^']+)'", script)
+    assert match, "detect's changes step defines MACOS_PATHS"
+    return match.group(1)
+
+
+@pytest.mark.parametrize(
+    ("path", "sensitive"),
+    [
+        (
+            "service/command-cli/src/main/java/org/speckitty/commandcli/config/ProcessShutdown.java",
+            True,
+        ),
+        (
+            "service/event-log/src/main/java/org/speckitty/missionstatus/adapter/out/ledger/FlockLedgerLock.java",
+            True,
+        ),
+        (
+            "service/src/main/java/org/speckitty/missionstatus/adapter/out/filesystem/Allowlist.java",
+            True,
+        ),
+        (
+            "service/command-cli/src/test/java/org/speckitty/commandcli/process/WriteProcessTest.java",
+            True,
+        ),
+        ("service/src/test/resources/nativesmoke/requests.json", True),
+        ("gradle/libs.versions.toml", True),
+        ("build-logic/src/main/kotlin/events.service.gradle.kts", True),
+        ("service/command-cli/build.gradle.kts", True),
+        (".github/workflows/service.yml", True),
+        (
+            "service/command-cli/src/test/java/org/speckitty/commandcli/domain/authority/TransitionFoldTest.java",
+            False,
+        ),
+        ("contracts/mission-status/openapi.yaml", False),
+        ("docs/adr/0009-macos-runs-the-service-jars.md", False),
+        ("src/spec_kitty_events/status.py", False),
+    ],
+)
+def test_the_macos_sensitive_surface(path: str, sensitive: bool) -> None:
+    # grep -E and Python's re agree on this pattern's syntax (anchors, alternation, groups, \.).
+    import re
+
+    assert bool(re.search(_macos_pattern(), path)) is sensitive
 
 
 def test_release_runs_execute_no_core_code() -> None:

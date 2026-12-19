@@ -2,7 +2,7 @@
 title: 'ADR-0009: macOS runs the service jars; no native macOS distribution'
 description: 'Accepted: no macos-arm64 natives of the services. macOS stays supported through the jar on Java 25, qualified on macOS in CI and at release. Operator decision, wayfinder#81.'
 doc_status: active
-updated: 2026-12-18T00:00:00Z
+updated: 2026-12-19T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -72,8 +72,9 @@ for ADR-0003's owner once D-5's amendment lands.
    decision; that is recorded in its own repository.
 3. **The jar journey is qualified on macOS, and a release proceeds on it.** Two CI jobs run on
    `macos-15`:
-   - `jar-journey (macos)` runs on stock Temurin 25, not GraalVM, on pushes to `main`, on a
-     manual dispatch and in every release run. Two checks run there:
+   - `jar-journey (macos)` runs on stock Temurin 25, not GraalVM. It runs on pull requests that
+     touch the macOS-sensitive surface, on a manual dispatch and in every release run, but not on
+     pushes to `main` (amended 2026-12-19, #359). Two checks run there:
      - `command-cli`'s `processTest` starts the boot jar as core's launcher does. It drives the
        launcher contract (start, readiness, shutdown, idle, signal) and real locked writes.
      - The read service's golden replay (`nativeSmoke`) runs against `java -jar` of its boot jar.
@@ -102,12 +103,30 @@ for ADR-0003's owner once D-5's amendment lands.
 - **What is not run on macOS.** The rest of `verifyAll` (unit, slice and scenario tests) runs on
   Linux only. It tests JVM code that runs on every OS, while the jobs above cover what is
   platform-specific in the jar journey: process lifecycle, sockets, signals and the file lock.
-- **Pull requests.** `jar-journey` is skipped on pull requests, like the non-linux-x64 native
-  legs (#341). A regression specific to the macOS jar is caught on `main` or, at the latest, in
-  the release run.
+- **When the macOS checks run** (amended 2026-12-19, #359; Operator decision, option B):
+  - **Per change.** `jar-journey` runs on a pull request that touches the macOS-sensitive surface:
+    the services' main code, the jar-journey tests, the dependency and toolchain files, and
+    `service.yml` (`MACOS_PATHS` in `service.yml`'s `detect` job). A macOS regression from a
+    code change or a dependency bump (#354 came from Spring Boot 4's default) is caught before
+    the merge. `lock-interop (macos)` keeps running on every pull request that touches the build.
+  - **At release.** `jar-journey` stays in every release run as the gate. It costs about 5 minutes
+    of one macOS runner and catches runner and JDK drift since the change.
+  - **Not per main push.** A change that can break the journey has already run it on its pull
+    request.
+  - **Why Events gates while Charter reports.** The write service holds the Mission ledger lock,
+    shared with core's Python writer, and the launcher's stop contract. Both behave differently on
+    macOS, and #354 showed it. Wayfinder #89 records this against Wayfinder ADR-0010's open
+    question 5.
 - **Core.** No code change. A pin with no `macos-arm64` sends an Apple Silicon Mac to the pinned
   jar (core `select_build`), and `spec-kitty service vendor` reports the target as absent
   instead of failing. Core's user documentation and remedies for a Mac are core's to update.
+- **Durability on a Mac.** The ledger's sync is `fsync` (Java's `force`, as core's `os.fsync`).
+  On macOS that does not flush the drive cache, so an acknowledged row may not survive power loss.
+  This is a known limitation at parity with core, documented in the
+  [event-log lock and append](../architecture/services/event-log-lock-and-append.md) page (#359).
+- **Case-insensitive APFS.** On the default macOS volume, two spellings of a Mission directory name
+  one status lock file. A `process` test, run by `jar-journey (macos)`, checks that a lock held
+  under another spelling excludes the service's write (#359).
 - **Earlier releases** keep their macOS assets; only releases cut after this record lack them.
 
 ## Considered Options
